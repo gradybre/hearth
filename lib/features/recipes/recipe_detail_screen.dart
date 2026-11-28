@@ -526,6 +526,15 @@ class _RecipeUnavailable extends StatelessWidget {
   );
 }
 
+/// What you can do with the recipe, in a row under its name.
+///
+/// The templates draw one filled button and the rest as words, divided by
+/// thin vertical rules — a bar of equal outlined buttons made three
+/// different jobs look like one choice between three, when cooking is the
+/// thing and planning and shopping are errands you run against it.
+///
+/// It falls back to a stacked column of full-width buttons at large text or
+/// on a narrow pane, where the rules have nothing to divide.
 class _RecipeActions extends StatelessWidget {
   const _RecipeActions({
     required this.busy,
@@ -545,46 +554,83 @@ class _RecipeActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ButtonStyle style = FilledButton.styleFrom(
-      minimumSize: const Size(0, HearthTouch.minTarget),
-    );
-    final List<Widget> buttons = <Widget>[
-      if (!eatenOut && onCook != null)
-        FilledButton.icon(
-          style: style,
-          onPressed: busy ? null : onCook,
-          icon: const Icon(Icons.soup_kitchen_outlined),
-          label: const Text('Cook'),
-        ),
-      OutlinedButton.icon(
-        style: style,
-        onPressed: busy ? null : onPlan,
-        icon: const Icon(Icons.event_outlined),
-        label: const Text('Plan'),
+    final HearthColors colors = context.colors;
+    final bool canCook = !eatenOut && onCook != null;
+
+    final Widget cook = FilledButton.icon(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, HearthTouch.minTarget),
+        padding: const EdgeInsets.symmetric(horizontal: HearthSpacing.lg),
       ),
-      if (!eatenOut)
-        OutlinedButton.icon(
-          style: style,
-          onPressed: busy ? null : onShop,
-          icon: const Icon(Icons.shopping_basket_outlined),
-          label: const Text('Shop'),
-        ),
+      onPressed: busy ? null : onCook,
+      icon: const Icon(Icons.soup_kitchen_outlined),
+      label: const Text('Start cooking'),
+    );
+    final Widget plan = _Errand(
+      icon: Icons.event_outlined,
+      label: 'Plan',
+      onPressed: busy ? null : onPlan,
+    );
+    // The templates draw three actions and Hearth has four: cook, plan,
+    // shop, edit. Shop stays — it is the whole reason the shopping list
+    // exists and there is no other door to it from a recipe — and edit
+    // stays where it already is, an icon in the pane's own bar, rather
+    // than being drawn twice.
+    final Widget shop = _Errand(
+      icon: Icons.shopping_basket_outlined,
+      label: 'Shop',
+      onPressed: busy ? null : onShop,
+    );
+
+    final List<Widget> inRow = <Widget>[
+      if (canCook) cook,
+      plan,
+      if (!eatenOut) shop,
     ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (stacked)
-          for (int i = 0; i < buttons.length; i++) ...<Widget>[
+          for (int i = 0; i < inRow.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: HearthSpacing.sm),
-            buttons[i],
+            // Stacked, the errands are buttons again: a bare word at the
+            // full width of a phone does not read as something to press.
+            if (identical(inRow[i], cook))
+              cook
+            else
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, HearthTouch.minTarget),
+                ),
+                onPressed: busy
+                    ? null
+                    : (identical(inRow[i], plan) ? onPlan : onShop),
+                icon: Icon(
+                  identical(inRow[i], plan)
+                      ? Icons.event_outlined
+                      : Icons.shopping_basket_outlined,
+                ),
+                label: Text(identical(inRow[i], plan) ? 'Plan' : 'Shop'),
+              ),
           ]
         else
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: HearthSpacing.sm,
-            runSpacing: HearthSpacing.sm,
-            children: buttons,
+          Row(
+            children: <Widget>[
+              for (int i = 0; i < inRow.length; i++) ...<Widget>[
+                if (i > 0)
+                  Container(
+                    width: 1,
+                    height: HearthTouch.minTarget - HearthSpacing.md,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: HearthSpacing.sm,
+                    ),
+                    color: colors.outline,
+                  ),
+                Flexible(child: inRow[i]),
+              ],
+            ],
           ),
         if (busy) ...<Widget>[
           const SizedBox(height: HearthSpacing.xs),
@@ -595,6 +641,37 @@ class _RecipeActions extends StatelessWidget {
       ],
     );
   }
+}
+
+/// An errand you run against the recipe — planned for a day, shopped for.
+///
+/// A word with a mark beside it rather than an outlined button, which is
+/// what the templates draw and what keeps "Start cooking" the thing on the
+/// row that looks like the thing to do.
+class _Errand extends StatelessWidget {
+  const _Errand({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(
+      foregroundColor: context.colors.textPrimary,
+      // The floor is the tap target, never a fixed height: the label grows
+      // with the text setting and the control grows with it (spec §6.3).
+      minimumSize: const Size(0, HearthTouch.minTarget),
+      padding: const EdgeInsets.symmetric(horizontal: HearthSpacing.sm),
+    ),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 20),
+    label: Text(label, overflow: TextOverflow.ellipsis),
+  );
 }
 
 class _RecipeBody extends StatefulWidget {
@@ -711,14 +788,6 @@ class _RecipeBodyState extends State<_RecipeBody> {
               onChanged: (bool value) => setState(() => _wholeDish = value),
             ),
           ],
-          if (scalable) ...<Widget>[
-            const SizedBox(height: HearthSpacing.lg),
-            ScaleControl(
-              originalServings: original.servings,
-              targetServings: _targetServings,
-              onChanged: widget.onScaled,
-            ),
-          ],
           const SizedBox(height: HearthSpacing.xl),
           // A grouped recipe reads the way a cookbook writes one: each group
           // carries its own ingredients *and* its own method, rather than a
@@ -738,8 +807,12 @@ class _RecipeBodyState extends State<_RecipeBody> {
             const SizedBox(height: HearthSpacing.lg),
           ],
           if (recipe.isGrouped && _combined) ...<Widget>[
-            Text('Ingredients', style: text.sectionHeader),
-            const SizedBox(height: HearthSpacing.md),
+            _IngredientsHeading(
+              scalable: scalable,
+              originalServings: original.servings,
+              targetServings: _targetServings,
+              onScaled: widget.onScaled,
+            ),
             // Optional lines included, unlike the shopping list and the macro
             // total: a cook reading the list still has to see the chilli they
             // may or may not add.
@@ -768,10 +841,18 @@ class _RecipeBodyState extends State<_RecipeBody> {
                 const SizedBox(height: HearthSpacing.xl),
               ],
           ] else if (recipe.isGrouped)
-            for (final RecipeSection section
-                in recipe.orderedSections) ...<Widget>[
-              Text(section.name, style: text.sectionHeader),
-              const SizedBox(height: HearthSpacing.md),
+            for (final (int index, RecipeSection section)
+                in recipe.orderedSections.indexed) ...<Widget>[
+              // On the first group only: it scales the whole recipe, not
+              // the group it sits on, and one of them per section would
+              // read as four separate yields.
+              _IngredientsHeading(
+                title: section.name,
+                scalable: scalable && index == 0,
+                originalServings: original.servings,
+                targetServings: _targetServings,
+                onScaled: widget.onScaled,
+              ),
               for (final RecipeIngredient ingredient in section.ingredients)
                 _IngredientRow(ingredient: ingredient, foods: widget.foods),
               if (section.steps.isNotEmpty) ...<Widget>[
@@ -787,6 +868,16 @@ class _RecipeBodyState extends State<_RecipeBody> {
               const SizedBox(height: HearthSpacing.xl),
             ]
           else ...<Widget>[
+            // The ungrouped recipe had no heading at all — the list simply
+            // started. That was defensible while nothing sat beside it,
+            // and it is not now: the stepper needs a line to live on, and
+            // the templates name the list.
+            _IngredientsHeading(
+              scalable: scalable,
+              originalServings: original.servings,
+              targetServings: _targetServings,
+              onScaled: widget.onScaled,
+            ),
             for (final RecipeIngredient ingredient in recipe.allIngredients)
               _IngredientRow(ingredient: ingredient, foods: widget.foods),
             if (recipe.allSteps.isNotEmpty) ...<Widget>[
@@ -831,6 +922,72 @@ class _RecipeBodyState extends State<_RecipeBody> {
 String _number(double value) => QuantityFormat.count(value);
 
 /// How the ingredients are being read: as the recipe groups them, or summed.
+/// "Ingredients", and what the recipe makes, on one line.
+///
+/// The templates put the yield and its two steps on the heading of the
+/// list they scale. The control used to be a bordered card above the
+/// nutrition, which meant reading past the thing that changes the list to
+/// reach the list.
+class _IngredientsHeading extends StatelessWidget {
+  const _IngredientsHeading({
+    required this.scalable,
+    required this.originalServings,
+    required this.targetServings,
+    required this.onScaled,
+    this.title = 'Ingredients',
+  });
+
+  final String title;
+  final bool scalable;
+  final double originalServings;
+  final double targetServings;
+  final ValueChanged<double> onScaled;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+    // Stretch, so the Wrap below is given the whole width and its
+    // `spaceBetween` has something to space: shrink-wrapped and aligned
+    // to the end, the heading and its stepper travelled right together
+    // and left the gutter empty on the left.
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // A Wrap, not a Row: at three times the text the heading and the
+        // stepper together are wider than a phone, and the stepper drops
+        // to its own line rather than squeezing the word (spec §6.3).
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: HearthSpacing.md,
+          runSpacing: HearthSpacing.xs,
+          children: <Widget>[
+            Text(title, style: context.text.sectionHeader),
+            if (scalable)
+              ScaleControl(
+                compact: true,
+                originalServings: originalServings,
+                targetServings: targetServings,
+                onChanged: onScaled,
+              ),
+          ],
+        ),
+        // Under the heading, not on it: on it they make the control two
+        // rows tall, and the word beside it centres against the gap.
+        if (scalable)
+          Align(
+            alignment: Alignment.centerRight,
+            child: ScaleShortcuts(
+              originalServings: originalServings,
+              targetServings: targetServings,
+              onChanged: onScaled,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class _IngredientView extends StatelessWidget {
   const _IngredientView({required this.combined, required this.onChanged});
 
@@ -873,8 +1030,13 @@ class _CombinedRow extends StatelessWidget {
     final HearthTextStyles text = context.text;
     final Food? food = line.foodId == null ? null : foods?[line.foodId];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.xs),
+    return Container(
+      // The same rule as [_IngredientRow]: a combined list is still a
+      // column of amounts and has to read as one.
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -925,8 +1087,15 @@ class _IngredientRow extends StatelessWidget {
         ? null
         : foods?[ingredient.foodId];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.xs),
+    return Container(
+      // A rule under each line, as the templates draw it. It is what makes
+      // the amounts read as a column rather than as words that happen to
+      // start in the same place, and in a kitchen it is what stops the eye
+      // sliding a row while your hands are busy.
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

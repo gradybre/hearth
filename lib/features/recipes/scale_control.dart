@@ -16,12 +16,25 @@ class ScaleControl extends StatelessWidget {
     required this.originalServings,
     required this.targetServings,
     required this.onChanged,
+    this.compact = false,
     super.key,
   });
 
   final double originalServings;
   final double targetServings;
   final ValueChanged<double> onChanged;
+
+  /// Inline beside the Ingredients heading, as the templates draw it,
+  /// rather than a bordered card of its own further down the page.
+  ///
+  /// The card was the second-largest thing on a recipe and it sat between
+  /// the nutrition and the ingredients it scales — the reader had to go
+  /// past the control to reach the list it changes. Compact puts it on the
+  /// heading of that list. The one-tap multipliers do not disappear with
+  /// the card: they move to their own quiet line underneath, because
+  /// doubling a twelve-serving recipe is one tap there and twelve on the
+  /// stepper.
+  final bool compact;
 
   /// Multipliers worth one tap. Halving and doubling are the two a cook
   /// reaches for; anything else is faster through the stepper.
@@ -35,6 +48,8 @@ class ScaleControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
+
+    if (compact) return _compact(context);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -110,7 +125,83 @@ class ScaleControl extends StatelessWidget {
     );
   }
 
+  /// The heading-row arrangement: what it makes, and two steps.
+  ///
+  /// The stepper alone. The one-tap multipliers are [ScaleShortcuts] and
+  /// sit on their own line, because a two-row control on a heading makes
+  /// the heading beside it centre against the gap between them.
+  Widget _compact(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      // Said once, as a phrase, because here there is no separate label
+      // to read it against: "12 servings" beside two steps.
+      Semantics(
+        liveRegion: true,
+        label: 'Makes ${_servings(targetServings)} servings',
+        excludeSemantics: true,
+        child: Text(
+          '${_servings(targetServings)} servings',
+          style: context.text.label,
+        ),
+      ),
+      const SizedBox(width: HearthSpacing.xs),
+      _Step(
+        icon: Icons.remove_circle_outline,
+        label: 'One fewer serving',
+        onPressed: targetServings > 1
+            ? () => onChanged((targetServings - 1).clamp(1, double.infinity))
+            : null,
+      ),
+      _Step(
+        icon: Icons.add_circle_outline,
+        label: 'One more serving',
+        onPressed: () => onChanged(targetServings + 1),
+      ),
+    ],
+  );
+
   static String _servings(double value) => QuantityFormat.count(value);
+}
+
+/// Halve it, double it, treble it — and put it back.
+///
+/// Lifted out of the card with [ScaleControl.compact] so it can sit on a
+/// line of its own beneath the heading. It earns the line: doubling a
+/// twelve-serving recipe is one tap here and twelve on the stepper.
+class ScaleShortcuts extends StatelessWidget {
+  const ScaleShortcuts({
+    required this.originalServings,
+    required this.targetServings,
+    required this.onChanged,
+    super.key,
+  });
+
+  final double originalServings;
+  final double targetServings;
+  final ValueChanged<double> onChanged;
+
+  double get _factor =>
+      originalServings <= 0 ? 1 : targetServings / originalServings;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    runSpacing: HearthSpacing.xs,
+    children: <Widget>[
+      for (final double multiplier in ScaleControl.multipliers)
+        _Multiplier(
+          label: '${QuantityFormat.count(multiplier)}×',
+          selected: (_factor - multiplier).abs() < 1e-9,
+          onTap: () => onChanged(originalServings * multiplier),
+        ),
+      if ((_factor - 1).abs() > 1e-9)
+        TextButton(
+          onPressed: () => onChanged(originalServings),
+          child: const Text('Reset'),
+        ),
+    ],
+  );
 }
 
 class _Step extends StatelessWidget {
