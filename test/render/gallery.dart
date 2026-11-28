@@ -507,13 +507,28 @@ List<Recipe> galleryRecipes() => <Recipe>[
       anIngredient('whole milk', amount: 600, unit: Units.millilitre),
     ],
   ),
+  // Matched to foods, unlike the two either side of it. The library row
+  // shows what a serving costs, and the only way a picture of that row can
+  // be trusted is if one recipe in the gallery actually resolves — the
+  // fallback to "Serves 1" is honest and looks identical, so a gallery
+  // where nothing resolves cannot tell the two apart.
   aRecipe(
     id: 'r-oats',
     title: 'Blueberry overnight oats',
     servings: 1,
     ingredients: <RecipeIngredient>[
-      anIngredient('rolled oats', amount: 80, unit: Units.gram),
-      anIngredient('greek yogurt', amount: 170, unit: Units.gram),
+      anIngredient(
+        'rolled oats',
+        amount: 80,
+        unit: Units.gram,
+        foodId: 'f-oats',
+      ),
+      anIngredient(
+        'greek yogurt',
+        amount: 170,
+        unit: Units.gram,
+        foodId: 'f-yog',
+      ),
     ],
   ),
   aRecipe(
@@ -522,7 +537,15 @@ List<Recipe> galleryRecipes() => <Recipe>[
     servings: 4,
     tags: <String>['Batch'],
     ingredients: <RecipeIngredient>[
-      anIngredient('ground beef', amount: 450, unit: Units.gram),
+      // One matched and one not, on purpose: this is the row that
+      // pictures a total with a hole in it, which says "partial" rather
+      // than going quiet.
+      anIngredient(
+        'ground beef',
+        amount: 450,
+        unit: Units.gram,
+        foodId: 'f-beef',
+      ),
       anIngredient('kidney beans', amount: 2),
     ],
   ),
@@ -593,6 +616,14 @@ List<Food> galleryFoods() => <Food>[
     carbs: 68,
     fat: 7,
     id: 'f-oats',
+  ),
+  aFoodPer100g(
+    'Ground beef, 80/20',
+    kcal: 254,
+    protein: 17,
+    carbs: 0,
+    fat: 20,
+    id: 'f-beef',
   ),
   aFood(
     'Burrito bowl · chicken, brown rice, black beans',

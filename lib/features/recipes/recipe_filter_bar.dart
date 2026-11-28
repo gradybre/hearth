@@ -85,6 +85,15 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
               hintText: 'Search recipes and ingredients',
               hintStyle: context.text.body.copyWith(color: colors.textMuted),
               prefixIcon: Icon(Icons.search, color: colors.textMuted),
+              // A field, not a panel. Material's default padding makes it
+              // 56 points tall, half again what the templates draw; this
+              // brings it to 48, which is the shortest it may be and still
+              // be hit reliably (spec §6.3).
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: HearthSpacing.md,
+                vertical: HearthSpacing.md,
+              ),
               suffixIcon: filter.text.isEmpty
                   ? null
                   : IconButton(

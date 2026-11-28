@@ -58,8 +58,28 @@ abstract final class HearthTypography {
     fontVariations: _serifAxes(serifHeaderWeight(isDark: isDark), size),
   );
 
+  /// The name of a screen — "Recipes" over the library, with the list of
+  /// them beginning underneath.
+  ///
+  /// The largest thing in the app, and deliberately larger than a recipe's
+  /// own name. Measured off the November templates rather than chosen: the
+  /// word there runs about an eighth of the panel's height, which on a
+  /// 390pt phone is a 44pt face. A recipe title at 32 under it reads as the
+  /// next step down, which is what it is.
+  static TextStyle screenTitle({required bool isDark}) =>
+      _serifHeader(isDark: isDark, size: 44, height: 1.05);
+
   static TextStyle recipeTitle({required bool isDark}) =>
       _serifHeader(isDark: isDark, size: 32, height: 1.1);
+
+  /// A name in a list of them — a recipe's row in the library.
+  ///
+  /// Between [sectionHeader] and [recipeTitle], because it is neither: a
+  /// heading for a group of things, nor the subject of a screen. The
+  /// templates draw it a shade above a section heading, and at 20 it sat
+  /// too close to the line beneath it to lead the row.
+  static TextStyle listTitle({required bool isDark}) =>
+      _serifHeader(isDark: isDark, size: 23, height: 1.15);
 
   /// The one figure a screen is read for — "850 kcal left" on the day.
   ///
@@ -190,6 +210,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     required this.macroReadout,
     required this.metadata,
     required this.label,
+    required this.screenTitle,
+    required this.listTitle,
   });
 
   factory HearthTextStyles.of({required bool isDark}) => HearthTextStyles(
@@ -201,6 +223,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     macroReadout: HearthTypography.macroReadout(),
     metadata: HearthTypography.metadata(),
     label: HearthTypography.label(),
+    screenTitle: HearthTypography.screenTitle(isDark: isDark),
+    listTitle: HearthTypography.listTitle(isDark: isDark),
   );
 
   final TextStyle recipeTitle;
@@ -211,6 +235,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
   final TextStyle macroReadout;
   final TextStyle metadata;
   final TextStyle label;
+  final TextStyle screenTitle;
+  final TextStyle listTitle;
 
   @override
   HearthTextStyles copyWith({
@@ -222,6 +248,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     TextStyle? macroReadout,
     TextStyle? metadata,
     TextStyle? label,
+    TextStyle? screenTitle,
+    TextStyle? listTitle,
   }) => HearthTextStyles(
     recipeTitle: recipeTitle ?? this.recipeTitle,
     heroReadout: heroReadout ?? this.heroReadout,
@@ -231,6 +259,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     macroReadout: macroReadout ?? this.macroReadout,
     metadata: metadata ?? this.metadata,
     label: label ?? this.label,
+    screenTitle: screenTitle ?? this.screenTitle,
+    listTitle: listTitle ?? this.listTitle,
   );
 
   @override
@@ -245,6 +275,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
       macroReadout: TextStyle.lerp(macroReadout, other.macroReadout, t)!,
       metadata: TextStyle.lerp(metadata, other.metadata, t)!,
       label: TextStyle.lerp(label, other.label, t)!,
+      screenTitle: TextStyle.lerp(screenTitle, other.screenTitle, t)!,
+      listTitle: TextStyle.lerp(listTitle, other.listTitle, t)!,
     );
   }
 }

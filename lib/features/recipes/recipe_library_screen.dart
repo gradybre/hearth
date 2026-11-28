@@ -15,6 +15,7 @@ import '../../app/widgets/swipe_to_delete.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/recipes/default_sweep.dart';
+import '../../domain/recipes/macro_calculator.dart';
 import '../../domain/recipes/recipe_artwork.dart';
 import '../../domain/recipes/recipe_query.dart';
 import 'add_recipe_sheet.dart';
@@ -152,7 +153,7 @@ class _LibraryList extends ConsumerWidget {
                   spacing: HearthSpacing.md,
                   runSpacing: HearthSpacing.sm,
                   children: <Widget>[
-                    Text('Recipes', style: context.text.recipeTitle),
+                    Text('Recipes', style: context.text.screenTitle),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
@@ -572,6 +573,17 @@ class RecipeCard extends ConsumerWidget {
             .contains(recipe.id);
     final bool selected =
         inPane && ref.watch(selectedRecipeIdProvider) == recipe.id;
+    final RecipeMacros macros = MacroCalculator.forRecipe(
+      recipe,
+      foods: <String, Food>{
+        for (final Food food
+            in ref.watch(foodLibraryProvider).value ?? const <Food>[])
+          food.id: food,
+      },
+    );
+    final String? kcal = _kcalLine(recipe, macros);
+    final String serves = 'Serves ${_trimZero(recipe.servings)}';
+    final String summary = kcal ?? serves;
     final RecipeArt art = RecipeArt(
       artworkId: pickRecipeArtwork(
         title: recipe.title,
@@ -589,13 +601,17 @@ class RecipeCard extends ConsumerWidget {
     }
 
     final Widget body = hero
-        ? _hero(context, ref, colors, text)
-        : _row(context, ref, colors, text, art);
+        ? _hero(context, ref, colors, text, summary)
+        : _row(context, ref, colors, text, art, summary);
 
     return Semantics(
       button: true,
+      // Spoken in full where the row is drawn short. The line says the
+      // calories because that is the number this household opens the app
+      // for; a screen reader has no scanning problem to solve, so it also
+      // gets the yield, which is the thing the templates print.
       label:
-          '${recipe.title}. ${_summary(recipe)}'
+          '${recipe.title}. ${kcal == null ? serves : '$kcal. $serves'}'
           '${isFavorite ? '. Favorite' : ''}',
       // Announced as well as drawn: the bar down its edge says which recipe
       // the pane is showing to somebody looking at the screen, and this
@@ -645,15 +661,22 @@ class RecipeCard extends ConsumerWidget {
     WidgetRef ref,
     HearthColors colors,
     HearthTextStyles text,
+    String summary,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
       ClipRRect(
         borderRadius: BorderRadius.circular(HearthRadius.lg),
-        child: RecipePhoto(
-          recipeId: recipe.id,
-          width: double.infinity,
-          height: 190,
+        // 16:10 and a little taller, which is what the template draws
+        // over a 390pt phone: tall enough to be a photograph of dinner
+        // rather than a banner, short enough to leave two rows under it.
+        child: AspectRatio(
+          aspectRatio: 1.68,
+          child: RecipePhoto(
+            recipeId: recipe.id,
+            width: double.infinity,
+            height: double.infinity,
+          ),
         ),
       ),
       const SizedBox(height: HearthSpacing.md),
@@ -664,10 +687,7 @@ class RecipeCard extends ConsumerWidget {
           _FavoriteButton(recipeId: recipe.id),
         ],
       ),
-      Text(
-        _summary(recipe),
-        style: text.metadata.copyWith(color: colors.textMuted),
-      ),
+      Text(summary, style: text.body.copyWith(color: colors.textMuted)),
     ],
   );
 
@@ -677,47 +697,75 @@ class RecipeCard extends ConsumerWidget {
     HearthColors colors,
     HearthTextStyles text,
     RecipeArt art,
+    String summary,
   ) => Row(
     children: <Widget>[
-      SizedBox.square(
-        dimension: _thumb,
-        child: Center(
-          child: hasRecipePhoto(ref, recipe.id)
-              ? RecipePhoto(
-                  recipeId: recipe.id,
-                  width: _thumb,
-                  height: _thumb,
-                  borderRadius: BorderRadius.circular(HearthRadius.md),
-                )
-              // A photograph of the actual dish beats any drawing of it.
-              // Then the house's drawing of what kind of thing this is,
-              // and only then the recipe's own sketch — see the chain's
-              // own tests for why that order and not the other.
-              : art.hasArt
-              ? art
-              // Nothing at all rather than a widget that draws nothing:
-              // the slot stays, so the titles line up, but a row with no
-              // picture has no picture in its tree either.
-              : RecipeIcon.canDraw(recipe.iconSvg)
-              ? RecipeIcon(svg: recipe.iconSvg, size: _thumb)
-              : const SizedBox.shrink(),
+      // The picture is the first thing to go when the words need the
+      // room. At three times the text a 72pt column beside the title
+      // leaves it about 130 points to wrap in, and a long name becomes a
+      // tower of two-word lines taller than the phone — a row whose
+      // middle, the part a tap has to land on, is off the bottom of the
+      // screen. The drawing is decoration and the name is the content,
+      // so above [A11y.reflowThreshold] the drawing stands down and the
+      // title takes the width. The same rule, for the same reason, as the
+      // section sketches on Home.
+      if (A11y.scaleOf(context) <= A11y.reflowThreshold) ...<Widget>[
+        SizedBox.square(
+          dimension: _thumb,
+          child: Center(
+            child: hasRecipePhoto(ref, recipe.id)
+                ? RecipePhoto(
+                    recipeId: recipe.id,
+                    width: _thumb,
+                    height: _thumb,
+                    borderRadius: BorderRadius.circular(HearthRadius.md),
+                  )
+                // A photograph of the actual dish beats any drawing of
+                // it. Then the house's drawing of what kind of thing
+                // this is, and only then the recipe's own sketch — see
+                // the chain's own tests for why that order.
+                : art.hasArt
+                ? art
+                // Nothing at all rather than a widget that draws
+                // nothing: the slot stays, so the titles line up, but a
+                // row with no picture has no picture in its tree either.
+                : RecipeIcon.canDraw(recipe.iconSvg)
+                ? RecipeIcon(svg: recipe.iconSvg, size: _thumb)
+                : const SizedBox.shrink(),
+          ),
         ),
-      ),
-      const SizedBox(width: HearthSpacing.md),
+        const SizedBox(width: HearthSpacing.md),
+      ],
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(recipe.title, style: text.sectionHeader),
+            // Two lines, then an ellipsis. The templates draw a fixed
+            // row and short names; a real library has "Chocolate Sheet
+            // Cake Cupcakes (Texas Sheet Cake) with Quick Chocolate
+            // Icing", which set five lines and a 300pt row — three
+            // recipes filling a phone, on the screen whose whole purpose
+            // is finding one among fifty. The name is still complete to
+            // a screen reader and on the recipe itself.
+            //
+            // Not at large text: there the row has already given up its
+            // picture for the words, and clipping a name somebody has
+            // turned the type up to read is the one thing this must not
+            // do (spec §6.3).
+            Text(
+              recipe.title,
+              style: text.listTitle,
+              maxLines: A11y.scaleOf(context) > A11y.reflowThreshold ? null : 2,
+              overflow: A11y.scaleOf(context) > A11y.reflowThreshold
+                  ? TextOverflow.clip
+                  : TextOverflow.ellipsis,
+            ),
             const SizedBox(height: HearthSpacing.xxs),
             // Body, not metadata. With the row down to two lines this is
             // half of what it says, and 12pt made it a footnote to its
             // own title; the templates set it a short step below the name
             // and no further.
-            Text(
-              _summary(recipe),
-              style: text.body.copyWith(color: colors.textMuted),
-            ),
+            Text(summary, style: text.body.copyWith(color: colors.textMuted)),
           ],
         ),
       ),
@@ -728,25 +776,32 @@ class RecipeCard extends ConsumerWidget {
     ],
   );
 
-  static String _summary(Recipe recipe) {
-    final List<String> parts = <String>[
-      'Serves ${_trimZero(recipe.servings)}',
-      if (recipe.totalTime != null) _duration(recipe.totalTime!),
-      if (recipe.cuisine != null) recipe.cuisine!,
-    ];
-    return parts.join('  ·  ');
+  /// The one line under the name, or null when there is no honest number.
+  ///
+  /// The templates print the yield there. Hearth prints the calories
+  /// instead, and that is Brendan's call over the template's: the success
+  /// bar for v1 is replacing a calorie tracker for daily logging, and the
+  /// number somebody scans a library for is what a serving costs them, not
+  /// how many it feeds. Time and cuisine went with the yield — four facts
+  /// on a line nobody reads is the macro row's mistake, one size down.
+  ///
+  /// Per serving, always. The yield is still spoken to a screen reader, so
+  /// "404 kcal" can never be heard as the whole pot.
+  ///
+  /// Two things it will not do. It will not quote a total that silently
+  /// undercounts, so a recipe with a gap in it says so on the line itself
+  /// (flag, never block — spec §5.3). And it will not print "0 kcal" for a
+  /// recipe nobody has matched to foods yet, which is a number and a lie;
+  /// null there, and the row falls back to the yield the templates drew.
+  static String? _kcalLine(Recipe recipe, RecipeMacros macros) {
+    if (recipe.allIngredients.isEmpty) return null;
+    final int kcal = macros.perServing.kcal.round();
+    if (kcal <= 0) return null;
+    return macros.isIncomplete ? '$kcal kcal  ·  partial' : '$kcal kcal';
   }
 
   static String _trimZero(double value) =>
       value == value.roundToDouble() ? value.round().toString() : '$value';
-
-  static String _duration(Duration duration) {
-    final int hours = duration.inHours;
-    final int minutes = duration.inMinutes.remainder(60);
-    if (hours == 0) return '$minutes min';
-    if (minutes == 0) return '$hours hr';
-    return '$hours hr $minutes min';
-  }
 }
 
 /// The first-run state. v1 ships no seed recipes, so this is what a new
