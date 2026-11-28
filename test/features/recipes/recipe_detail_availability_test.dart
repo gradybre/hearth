@@ -61,7 +61,12 @@ void _expectNoRecipeActions() {
   expect(find.byTooltip('Remove from favorites'), findsNothing);
   expect(find.byTooltip('Cookbooks'), findsNothing);
   expect(find.byTooltip('Duplicate this recipe'), findsNothing);
-  for (final String label in <String>['Edit', 'Cook', 'Plan', 'Shop']) {
+  for (final String label in <String>[
+    'Edit',
+    'Start cooking',
+    'Plan',
+    'Shop',
+  ]) {
     expect(
       find.text(label),
       findsNothing,
@@ -172,7 +177,9 @@ void main() {
       load: () => current,
     );
     final VoidCallback cook = tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Cook'))
+        .widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Start cooking'),
+        )
         .onPressed!;
     current = _supper(deleted: true);
     container.invalidate(recipeByIdProvider(_recipeId));

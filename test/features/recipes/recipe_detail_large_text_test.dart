@@ -95,7 +95,7 @@ void main() {
         );
         await pumpFrames(tester);
         await _press(tester, 'Bean supper');
-        await _reach(tester, 'Cook');
+        await _reach(tester, 'Start cooking');
         await _reach(tester, 'Plan');
         await _press(tester, 'Shop');
         await _press(tester, 'Cancel');

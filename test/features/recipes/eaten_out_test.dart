@@ -88,7 +88,7 @@ void main() {
     await pumpHearthApp(tester, recipes: <Recipe>[chilli()]);
     await openRecipe(tester, 'Chilli');
 
-    expect(find.widgetWithText(FilledButton, 'Cook'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Start cooking'), findsOneWidget);
     expect(find.byType(ScaleControl), findsOneWidget);
   });
 
@@ -98,7 +98,7 @@ void main() {
     await pumpHearthApp(tester, recipes: <Recipe>[burritoBowl()]);
     await openRecipe(tester, 'My usual bowl');
 
-    expect(find.widgetWithText(FilledButton, 'Cook'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Start cooking'), findsNothing);
   });
 
   testWidgets('and no scaling — you cannot order a bigger bowl', (

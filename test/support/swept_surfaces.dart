@@ -351,7 +351,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       open: (WidgetTester tester, SweepTools tools) async {
         await tools.tab('Recipes');
         await tools.reach(find.text('Slow chilli with all the trimmings'));
-        await tools.reach(find.text('Cook'));
+        await tools.reach(find.text('Start cooking'));
         if (reset) {
           await tools.reach(find.text('Mark done'));
           await tools.reach(find.byTooltip('Start over'));
@@ -371,7 +371,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
-      await tools.reach(find.text('Cook'));
+      await tools.reach(find.text('Start cooking'));
       await tools.reach(find.byTooltip('Ingredients'));
       final Finder row = find.byWidgetPredicate(
         (Widget widget) =>
@@ -410,7 +410,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
-      await tools.reach(find.text('Cook'));
+      await tools.reach(find.text('Start cooking'));
       await tools.reach(find.text('Mark done'));
       await tools.reach(find.byTooltip('Start over'));
     },

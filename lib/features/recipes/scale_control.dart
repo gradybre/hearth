@@ -130,8 +130,13 @@ class ScaleControl extends StatelessWidget {
   /// The stepper alone. The one-tap multipliers are [ScaleShortcuts] and
   /// sit on their own line, because a two-row control on a heading makes
   /// the heading beside it centre against the gap between them.
-  Widget _compact(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
+  Widget _compact(BuildContext context) => Wrap(
+    // A Wrap, not a Row. At three times the text on a 320pt phone the
+    // phrase and its two buttons come to more than the screen is wide,
+    // and a Row in a Wrap cannot shrink — it overflowed by eight points.
+    // The steps drop under the phrase instead.
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: <Widget>[
       // Said once, as a phrase, because here there is no separate label
       // to read it against: "12 servings" beside two steps.
@@ -145,17 +150,23 @@ class ScaleControl extends StatelessWidget {
         ),
       ),
       const SizedBox(width: HearthSpacing.xs),
-      _Step(
-        icon: Icons.remove_circle_outline,
-        label: 'One fewer serving',
-        onPressed: targetServings > 1
-            ? () => onChanged((targetServings - 1).clamp(1, double.infinity))
-            : null,
-      ),
-      _Step(
-        icon: Icons.add_circle_outline,
-        label: 'One more serving',
-        onPressed: () => onChanged(targetServings + 1),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _Step(
+            icon: Icons.remove_circle_outline,
+            label: 'One fewer serving',
+            onPressed: targetServings > 1
+                ? () =>
+                      onChanged((targetServings - 1).clamp(1, double.infinity))
+                : null,
+          ),
+          _Step(
+            icon: Icons.add_circle_outline,
+            label: 'One more serving',
+            onPressed: () => onChanged(targetServings + 1),
+          ),
+        ],
       ),
     ],
   );

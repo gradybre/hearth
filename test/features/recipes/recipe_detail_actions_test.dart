@@ -166,7 +166,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await openDinner(tester);
-    expect(find.text('Cook'), findsOneWidget);
+    expect(find.text('Start cooking'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Shop'), findsOneWidget);
   });
@@ -361,11 +361,20 @@ void main() {
     await pumpFrames(tester, frames: 12);
     expect(plans.additions, hasLength(1));
     expect(find.byType(RecipeDetailScreen), findsOneWidget);
+    // By what it is, not by which button class it happens to be: Plan is
+    // a text button in the template's row and an outlined one stacked,
+    // and what this test is about is that it cannot be pressed twice.
     expect(
       tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Plan'))
-          .onPressed,
-      isNull,
+          .widgetList<ButtonStyleButton>(
+            find.byWidgetPredicate((Widget w) => w is ButtonStyleButton),
+          )
+          .where(
+            (ButtonStyleButton b) =>
+                b.child is Text && (b.child! as Text).data == 'Plan',
+          )
+          .map((ButtonStyleButton b) => b.onPressed),
+      everyElement(isNull),
     );
     plans.waiting!.complete();
     await pumpFrames(tester, frames: 12);
@@ -506,7 +515,7 @@ void main() {
       steps: <RecipeStep>[aStep('A note, not cooking directions.')],
     );
     await openDinner(tester, recipe: restaurant);
-    expect(find.text('Cook'), findsNothing);
+    expect(find.text('Start cooking'), findsNothing);
     expect(find.text('Shop'), findsNothing);
     expect(find.byType(ScaleControl), findsNothing);
     await press(tester, 'Plan');

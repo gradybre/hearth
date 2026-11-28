@@ -639,7 +639,8 @@ void main() {
       await pumpFrames(tester, frames: 10);
 
       // At large text, the recipe actions scroll below its title.
-      await SweepTools(tester).reach(find.widgetWithText(FilledButton, 'Cook'));
+      await SweepTools(tester)
+          .reach(find.widgetWithText(FilledButton, 'Start cooking'));
       await pumpFrames(tester, frames: 15);
 
       expect(tester.takeException(), isNull);
