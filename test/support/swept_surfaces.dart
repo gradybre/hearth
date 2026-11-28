@@ -394,6 +394,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.reach(
         find.byKey(const ValueKey<String>('recipe-nutrition-receipt')),
       );
@@ -1094,6 +1095,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.bring(find.text('Per serving'));
     },
     arrived: find.ancestor(
@@ -1111,6 +1113,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.reach(find.text('Whole dish'));
     },
     arrived: find.ancestor(

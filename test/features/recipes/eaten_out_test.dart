@@ -110,8 +110,10 @@ void main() {
     await openRecipe(tester, 'My usual bowl');
 
     expect(find.byType(ScaleControl), findsNothing);
-    // But its nutrition is still there — the numbers are the whole point.
-    expect(find.text('Nutrition'), findsOneWidget);
+    // But its nutrition is still there — the numbers are the whole
+    // point. Behind the disclosure board B ends the reader with, named
+    // so the basis is readable before it is opened.
+    expect(find.text('Nutrition per serving'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Shop'), findsNothing);
   });

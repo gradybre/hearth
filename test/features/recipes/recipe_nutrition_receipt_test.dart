@@ -97,6 +97,10 @@ Future<HearthDatabase> openReceiptRecipe(
   );
   await pumpFrames(tester);
   await pressReceiptTarget(tester, find.text(chosen.title));
+  // The reader ends on a closed "Nutrition per serving" now, which is
+  // what board B draws. Every test in this file is about what is behind
+  // it, so every one of them opens it — the same tap a person makes.
+  await openNutritionDetails(tester);
   return db;
 }
 
@@ -125,14 +129,23 @@ Future<void> reachReceiptTarget(WidgetTester tester, Finder finder) async {
       maxScrolls: 100,
     );
   }
-  await tester.ensureVisible(finder);
+  // The first match, not the only one. On a desktop a recipe's name is
+  // now in the list *and* in the reader beside it, because the pane opens
+  // on the first recipe rather than on "Choose a recipe". The list comes
+  // first in the tree, which is the one a person would press.
+  //
+  // Taken here rather than at the call site: `.first` on a finder that
+  // matches nothing throws instead of reporting empty, so qualifying it
+  // earlier breaks the "is it on screen yet" check above at small sizes,
+  // where the row has to be scrolled to.
+  await tester.ensureVisible(finder.first);
   await pumpFrames(tester);
 }
 
 Future<void> pressReceiptTarget(WidgetTester tester, Finder finder) async {
   await reachReceiptTarget(tester, finder);
-  expect(finder.hitTestable(), findsOneWidget);
-  await tester.tap(finder);
+  expect(finder.hitTestable(), findsAtLeastNWidgets(1));
+  await tester.tap(finder.first);
   await pumpFrames(tester, frames: 12);
 }
 

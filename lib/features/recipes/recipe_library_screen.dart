@@ -69,9 +69,15 @@ class RecipeLibraryScreen extends ConsumerWidget {
             // than sizing itself to whichever column is shorter.
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const SizedBox(
-                width: HearthLayout.listColumnWidth,
-                child: _LibraryList(inPane: true),
+              SizedBox(
+                // A share of the window, not a fixed 400 — board B's
+                // three panes divide their width 14.5 / 32.2 / 53.4,
+                // and a pair of fixed columns only matches that at one
+                // window size.
+                width: HearthLayout.listColumn(
+                  MediaQuery.sizeOf(context).width,
+                ),
+                child: const _LibraryList(inPane: true),
               ),
               VerticalDivider(
                 width: 1,
@@ -228,11 +234,13 @@ class _DetailPane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String? selected = ref.watch(selectedRecipeIdProvider);
+    final String? selected = ref.watch(shownRecipeIdProvider);
     if (selected == null) {
-      // Nothing is opened for you. A window wide enough for two columns is
-      // not a reason to open a recipe nobody asked for — and the first row
-      // of a list sorted by "recent" is a different recipe every week.
+      // Only when the list itself is empty. The pane used to open this way
+      // every time — half a wide screen spent asking a question whose
+      // answer was in the other half — and board B draws a reader with a
+      // recipe in it. See [shownRecipeIdProvider] for why the fallback is
+      // derived rather than written.
       return CentredMessage(
         gutter: HearthSpacing.gutterExpanded,
         children: <Widget>[
@@ -571,8 +579,11 @@ class RecipeCard extends ConsumerWidget {
     final bool isFavorite =
         (ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{})
             .contains(recipe.id);
+    // What the pane is showing, not what somebody tapped: with nothing
+    // chosen the pane reads the first recipe, and the stripe has to be on
+    // the row the reader is actually on.
     final bool selected =
-        inPane && ref.watch(selectedRecipeIdProvider) == recipe.id;
+        inPane && ref.watch(shownRecipeIdProvider) == recipe.id;
     final RecipeMacros macros = MacroCalculator.forRecipe(
       recipe,
       foods: <String, Food>{
@@ -671,7 +682,10 @@ class RecipeCard extends ConsumerWidget {
         // over a 390pt phone: tall enough to be a photograph of dinner
         // rather than a banner, short enough to leave two rows under it.
         child: AspectRatio(
-          aspectRatio: 1.68,
+          // 2:1, measured off A3: the picture there is 468 x 236 source
+          // pixels. 1.68 was my own reading of the lower-resolution
+          // board and it made the hero a third taller than the target.
+          aspectRatio: 2,
           child: RecipePhoto(
             recipeId: recipe.id,
             width: double.infinity,

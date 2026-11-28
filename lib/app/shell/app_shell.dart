@@ -176,7 +176,11 @@ class _Sidebar extends StatelessWidget {
     required this.onLeave,
   });
 
-  static const double width = 208;
+  /// 14.5% of the window, which is what board B draws, clamped so a
+  /// narrow desktop keeps a readable rail and a very wide one does not
+  /// grow a corridor. It was a flat 208 at every size.
+  static double widthFor(double windowWidth) =>
+      HearthLayout.sidebar(windowWidth);
 
   final BuiltSection section;
   final int currentIndex;
@@ -188,7 +192,7 @@ class _Sidebar extends StatelessWidget {
     final HearthColors colors = context.colors;
     final List<AppDestination> tabs = section.destinations;
     return Container(
-      width: width,
+      width: widthFor(MediaQuery.sizeOf(context).width),
       color: colors.surface,
       padding: const EdgeInsets.symmetric(
         vertical: HearthSpacing.lg,

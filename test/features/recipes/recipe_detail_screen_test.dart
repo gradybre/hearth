@@ -52,6 +52,10 @@ Future<void> openRecipe(
   await pumpFrames(tester);
   await tester.tap(find.text(recipe.title));
   await pumpFrames(tester, frames: 12);
+  // The reader opens with nutrition closed — board B ends on
+  // "Nutrition per serving ›" rather than leading with the figures — so
+  // the group below, which is entirely about those figures, opens it.
+  await openNutritionDetails(tester);
 }
 
 void main() {
@@ -67,7 +71,7 @@ void main() {
         foods: <Food>[oliveOilPerTbsp()],
       );
 
-      expect(find.text('Nutrition'), findsOneWidget);
+      expect(find.text('Nutrition per serving'), findsOneWidget);
       expect(find.byType(MacroStatsRow), findsOneWidget);
       // 2 tbsp at 120 kcal / 14 g fat per tbsp, across 4 servings.
       expect(find.text('60'), findsOneWidget);
@@ -82,7 +86,7 @@ void main() {
       // stays rather than disappearing.
       await openRecipe(tester, shortRibs());
 
-      expect(find.text('Nutrition'), findsOneWidget);
+      expect(find.text('Nutrition per serving'), findsOneWidget);
       expect(find.textContaining('not matched to a food'), findsOneWidget);
     });
 
@@ -94,7 +98,7 @@ void main() {
         aRecipe(id: 'recipe-empty', title: 'Just a title'),
       );
 
-      expect(find.text('Nutrition'), findsNothing);
+      expect(find.textContaining('Nutrition'), findsNothing);
     });
   });
 

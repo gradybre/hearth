@@ -68,6 +68,12 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
     final List<CollectionSummary> collections =
         ref.watch(collectionsProvider).value ?? const <CollectionSummary>[];
 
+    // Pills on a desktop, an underline on a phone — the two boards draw
+    // this one row differently and the handoff keeps both. Measured off
+    // the window rather than off `inPane`, because the pane is a layout
+    // and this is the shell it is drawn in.
+    final bool pills =
+        MediaQuery.sizeOf(context).width >= HearthLayout.detailPaneBreakpoint;
     final int behindTheButton = _countBehindTheButton(filter);
     final List<_Applied> applied = _applied(filter, control, collections);
 
@@ -152,13 +158,32 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
               _FilterTab(
                 label: 'All',
                 selected: !filter.favoritesOnly,
+                pill: pills,
                 onTap: () => control.setFavoritesOnly(false),
               ),
               _FilterTab(
                 label: 'Favorites',
                 selected: filter.favoritesOnly,
+                pill: pills,
                 onTap: () => control.setFavoritesOnly(true),
               ),
+              // The rule board B draws between the scopes and the sheet.
+              // It is the one mark on the row that says Filters is not a
+              // third scope, which on a desktop — where the three sit on
+              // one line with room to spare — the underline no longer
+              // says on its own.
+              if (pills)
+                Padding(
+                  padding: const EdgeInsets.only(right: HearthSpacing.md),
+                  child: SizedBox(
+                    height: HearthTouch.minTarget - HearthSpacing.md,
+                    child: VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: colors.outline,
+                    ),
+                  ),
+                ),
               // Not a tab: it opens a sheet rather than selecting a scope,
               // so it is never underlined and never announces itself as
               // selected. The count is in the words, not in the fill — a lit
@@ -170,6 +195,8 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
                     : 'Filters ($behindTheButton)',
                 selected: false,
                 isTab: false,
+                pill: pills,
+                icon: pills ? Icons.tune : null,
                 onTap: () => showRecipeFiltersSheet(context),
               ),
             ],
@@ -376,7 +403,22 @@ class _FilterTab extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.isTab = true,
+    this.pill = false,
+    this.icon,
   });
+
+  /// Drawn as a filled pill rather than an underline.
+  ///
+  /// Board B draws the desktop filter row this way and board A draws the
+  /// phone's with an underline, and the handoff keeps both: A governs the
+  /// phone shell and its active tab indicator, B the desktop shell. The
+  /// control, its states and its semantics are identical either way —
+  /// only the mark that says "this one" changes.
+  final bool pill;
+
+  /// A glyph before the word, which board B gives Filters and nothing
+  /// else.
+  final IconData? icon;
 
   final String label;
 
@@ -401,6 +443,49 @@ class _FilterTab extends StatelessWidget {
             color: colors.textSecondary,
             fontWeight: FontWeight.w400,
             fontVariations: const <FontVariation>[FontVariation('wght', 400)],
+          );
+
+    final Widget face = pill
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? colors.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HearthSpacing.lg,
+                vertical: HearthSpacing.xs,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (icon != null) ...<Widget>[
+                    Icon(icon, size: 18, color: colors.textSecondary),
+                    const SizedBox(width: HearthSpacing.xs),
+                  ],
+                  Text(
+                    label,
+                    style: selected
+                        ? style.copyWith(color: colors.onAccent)
+                        : style,
+                  ),
+                ],
+              ),
+            ),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? colors.accent : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: HearthSpacing.xs),
+              child: Text(label, style: style),
+            ),
           );
 
     return Padding(
@@ -438,20 +523,7 @@ class _FilterTab extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                     horizontal: HearthSpacing.xs,
                   ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: selected ? colors.accent : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: HearthSpacing.xs),
-                      child: Text(label, style: style),
-                    ),
-                  ),
+                  child: face,
                 ),
               ),
             ),

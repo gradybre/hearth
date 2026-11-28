@@ -64,13 +64,37 @@ abstract final class HearthLayout {
   /// which is the right answer on a phone and on a half-screen window.
   static const double detailPaneBreakpoint = 1000;
 
-  /// The list column beside a detail pane.
+  /// The list column beside a detail pane, as a share of the window.
   ///
-  /// Enough for a thumbnail, a title that wraps once and a line of
-  /// metadata. Fixed rather than a fraction: the list is the same list at
-  /// every window size, and a column that grew with the window would put the
-  /// titles further from their thumbnails on a bigger screen.
-  static const double listColumnWidth = 400;
+  /// Measured off board B, where the three panes divide 1536 points at
+  /// 222 / 494 / 820 — 14.5%, 32.2% and 53.4%. It used to be a flat 400,
+  /// on the reasoning that the list is the same list at every size and a
+  /// column that grew would push titles away from their thumbnails. True
+  /// at 1280, where 400 and the board's 412 are within a row's padding of
+  /// each other, and wrong everywhere else: at 1920 a fixed pair hands
+  /// every extra point to the reader and the proportions drift away from
+  /// the picture.
+  ///
+  /// Clamped at both ends, because a share is not a layout on its own. The
+  /// floor is the narrowest column that still fits a 72pt drawing, a title
+  /// that wraps once and a heart; the ceiling stops a very wide window
+  /// turning the list into the main event.
+  static const double listColumnShare = 0.322;
+  static const double listColumnMin = 360;
+  static const double listColumnMax = 600;
+
+  /// The navigation sidebar's share, by the same measurement: 14.5%.
+  static const double sidebarShare = 0.145;
+  static const double sidebarMin = 180;
+  static const double sidebarMax = 320;
+
+  /// What the list column should be in a window this wide.
+  static double listColumn(double windowWidth) =>
+      (windowWidth * listColumnShare).clamp(listColumnMin, listColumnMax);
+
+  /// What the sidebar should be in a window this wide.
+  static double sidebar(double windowWidth) =>
+      (windowWidth * sidebarShare).clamp(sidebarMin, sidebarMax);
 }
 
 /// Minimum interactive sizes.

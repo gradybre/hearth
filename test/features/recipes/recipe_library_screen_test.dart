@@ -401,6 +401,7 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.text('Braised short ribs'));
       await pumpFrames(tester, frames: 16);
+      await openNutritionDetails(tester);
 
       expect(find.textContaining('not matched'), findsWidgets);
     });

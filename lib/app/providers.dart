@@ -538,6 +538,38 @@ class SelectedRecipe extends Notifier<String?> {
   void show(String? recipeId) => state = recipeId;
 }
 
+/// The recipe the pane is actually showing.
+///
+/// [selectedRecipeIdProvider] is what somebody chose; this is what is on
+/// screen. They differ in two cases, and both come from board B, where the
+/// reader is never empty.
+///
+/// A window wide enough for two columns used to open with "Choose a
+/// recipe" in the right-hand half — half the screen spent asking a
+/// question whose answer was in the other half. Brendan authorised the
+/// board's treatment in the November handoff: with nothing chosen, the
+/// pane reads the first recipe in the list.
+///
+/// And a filter that hides the chosen recipe hands the pane back to the
+/// first of what is left, rather than leaving the reader on a recipe the
+/// list no longer contains.
+///
+/// It is derived, never written. Falling back by calling `show()` would
+/// make the app look as though somebody had picked that recipe — the
+/// difference matters for anything that ever treats a selection as an
+/// action, and for the back behaviour of a deep link. A link to
+/// `/recipe/:id` is unaffected either way: that is a route, not a
+/// selection.
+final Provider<String?> shownRecipeIdProvider = Provider<String?>((Ref ref) {
+  final List<Recipe> visible =
+      ref.watch(filteredRecipesProvider).value ?? const <Recipe>[];
+  if (visible.isEmpty) return null;
+  final String? chosen = ref.watch(selectedRecipeIdProvider);
+  final bool stillVisible =
+      chosen != null && visible.any((Recipe r) => r.id == chosen);
+  return stillVisible ? chosen : visible.first.id;
+});
+
 enum PlanView { day, week }
 
 final NotifierProvider<PlanViewMode, PlanView> planViewProvider =
