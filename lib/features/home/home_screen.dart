@@ -9,6 +9,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/hearth_sketch.dart';
+import '../../app/widgets/recipe_art.dart';
 import '../recipes/timer_bar.dart';
 
 /// The way into the house (spec §6.2, and the November 2026 templates).
@@ -86,7 +87,16 @@ class HomeScreen extends StatelessWidget {
                   _SectionHero(section: builtSections.first),
                   const SizedBox(height: HearthSpacing.xl),
                 ],
-                for (final BuiltSection section in builtSections.skip(1))
+                // The furnished rooms only. Board A1 draws House as the
+                // one row under the hero and names Fitness and Health in
+                // the footer, and the handoff authorises that: a walkable
+                // placeholder given the same row as a room you use every
+                // day says they are the same kind of thing. Neither
+                // becomes unreachable — the footer names are the way in.
+                for (final BuiltSection section
+                    in builtSections
+                        .skip(1)
+                        .where((BuiltSection s) => s.isFurnished))
                   _SectionRow(section: section),
                 const SizedBox(height: HearthSpacing.xl),
                 const _ComingLater(),
@@ -124,7 +134,12 @@ class _Masthead extends StatelessWidget {
               child: Semantics(
                 header: true,
                 container: true,
-                child: Text('Hearth', style: context.text.recipeTitle),
+                // The app's own name, at the size board A1 draws it:
+                // 44 logical pixels of cap height on a 390pt phone,
+                // which is a 62pt face. It was 29 — the same size as a
+                // recipe's title, on the one screen where the name is
+                // the subject.
+                child: Text('Hearth', style: context.text.masthead),
               ),
             ),
             const SizedBox(width: HearthSpacing.sm),
@@ -169,21 +184,43 @@ class _SectionHero extends ConsumerWidget {
     // need it: at three times the text a 150pt drawing above a 102pt
     // heading puts the button that logs a meal off the bottom of a phone.
     final bool drawn =
-        section.sketch != null && A11y.scaleOf(context) <= A11y.reflowThreshold;
+        (section.artwork != null || section.sketch != null) &&
+        A11y.scaleOf(context) <= A11y.reflowThreshold;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (drawn) ...<Widget>[
-          Center(
-            child: HearthSketch(
-              svg: section.sketch,
-              size: 150,
-              // A shade lighter than the words under it: the drawing is the
-              // welcome and the heading is the information, and a line
-              // drawing at full text weight competes with its own title.
-              color: colors.textMuted,
-            ),
+          // Most of the column, not a 150pt square in the middle of it.
+          // On board A1 the pot and its sprig run about four-fifths of
+          // the panel's width and are the first thing the screen is;
+          // at 150 it was a stamp with a lot of paper round it, and the
+          // handoff says so in as many words.
+          //
+          // Capped, so a desktop window does not turn a line drawing
+          // into a mural: past the launcher column's width it has
+          // stopped being a welcome and started being wallpaper.
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double size = (constraints.maxWidth * 0.82).clamp(
+                150.0,
+                340.0,
+              );
+              return Center(
+                child: section.artwork != null
+                    // The engraving where the room has one.
+                    ? RecipeArt(artworkId: section.artwork, size: size)
+                    : HearthSketch(
+                        svg: section.sketch,
+                        size: size,
+                        // A shade lighter than the words under it: the
+                        // drawing is the welcome and the heading is the
+                        // information, and a line drawing at full text
+                        // weight competes with its own title.
+                        color: colors.textMuted,
+                      ),
+              );
+            },
           ),
           const SizedBox(height: HearthSpacing.lg),
         ],
@@ -193,7 +230,10 @@ class _SectionHero extends ConsumerWidget {
         // most of the screen (spec §6.3).
         Semantics(
           header: true,
-          child: Text(section.label, style: context.text.recipeTitle),
+          // A page heading. On A1 "Nutrition" is the second-largest
+          // thing on the screen, under the wordmark and over
+          // everything else; `recipeTitle` is for a recipe's name.
+          child: Text(section.label, style: context.text.screenTitle),
         ),
         const SizedBox(height: HearthSpacing.xs),
         Text(
@@ -225,8 +265,10 @@ class _SectionHero extends ConsumerWidget {
         // logs." — so saying the words on it did nothing, which is what
         // WCAG 2.5.3 is about. The button's own label is the right one,
         // and the room's name and sentence are read as themselves above.
+        // Centred under the button rather than tucked against the left
+        // margin: on A1 it is the quiet second option below a
+        // full-width primary, and the two read as a pair.
         Align(
-          alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: enter,
             // The arrow after the words, which is the direction it goes.
@@ -340,11 +382,11 @@ class _SectionRow extends ConsumerWidget {
 /// stopped rendering while three of the four cards above it still opened on
 /// "Not built yet." — four identical doors and no way to tell which rooms are
 /// empty, which is precisely what this line exists to prevent.
-class _ComingLater extends StatelessWidget {
+class _ComingLater extends ConsumerWidget {
   const _ComingLater();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final List<AppSection> later = appSections
         .where((AppSection s) => !s.isFurnished)
         .toList(growable: false);
@@ -355,31 +397,94 @@ class _ComingLater extends StatelessWidget {
     // colon was doing. The names used to be joined by commas alone to stop
     // "Fitness and Health" reading as the sentence continuing — after a
     // separator there is no sentence left to continue.
-    final List<String> names = <String>[
-      for (final AppSection section in later) section.label,
-    ];
-    final String listed = names.length < 2
-        ? names.join()
-        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    //
+    // The names are the way in now. They used to be a sentence under
+    // three rows that each led somewhere; the rows are gone, and a
+    // footer that only names a room nobody can reach would have taken
+    // the room away rather than moved it.
+    // Upright, although the templates draw it in italic. Hearth bundles
+    // one roman face per family and no italic, so `FontStyle.italic` here
+    // is a synthesised slant — and at twelve points in the muted tone it
+    // is thin enough that the §6.3 contrast guideline cannot find a glyph
+    // pixel anywhere near the text colour: it measured the darkest thing
+    // in the line at 1.64:1 against the page, on CI's fonts, while
+    // passing on a Mac's. The middot and the muted tone already say
+    // "aside"; a faux italic was only ever going to say it worse.
+    final TextStyle aside = context.text.metadata.copyWith(
+      color: colors.textMuted,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: HearthSpacing.xs),
-      child: Text(
-        'In development · $listed',
-        textAlign: TextAlign.center,
-        // Upright, although the templates draw it in italic. Hearth bundles
-        // one roman face per family and no italic, so `FontStyle.italic`
-        // here is a synthesised slant — and at twelve points in the muted
-        // tone it is thin enough that the §6.3 contrast guideline cannot
-        // find a glyph pixel anywhere near the text colour: it measured the
-        // darkest thing in the line at 1.64:1 against the page. The middot
-        // and the muted tone already say "aside"; a faux italic was only
-        // ever going to say it worse.
-        //
-        // Not caught here, either. The guideline reads painted pixels, so
-        // what it measures depends on how the glyphs rasterise, and this
-        // failed on CI's fonts while passing on a Mac's.
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Text('In development · ', style: aside),
+          for (int i = 0; i < later.length; i++) ...<Widget>[
+            if (i > 0)
+              Text(i == later.length - 1 ? ' and ' : ', ', style: aside),
+            _ComingLaterLink(section: later[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One unfurnished room's name, in the footer, as the way into it.
+class _ComingLaterLink extends ConsumerWidget {
+  const _ComingLaterLink({required this.section});
+
+  final AppSection section;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final HearthColors colors = context.colors;
+    if (section is! BuiltSection) {
+      return Text(
+        section.label,
         style: context.text.metadata.copyWith(color: colors.textMuted),
+      );
+    }
+    final BuiltSection built = section as BuiltSection;
+    void enter() =>
+        context.go(ref.read(lastDestinationProvider.notifier).pathFor(built));
+    return Semantics(
+      button: true,
+      // Says where it goes and what it is. The word alone is a room's
+      // name in the middle of a sentence about development, and
+      // "Fitness" announced on its own says neither (spec §6.3). It
+      // still begins with the word printed on it, which is what WCAG
+      // 2.5.3 asks so that saying what it says presses it.
+      label: '${built.label}. In development.',
+      excludeSemantics: true,
+      onTap: enter,
+      child: TextButton(
+        onPressed: enter,
+        style: TextButton.styleFrom(
+          // Android's 48, not iOS's 44: this screen is swept against
+          // both guidelines and everything else on it already clears the
+          // higher one. A floor on the width as well, because "Health"
+          // at twelve points is narrower than a fingertip.
+          minimumSize: const Size(
+            HearthTouch.androidTarget,
+            HearthTouch.androidTarget,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: HearthSpacing.xs),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text(
+          section.label,
+          // Underlined, not merely coloured: in a muted line of text,
+          // colour alone is the only thing marking it as a way in, and
+          // colour alone is never the meaning (spec §6.3).
+          style: context.text.metadata.copyWith(
+            color: colors.accent,
+            decoration: TextDecoration.underline,
+            decorationColor: colors.accent,
+          ),
+        ),
       ),
     );
   }

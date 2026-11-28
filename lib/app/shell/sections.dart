@@ -58,6 +58,7 @@ sealed class AppSection {
     required this.blurb,
     required this.icon,
     this.sketch,
+    this.artwork,
   });
 
   /// Stable across renames — it is what the launch preference stores, so
@@ -80,6 +81,18 @@ sealed class AppSection {
   /// for one. A glyph and a line drawing are not the same thing and the
   /// rooms are not going to get their drawings on the same day.
   final String? sketch;
+
+  /// A drawn engraving of the room, where one has shipped.
+  ///
+  /// Preferred over [sketch] on the home screen, and only there. Board A1
+  /// draws the pot across most of the column, and a procedural sketch is
+  /// a handful of thick strokes — fine as a 32pt mark beside a word, and
+  /// at 340 it is a doodle with its own stroke ends showing. The
+  /// engravings in `assets/art/` were drawn to be looked at.
+  ///
+  /// An id from `kArtworkShipped`, not a path: the same asset, the same
+  /// tinting and the same fallback as a recipe row's drawing.
+  final String? artwork;
 
   /// The section's own tabs, in navigation order. Empty for a section that has
   /// not been built.
@@ -135,6 +148,7 @@ final class BuiltSection extends AppSection {
     required super.blurb,
     required super.icon,
     super.sketch,
+    super.artwork,
     required this.destinations,
     this.primaryAction,
   });
@@ -166,6 +180,7 @@ final class PlannedSection extends AppSection {
     required super.blurb,
     required super.icon,
     super.sketch,
+    super.artwork,
   });
 
   @override
@@ -184,6 +199,9 @@ const List<AppSection> appSections = <AppSection>[
     blurb: 'Recipes, meal plans, shopping lists, and nutrition logs.',
     icon: Icons.soup_kitchen_outlined,
     sketch: kPotMark,
+    // The Dutch oven A1 draws, which is already in the app as the stew
+    // archetype. The pot mark stays for the sidebar, where it is 32pt.
+    artwork: 'stew-pot',
     destinations: foodDestinations,
     // The one Hearth is judged on: replacing MacrosFirst for daily logging.
     // From here it is one tap to the meal chooser and a second to the food,

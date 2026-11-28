@@ -4,6 +4,7 @@ import 'package:hearth/app/shell/launch_target.dart';
 import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/app/widgets/hearth_marks.dart';
 import 'package:hearth/app/widgets/hearth_sketch.dart';
+import 'package:hearth/app/widgets/recipe_art.dart';
 
 import '../support/app_harness.dart';
 
@@ -30,8 +31,20 @@ void main() {
     await pumpHome(tester);
 
     final BuiltSection leader = builtSections.first;
-    expect(leader.sketch, isNotNull, reason: 'the leading room has no mark');
-    final Rect drawing = tester.getRect(find.byType(HearthSketch).first);
+    // Either kind of mark. The hero takes the engraving where the room
+    // has shipped one — board A1 draws the pot across most of the
+    // column, and a procedural sketch at that size is a doodle with its
+    // own stroke ends showing — and falls back to the sketch where it
+    // has not.
+    expect(
+      leader.artwork ?? leader.sketch,
+      isNotNull,
+      reason: 'the leading room has no mark',
+    );
+    final Finder mark = leader.artwork != null
+        ? find.byType(RecipeArt)
+        : find.byType(HearthSketch);
+    final Rect drawing = tester.getRect(mark.first);
     final Rect name = tester.getRect(find.text(leader.label));
     expect(drawing.bottom, lessThanOrEqualTo(name.top));
   });
@@ -43,12 +56,26 @@ void main() {
     // it where the others have a mark reads as a row that failed to load.
     await pumpHome(tester);
 
-    final int drawn = appSections
-        .where((AppSection s) => s.sketch != null)
+    // The rooms Home lays out: the one that leads, and the furnished
+    // ones under it. An empty room is a name in the footer now — board
+    // A1 draws House alone beneath the hero — so it has no row to carry
+    // a mark and none is missing when it has none.
+    final List<BuiltSection> onScreen = <BuiltSection>[
+      builtSections.first,
+      ...builtSections.skip(1).where((BuiltSection s) => s.isFurnished),
+    ];
+    final int sketched = onScreen
+        .where((BuiltSection s) => s.artwork == null && s.sketch != null)
         .length;
-    expect(find.byType(HearthSketch), findsNWidgets(drawn));
-    for (final AppSection section in appSections) {
-      if (section.sketch != null) continue;
+    expect(find.byType(HearthSketch), findsNWidgets(sketched));
+    expect(
+      find.byType(RecipeArt),
+      findsNWidgets(
+        onScreen.where((BuiltSection s) => s.artwork != null).length,
+      ),
+    );
+    for (final BuiltSection section in onScreen) {
+      if (section.artwork != null || section.sketch != null) continue;
       expect(
         find.byIcon(section.icon),
         findsOneWidget,

@@ -18,7 +18,13 @@ Future<void> pumpHome(
 /// [AppSection.semanticLabel].
 String wayIn(AppSection section) => section.id == builtSections.first.id
     ? section.openLabel
-    : section.semanticLabel;
+    // A room with nothing in it is a link in the footer now, not a row:
+    // board A1 draws House alone under the hero and names the other two
+    // below, and Brendan authorised that in the November handoff. The
+    // way in moved; it did not go.
+    : section.isFurnished
+    ? section.semanticLabel
+    : '${section.label}. In development.';
 
 void main() {
   group('the way into the house (spec §6.2)', () {
@@ -39,7 +45,13 @@ void main() {
 
       for (final AppSection section in builtSections) {
         expect(find.text(section.label), findsOneWidget);
-        expect(find.text(section.blurb), findsOneWidget);
+        // The sentence belongs to a row, and an empty room has no row:
+        // its name in the footer is the whole of what Home says about
+        // it, which is what board A1 draws.
+        expect(
+          find.text(section.blurb),
+          section.isFurnished ? findsOneWidget : findsNothing,
+        );
       }
     });
 
@@ -84,10 +96,12 @@ void main() {
         final bool leads = section.id == builtSections.first.id;
         expect(
           find.textContaining(section.label),
-          leads || !section.isFurnished ? findsNWidgets(2) : findsOneWidget,
-          reason: section.isFurnished
-              ? '${section.label} is furnished and should be named once'
-              : '${section.label} should be on a row and in the footer',
+          leads ? findsNWidgets(2) : findsOneWidget,
+          reason: leads
+              ? '${section.label} leads, so it is its heading and its link'
+              : section.isFurnished
+              ? '${section.label} is furnished, so it is a row'
+              : '${section.label} is empty, so it is only in the footer',
         );
       }
     });
