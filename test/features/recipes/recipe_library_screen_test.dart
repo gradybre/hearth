@@ -159,11 +159,29 @@ void main() {
     testWidgets('library text meets the contrast guideline in dark mode', (
       WidgetTester tester,
     ) async {
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      // Through the harness, not by setting the dispatcher first. Set
+      // first, it was overwritten a line later by `pumpHearthApp`'s own
+      // default of light — so the app built its first frame dark and then
+      // animated back to light, and this measured a frame somewhere in
+      // between. It passed for months without once testing dark mode, and
+      // only failed on CI, where the machine is slow enough to land the
+      // measurement mid-animation: a text colour 63% of the way back to
+      // light, on a background already fully light, at 3.52:1.
+      await pumpHearthApp(
+        tester,
+        brightness: Brightness.dark,
+        recipes: <Recipe>[shortRibs()],
+      );
+      await pumpFrames(tester, frames: 12);
       final SemanticsHandle handle = tester.ensureSemantics();
+
+      // Said out loud before anything is measured. A contrast check
+      // against the wrong theme is not a weaker test, it is a test of
+      // something else that reports on this one.
+      expect(
+        Theme.of(tester.element(find.byType(RecipeCard))).brightness,
+        Brightness.dark,
+      );
 
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
