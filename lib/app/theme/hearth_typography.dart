@@ -58,6 +58,31 @@ abstract final class HearthTypography {
     fontVariations: _serifAxes(serifHeaderWeight(isDark: isDark), size),
   );
 
+  /// "Hearth", at the top of Home, and nothing else.
+  ///
+  /// The largest thing in the app by a long way, and the only place the
+  /// app says its own name. Measured off A1: 44 logical pixels of cap
+  /// height on a 390pt phone, which at Fraunces' 0.70 cap ratio is a 62pt
+  /// face. A page heading is two-thirds of it.
+  ///
+  /// The desktop sidebar draws the same word at about 44. That is the
+  /// wordmark at a smaller size rather than a separate role, so it takes
+  /// this token with a size override at the one place it appears.
+  static TextStyle masthead({required bool isDark}) =>
+      _serifHeader(isDark: isDark, size: 62, height: 1.0);
+
+  /// A heading that divides a screen — "Meals" on Today, "Ingredients" on
+  /// a recipe.
+  ///
+  /// Much larger than [sectionHeader], and deliberately a different role
+  /// rather than a change to it. The boards draw these at about 34pt,
+  /// which is editorial: the screen is a page and these are its sections.
+  /// [sectionHeader] stays at 20 for the subheads inside a form or a
+  /// sheet, where 34 would be shouting — the handoff is explicit that
+  /// nothing here enlarges every serif at once.
+  static TextStyle screenSection({required bool isDark}) =>
+      _serifHeader(isDark: isDark, size: 34, height: 1.1);
+
   /// The name of a screen — "Recipes" over the library, with the list of
   /// them beginning underneath.
   ///
@@ -67,10 +92,13 @@ abstract final class HearthTypography {
   /// 390pt phone is a 44pt face. A recipe title at 32 under it reads as the
   /// next step down, which is what it is.
   static TextStyle screenTitle({required bool isDark}) =>
-      _serifHeader(isDark: isDark, size: 44, height: 1.05);
+      _serifHeader(isDark: isDark, size: 45, height: 1.05);
 
+  /// 29, measured off A3's hero rather than chosen: 27 logical pixels of
+  /// cap-to-descender on a 390pt phone. It was 32, which is close enough
+  /// to the 45pt page heading above it to blur the step between them.
   static TextStyle recipeTitle({required bool isDark}) =>
-      _serifHeader(isDark: isDark, size: 32, height: 1.1);
+      _serifHeader(isDark: isDark, size: 29, height: 1.1);
 
   /// A name in a list of them — a recipe's row in the library.
   ///
@@ -93,8 +121,11 @@ abstract final class HearthTypography {
   /// its screen, and this is the subject of one card on a screen whose
   /// subject is the meals below it.
   static TextStyle heroReadout({required bool isDark}) => _serifHeader(
+    // 39, off A2's "850 kcal left": 29 logical pixels of ascender on a
+    // 390pt phone. At 34 the one figure the screen exists for was
+    // smaller than the word "Today" above it.
     isDark: isDark,
-    size: 34,
+    size: 39,
     height: 1.05,
   ).copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
 
@@ -212,6 +243,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     required this.label,
     required this.screenTitle,
     required this.listTitle,
+    required this.masthead,
+    required this.screenSection,
   });
 
   factory HearthTextStyles.of({required bool isDark}) => HearthTextStyles(
@@ -225,6 +258,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     label: HearthTypography.label(),
     screenTitle: HearthTypography.screenTitle(isDark: isDark),
     listTitle: HearthTypography.listTitle(isDark: isDark),
+    masthead: HearthTypography.masthead(isDark: isDark),
+    screenSection: HearthTypography.screenSection(isDark: isDark),
   );
 
   final TextStyle recipeTitle;
@@ -237,6 +272,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
   final TextStyle label;
   final TextStyle screenTitle;
   final TextStyle listTitle;
+  final TextStyle masthead;
+  final TextStyle screenSection;
 
   @override
   HearthTextStyles copyWith({
@@ -250,6 +287,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     TextStyle? label,
     TextStyle? screenTitle,
     TextStyle? listTitle,
+    TextStyle? masthead,
+    TextStyle? screenSection,
   }) => HearthTextStyles(
     recipeTitle: recipeTitle ?? this.recipeTitle,
     heroReadout: heroReadout ?? this.heroReadout,
@@ -261,6 +300,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     label: label ?? this.label,
     screenTitle: screenTitle ?? this.screenTitle,
     listTitle: listTitle ?? this.listTitle,
+    masthead: masthead ?? this.masthead,
+    screenSection: screenSection ?? this.screenSection,
   );
 
   @override
@@ -277,6 +318,8 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
       label: TextStyle.lerp(label, other.label, t)!,
       screenTitle: TextStyle.lerp(screenTitle, other.screenTitle, t)!,
       listTitle: TextStyle.lerp(listTitle, other.listTitle, t)!,
+      masthead: TextStyle.lerp(masthead, other.masthead, t)!,
+      screenSection: TextStyle.lerp(screenSection, other.screenSection, t)!,
     );
   }
 }

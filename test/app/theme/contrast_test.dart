@@ -211,21 +211,57 @@ void main() {
     });
 
     test('a card still reads as a card on the warmed ground', () {
-      // Fill alone carries most of this; the border carries the rest. If the
-      // ground warms and the card does not move with it, the list flattens
-      // into one sheet.
-      expect(
-        Contrast.ratio(c.surface, c.background),
-        greaterThanOrEqualTo(1.08),
-        reason:
-            'surface on background is '
-            '${Contrast.ratio(c.surface, c.background).toStringAsFixed(3)}:1',
-      );
+      // **Superseded by the November 2026 acceptance targets.** This used
+      // to require 1.08:1 between a card and the page, on the reasoning
+      // that fill carries most of the separation and the border the rest.
+      // The boards do it the other way round: their raised paper is
+      // #FCF5EA on a #FAF1E5 page, which is 1.03:1 — all but the same
+      // cream — and a card is told from the page by its edge and its
+      // shadow. Brendan approved that treatment in the handoff.
+      //
+      // So the requirement moves rather than goes. A raised surface that
+      // does not separate itself by fill has to have an edge that does,
+      // and the number is on the outline now. A palette that warms the
+      // ground and leaves both behind still fails here.
+      final double byFill = Contrast.ratio(c.surface, c.background);
+      if (byFill < 1.08) {
+        expect(
+          Contrast.ratio(c.outline, c.background),
+          greaterThanOrEqualTo(1.2),
+          reason:
+              'surface is ${byFill.toStringAsFixed(3)}:1 from the page, so '
+              'the outline has to carry the edge — and at '
+              '${Contrast.ratio(c.outline, c.background).toStringAsFixed(3)}'
+              ':1 it does not',
+        );
+      }
       expect(
         Contrast.ratio(c.surfaceSunken, c.background),
         greaterThanOrEqualTo(1.08),
         reason: 'a sunken field must read as recessed from the ground',
       );
+    });
+
+    test('the three new roles are warm paper too, not tints of grey', () {
+      // selectedSurface, highlightSurface and segmentSelected arrived with
+      // the November targets and are grounds like any other: a row, a
+      // band and a segment all carry text.
+      for (final MapEntry<String, Color> s in <String, Color>{
+        'selectedSurface': c.selectedSurface,
+        'highlightSurface': c.highlightSurface,
+        'segmentSelected': c.segmentSelected,
+      }.entries) {
+        expect(
+          (s.value.r - s.value.b) * 255,
+          greaterThanOrEqualTo(12),
+          reason: '${s.key} is too neutral to read as paper',
+        );
+        expect(
+          Contrast.ratio(c.textPrimary, s.value),
+          greaterThanOrEqualTo(4.5),
+          reason: 'body text on ${s.key} must clear AA',
+        );
+      }
     });
   });
 

@@ -1,0 +1,170 @@
+@Tags(<String>['render'])
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/app/theme/hearth_colors.dart';
+
+import 'reference_measure.dart';
+
+/// What the acceptance targets actually are, in numbers.
+///
+/// Two jobs. It writes `reference-measurements.md` beside the renders, so
+/// a pull request can show where the theme's numbers came from instead of
+/// asserting that somebody looked carefully. And it holds the shipped
+/// colour roles against the pixels they were taken from, so a token
+/// nudged later fails here rather than drifting quietly away from the
+/// board it was meant to match.
+///
+/// Tagged `render` and so outside the ordinary suite: it reads 3.7MB of
+/// PNG, which is slow, and it is evidence rather than behaviour.
+void main() {
+  final List<String> table = <String>[
+    '# Measured from the acceptance targets',
+    '',
+    'Written by `test/render/reference_measure_test.dart`. Logical pixels',
+    'of the shipping screen, never source pixels.',
+    '',
+  ];
+
+  tearDownAll(() => writeTable('reference-measurements.md', table));
+
+  group('colour roles come from the boards', () {
+    late ReferencePanel home;
+    late ReferencePanel today;
+    late ReferencePanel week;
+    late ReferencePanel sheet;
+
+    setUpAll(() async {
+      home = await ReferencePanel.load('A1-home.png');
+      today = await ReferencePanel.load('A2-today.png');
+      week = await ReferencePanel.load('C2-week.png');
+      sheet = await ReferencePanel.load('C1-log-lunch.png');
+    });
+
+    void record(String role, int measured, Color shipped, {int tolerance = 5}) {
+      final int d = channelDistance(measured, shipped.toARGB32());
+      table.add(
+        '- **$role** — board ${hex(measured)}, '
+        'shipped ${hex(shipped.toARGB32())}, '
+        'worst channel $d',
+      );
+      expect(
+        d,
+        lessThanOrEqualTo(tolerance),
+        reason:
+            '$role is ${hex(shipped.toARGB32())} in the theme and '
+            '${hex(measured)} on '
+            'the board. The handoff allows about five channel levels.',
+      );
+    }
+
+    test('the page is the pale cream the panels are painted on', () {
+      final HearthColors light = HearthColors.light();
+      table.add('## Colour');
+      record('page paper', today.patch(30, 440, 460, 455), light.background);
+      record(
+        'page paper (Home)',
+        home.patch(30, 600, 460, 610),
+        light.background,
+      );
+    });
+
+    test('and the sheet is a shade brighter than the page', () {
+      record(
+        'sheet / raised paper',
+        sheet.patch(30, 400, 460, 415),
+        HearthColors.light().surface,
+      );
+    });
+
+    test('the summary card is cocoa, not a dark grey', () {
+      record(
+        'inverted summary',
+        today.patch(60, 215, 420, 230),
+        HearthColors.ink().background,
+      );
+    });
+
+    test('the primary action is burnt terracotta', () {
+      record(
+        'primary action',
+        today.patch(60, 395, 420, 420),
+        HearthColors.light().accent,
+      );
+    });
+
+    test("today's row in the week is its own quiet amber", () {
+      record(
+        'highlight band',
+        week.patch(30, 465, 470, 480),
+        HearthColors.light().highlightSurface,
+      );
+    });
+
+    test('a chosen segment is a tan, not the accent', () {
+      record(
+        'segment, chosen',
+        week.patch(40, 270, 240, 300),
+        HearthColors.light().segmentSelected,
+      );
+    });
+  });
+
+  group('type sizes come from the ink, not from a guess', () {
+    test('the phone panels agree on a scale for every role', () async {
+      final ReferencePanel home = await ReferencePanel.load('A1-home.png');
+      final ReferencePanel today = await ReferencePanel.load('A2-today.png');
+      final ReferencePanel recipes = await ReferencePanel.load(
+        'A3-recipes.png',
+      );
+
+      void say(String label, InkBox box, double span) {
+        table.add(
+          '- **$label** — ${box.height.toStringAsFixed(1)}lp of ink, '
+          'about ${box.fontSize(span).round()}pt',
+        );
+      }
+
+      table
+        ..add('')
+        ..add('## Type');
+      say('Home masthead', home.ink(30, 35, 270, 110), InkBox.serifCapOnly);
+      say(
+        'page heading (Today)',
+        today.ink(28, 70, 180, 130),
+        InkBox.serifCapToDescender,
+      );
+      say(
+        'page heading (Recipes)',
+        recipes.ink(25, 70, 220, 130),
+        InkBox.serifCapToDescender,
+      );
+      say(
+        'calorie readout',
+        today.ink(38, 215, 300, 270, onDark: true),
+        InkBox.sansAscender,
+      );
+      say(
+        'recipe title (hero)',
+        recipes.ink(22, 545, 360, 590),
+        InkBox.serifCapToDescender,
+      );
+      say(
+        'list title',
+        recipes.ink(170, 660, 460, 692),
+        InkBox.serifCapToDescender,
+      );
+      say('metadata', recipes.ink(170, 695, 250, 718), InkBox.sansCapOnly);
+
+      // The one assertion in here, because it is the one that would
+      // silently undo the redesign: the page heading has to lead.
+      expect(
+        today.ink(28, 70, 180, 130).fontSize(InkBox.serifCapToDescender),
+        greaterThan(
+          recipes.ink(170, 660, 460, 692).fontSize(InkBox.serifCapToDescender),
+        ),
+      );
+    });
+  });
+}
