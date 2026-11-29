@@ -321,17 +321,18 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (!compact) ...<Widget>[
-              Wrap(
-                spacing: HearthSpacing.md,
-                runSpacing: HearthSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text('Daily totals', style: context.text.sectionHeader),
-                  if (!planned.isZero) plannedLabel,
-                ],
-              ),
-              const SizedBox(height: HearthSpacing.sm),
+            // No "Daily totals" heading. Board A2 opens the card on the
+            // figure itself, and a heading above "850 kcal left" labels
+            // a sentence that is already its own label — it cost a line
+            // at the top of the screen the app is judged on.
+            //
+            // The compact card never drew one either: it carries the
+            // words as a semantics label instead (see the `Semantics`
+            // above), because there the figures are a row of numbers
+            // with nothing naming them out loud.
+            if (!compact && !planned.isZero) ...<Widget>[
+              plannedLabel,
+              const SizedBox(height: HearthSpacing.xs),
             ],
             // The headline, above everything including the "nothing logged"
             // and "incomplete" notes below it. Calories are what the screen
@@ -401,7 +402,12 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                 onSelect: (MinorNutrient kind) =>
                     showContributors(_supportedMinor(kind)),
               ),
-            ] else
+            ] else if (compact)
+              // The three macros and the three minor nutrients, in two
+              // lines. Only where the headline has been given up: board
+              // A2 draws the collapsed card as the figure, the bar, the
+              // totals and a way to the rest, and the rest is one tap
+              // behind "Nutrition details" rather than spread under it.
               _CompactSummary(progress: progress, onSelect: showContributors),
             if (compact && !planned.isZero) ...<Widget>[
               const SizedBox(height: HearthSpacing.sm),
@@ -413,15 +419,38 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: HearthSpacing.sm,
               children: <Widget>[
-                TargetSourceAction(
-                  resolution: rendered.targetResolution,
-                  hasTargets: targets != null,
-                ),
+                // Where the targets came from, and how to change them.
+                // Beside the figures when they are showing; behind the
+                // disclosure when they are not, because a collapsed card
+                // that still explains its targets is explaining numbers
+                // it is not displaying.
+                if (expanded || compact)
+                  TargetSourceAction(
+                    resolution: rendered.targetResolution,
+                    hasTargets: targets != null,
+                  ),
                 TextButton(
                   onPressed: () => ref
                       .read(daySummaryExpandedProvider.notifier)
                       .set(expanded: !expanded),
-                  child: Text(expanded ? 'Less' : 'Details'),
+                  // The words board A2 prints, and a mark that says
+                  // which way it goes. Flexible, because at three times
+                  // the text "Nutrition details" is wider than a phone
+                  // and a Row inside a Wrap cannot give way on its own.
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(expanded ? 'Less' : 'Nutrition details'),
+                      ),
+                      Icon(
+                        expanded
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_right,
+                        size: 18,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

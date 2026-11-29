@@ -124,17 +124,17 @@ void main() {
     final Rect row = navigationRow(tester);
     final Rect previous = tester.getRect(find.byTooltip('Previous day'));
     final Rect next = tester.getRect(find.byTooltip('Next day'));
-    final Rect today = tester.getRect(find.byTooltip('Go to today'));
-    final Rect copy = tester.getRect(
-      find.byTooltip('Copy this day to other days'),
-    );
 
     expect(previous.left, row.left);
     expect(next.right, row.right);
-    for (final Rect between in <Rect>[today, copy, dateLabel(tester)]) {
-      expect(between.left, greaterThanOrEqualTo(previous.right));
-      expect(between.right, lessThanOrEqualTo(next.left));
-    }
+    // Nothing else on the row. "Go to today" and "Copy this day to
+    // other days" were two more glyphs on it and are in the date's own
+    // menu now — board A2 draws an arrow, the date and an arrow.
+    expect(find.byTooltip('Go to today'), findsNothing);
+    expect(find.byTooltip('Copy this day to other days'), findsNothing);
+    final Rect date = dateLabel(tester);
+    expect(date.left, greaterThanOrEqualTo(previous.right));
+    expect(date.right, lessThanOrEqualTo(next.left));
   });
 
   testWidgets('at three times the text the stepper gives way', (
@@ -181,11 +181,19 @@ void main() {
     await pumpFrames(tester, frames: 12);
     expect(find.byType(SegmentedButton<PlanView>), findsOneWidget);
 
+    final double before = tester
+        .getRect(find.byType(SegmentedButton<PlanView>))
+        .top;
     await scrollPastFold(tester, by: 900);
 
+    // Moved with the page, rather than gone from it. It used to be
+    // asserted by scrolling until the control left the screen, which
+    // only worked while the day was long enough to scroll that far —
+    // the summary card is a headline and a disclosure now, and on an
+    // empty day there is no longer 900 points below the fold.
     expect(
-      find.byType(SegmentedButton<PlanView>),
-      findsNothing,
+      tester.getRect(find.byType(SegmentedButton<PlanView>)).top,
+      lessThan(before),
       reason: 'the control stayed behind while the header scrolled away',
     );
   });

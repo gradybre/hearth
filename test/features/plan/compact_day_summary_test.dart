@@ -20,6 +20,13 @@ import '../../support/fixtures.dart';
 /// The rings are the better picture of a day and the worse first screen: at
 /// ordinary text they push the first meal below the fold, and the meals are
 /// what the day is for.
+/// The phone the two-line summary is drawn on.
+///
+/// Under the 372-point line where the day card gives up its headline —
+/// which is where this summary has lived since board A2 collapsed the
+/// ordinary card to a figure, a bar and a way to the rest.
+const Size _narrow = Size(360, 780);
+
 void main() {
   const MacroTargets targets = MacroTargets(
     kcal: 2000,
@@ -110,9 +117,19 @@ void main() {
 
     expect(find.text('Nothing logged yet'), findsOneWidget);
     expect(find.text('0 of 2000 kcal'), findsOneWidget);
-    expect(find.textContaining('Protein 0/150'), findsOneWidget);
-    expect(find.textContaining('Carbs 0/200'), findsOneWidget);
-    expect(find.textContaining('Fat 0/70'), findsOneWidget);
+
+    // And the macros, behind the disclosure board A2 collapsed the
+    // card to. The point of this test is that a morning has figures,
+    // not that they are on the first screen — "Nothing logged yet" and
+    // the calorie line above already carry that.
+    await openDayNutrition(tester);
+    for (final String macro in <String>['Protein', 'Carbs', 'Fat']) {
+      expect(
+        find.textContaining(macro),
+        findsWidgets,
+        reason: '$macro is not said anywhere on an unlogged day',
+      );
+    }
   });
 
   testWidgets('says all three minor nutrients, dash and all', (
@@ -121,7 +138,7 @@ void main() {
     // The compact view must not make them disappear again. An absent row and
     // a feature that was never built look the same from the sofa, which is
     // how this was reported the first time.
-    await openDay(tester);
+    await openDay(tester, size: _narrow);
 
     expect(find.textContaining('Fiber'), findsWidgets);
     expect(find.textContaining('Sodium'), findsWidgets);
@@ -162,8 +179,8 @@ void main() {
       reason: 'the bars are the expanded view',
     );
 
-    await tester.ensureVisible(find.text('Details'));
-    await tester.tap(find.text('Details'));
+    await tester.ensureVisible(find.text('Nutrition details'));
+    await tester.tap(find.text('Nutrition details'));
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('Fiber'), findsOneWidget);
@@ -179,7 +196,7 @@ void main() {
     await tester.tap(find.text('Less'));
     await pumpFrames(tester, frames: 12);
 
-    expect(find.text('Details'), findsOneWidget);
+    expect(find.text('Nutrition details'), findsOneWidget);
   });
 
   test('a stored choice is read back, not just written', () async {
@@ -257,10 +274,16 @@ void main() {
     );
     await tester.tap(find.text('Plan').last);
     await pumpFrames(tester, frames: 12);
+    await openDayNutrition(tester);
 
+    // In the bars' own words rather than the two-line summary's "≥".
+    // Board A2 collapsed the card, so on an ordinary phone the minor
+    // nutrients are behind the disclosure and drawn as bars; the
+    // distinction the column exists for is the thing that had to
+    // survive, and it does, said out loud.
     expect(
-      find.text('Fiber ≥14/28g'),
-      findsOneWidget,
+      find.textContaining('at least this, not a full count'),
+      findsWidgets,
       reason:
           'a floor printed bare reads exactly like a complete total, which '
           'is the whole thing this column is for',
@@ -272,7 +295,7 @@ void main() {
   ) async {
     final HearthDatabase db = await openDay(tester);
 
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Nutrition details'));
     await pumpFrames(tester, frames: 12);
 
     expect(

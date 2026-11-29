@@ -662,3 +662,22 @@ Future<void> openNutritionDetails(WidgetTester tester) async {
   await tester.tap(header.first);
   await pumpFrames(tester, frames: 12);
 }
+
+/// Open the day summary's nutrition disclosure.
+///
+/// Board A2 collapsed the card to a headline, a bar, the totals line and
+/// a way to the rest — so the macros, the minor nutrients and where the
+/// targets came from are one tap down rather than spread under it. Every
+/// test that reads those figures opens the card the way a person does.
+///
+/// A no-op where the row is not on screen: the compact layout, which
+/// gives up the headline at small sizes and large text, still shows all
+/// of it inline and has no disclosure to open.
+Future<void> openDayNutrition(WidgetTester tester) async {
+  final Finder header = find.text('Nutrition details');
+  if (header.evaluate().isEmpty) return;
+  await tester.ensureVisible(header.first);
+  await pumpFrames(tester);
+  await tester.tap(header.first);
+  await pumpFrames(tester, frames: 12);
+}

@@ -142,13 +142,7 @@ void main() {
         'Double Steakburger',
         'Cheeseburger sliders',
         'Classic hamburger',
-        // Not "Beefburger with onions": that one goes to the onion, and
-        // rightly, by the rules as they stand. Two single-word title
-        // hits tie on length and on score, and registry order breaks
-        // the tie. Preferring the head noun would need the matcher to
-        // know which word a title is about, which is a bigger change
-        // than a missing keyword and not one this test should smuggle
-        // in.
+        'Beefburger with onions',
       ]) {
         expect(
           pickRecipeArtwork(title: title),
@@ -156,6 +150,64 @@ void main() {
           reason: '$title should wear the burger',
         );
       }
+    });
+
+    test('a side dish does not take the title', () {
+      // "With", "served" and "topped" introduce an accompaniment in a
+      // dish name and almost nothing else does. Before this, both words
+      // were single-word title hits that tied on length and on score,
+      // and registry order picked the winner — so a beefburger was an
+      // onion.
+      const Map<String, String> dishes = <String, String>{
+        'Beefburger with onions': 'burger',
+        'Steak with chips': 'steak',
+        'Salmon served with green beans': 'salmon',
+        'Pancakes topped with berries': 'pancakes',
+        'Roast chicken with potatoes': 'roast-chicken',
+      };
+      for (final MapEntry<String, String> dish in dishes.entries) {
+        expect(
+          pickRecipeArtwork(title: dish.key),
+          dish.value,
+          reason: '"${dish.key}" should be ${dish.value}',
+        );
+      }
+    });
+
+    test('and the head of a noun phrase is its last word', () {
+      // English puts the head last: "Tomato and basil soup" is a soup
+      // and the tomato is in it. A comma and "and" are deliberately not
+      // treated as accompaniment markers for this reason — cutting at
+      // either would make "Chicken, leek and mushroom pie" a chicken.
+      const Map<String, String> dishes = <String, String>{
+        'Tomato and basil soup': 'soup-bowl',
+        'Beef and ale stew': 'stew-pot',
+        'Lemon drizzle cake': 'cake-slice',
+        'Chicken, leek and mushroom pie': 'pot-pie',
+      };
+      for (final MapEntry<String, String> dish in dishes.entries) {
+        expect(
+          pickRecipeArtwork(title: dish.key),
+          dish.value,
+          reason: '"${dish.key}" should be ${dish.value}',
+        );
+      }
+    });
+
+    test('but a longer phrase still beats a later word', () {
+      // The order is: the title, then its head, then the longest
+      // phrase, then the furthest along. Length before position,
+      // because "mash" is further along than "sweet potato" and a
+      // sweet potato mash is a sweet potato.
+      expect(pickRecipeArtwork(title: 'Sweet potato mash'), 'sweet-potato');
+      expect(
+        pickRecipeArtwork(title: 'Blueberry overnight oats'),
+        'porridge-jar',
+      );
+      // And a specific sweet pie keeps its two-word keyword, although
+      // bare "pie" now lands on the savoury one.
+      expect(pickRecipeArtwork(title: 'Apple pie'), 'pie-slice');
+      expect(pickRecipeArtwork(title: 'Steak pie'), 'pot-pie');
     });
 
     test('has no keyword twice across two drawings', () {

@@ -1484,7 +1484,7 @@ const List<Scene> scenes = <Scene>[
     name: 'today-without-targets-details',
     target: LaunchTarget.today,
     withTargets: false,
-    taps: <String>['Details'],
+    taps: <String>['Nutrition details'],
   ),
   Scene(
     name: 'log-picker-favorites',

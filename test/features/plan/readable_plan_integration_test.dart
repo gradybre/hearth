@@ -389,16 +389,26 @@ void _expectInitialContent(
             .descendant(of: _screen(view), matching: find.textContaining('–'))
             .first;
   requireVisible(newDate.evaluate().isNotEmpty ? newDate : currentDate, 'Date');
+  // The day's row is an arrow, the date and an arrow where there is room
+  // for a row at all — board A2 — and "Go to today" and "Copy this day
+  // to other days" are in the date's own menu. Where the header has
+  // given way and stacked them they are buttons again, so this asks for
+  // whichever this layout drew.
   for (final String tooltip
       in view == PlanView.day
-          ? <String>[
-              'Previous day',
-              'Go to today',
-              'Next day',
-              'Copy this day to other days',
-            ]
+          ? <String>['Previous day', 'Next day']
           : <String>['Previous week', 'Go to this week', 'Next week', 'More']) {
     requireVisible(_dateAction(tooltip), tooltip, button: true);
+  }
+  if (view == PlanView.day) {
+    for (final String tooltip in <String>[
+      'Go to today',
+      'Copy this day to other days',
+    ]) {
+      if (_dateAction(tooltip).evaluate().isNotEmpty) {
+        requireVisible(_dateAction(tooltip), tooltip, button: true);
+      }
+    }
   }
   requireVisible(
     find.text(

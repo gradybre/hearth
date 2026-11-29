@@ -75,6 +75,14 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await pumpFrames(tester, frames: 12);
 }
 
+/// The phone the two-line summary is drawn on.
+///
+/// Under the 372-point line where the day card gives up its headline.
+/// Board A2 collapsed the ordinary card to a figure, a bar and a way to
+/// the rest, so the summary's own words — "Protein 20g", "Fiber ≥4g" —
+/// are what the card falls back to rather than what it opens with.
+const Size _narrow = Size(360, 780);
+
 void main() {
   for (final int offset in <int>[-1, 0, 1]) {
     testWidgets(
@@ -232,6 +240,7 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      size: _narrow,
       foods: <Food>[_oats()],
       entries: <MealPlanEntry>[_entry(logged: true)],
       targets: const MacroTargets(kcal: 0, proteinG: 50, carbG: 0, fatG: 0),
@@ -244,7 +253,7 @@ void main() {
     expect(find.textContaining('over'), findsNothing);
     // A configured target set still gets the specified minor Daily Values.
     expect(find.text('Fiber 4/28g'), findsOneWidget);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.text('of 0'), findsNothing);
     expect(find.text('of 50'), findsOneWidget);
   });
@@ -261,7 +270,7 @@ void main() {
           entries: <MealPlanEntry>[_entry(logged: true)],
         );
         await _day(tester);
-        await _tap(tester, find.text('Details'));
+        await _tap(tester, find.text('Nutrition details'));
         expect(tester.takeException(), isNull);
         await _tap(tester, find.text('Less'));
         await _tap(tester, find.byTooltip('Add to breakfast'));
@@ -345,10 +354,11 @@ void main() {
           coverage: const NutrientCoverage.notRecorded(),
         ),
       ],
+      size: _narrow,
     );
     await _day(tester);
     expect(find.text('Fiber ≥4g'), findsOneWidget);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.textContaining('1 of 2 did not say'), findsOneWidget);
     expect(find.textContaining('tracked how complete it was'), findsWidgets);
     expect(find.textContaining('of 28'), findsNothing);
@@ -359,6 +369,7 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      size: _narrow,
       foods: <Food>[_oats()],
       entries: <MealPlanEntry>[_entry(logged: true)],
     );
@@ -369,7 +380,7 @@ void main() {
     expect(find.text('Sodium —'), findsOneWidget);
     expect(find.text('Set targets'), findsOneWidget);
     expect(find.textContaining('left'), findsNothing);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.text('of 0'), findsNothing);
     expect(find.text('4 g'), findsOneWidget);
   });

@@ -27,6 +27,20 @@ const List<Scene> _scenes = <Scene>[
   ),
 ];
 
+/// The window a scene is pumped at, for one of the card's two arms.
+///
+/// The collapsed arm goes on a narrow phone. These arms are the day
+/// card's two presentations of the same figures — the two-line summary
+/// and the rings — and since board A2 collapsed the ordinary card to a
+/// headline, a bar and a way to the rest, the summary is what the card
+/// falls back to rather than what it opens with. At 390 the collapsed
+/// arm had no nutrient totals on it at all, which is not one of the two
+/// things these pictures are of.
+Size _window(Scene scene, {required bool expanded}) =>
+    !expanded && scene.size.width >= 372
+    ? Size(360, scene.size.height)
+    : scene.size;
+
 Future<void> _bring(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await pumpFrames(tester, frames: 12);
@@ -96,12 +110,13 @@ void main() {
               day,
               mixed: mixed,
             );
+            final Size window = _window(scene, expanded: expanded);
             await pumpHearthApp(
               tester,
-              size: scene.size,
+              size: window,
               textScale: scene.textScale,
               brightness: scene.brightness,
-              viewPadding: scene.size.width <= 320
+              viewPadding: window.width <= 320
                   ? const EdgeInsets.only(top: 24, bottom: 34)
                   : const EdgeInsets.only(top: 47, bottom: 34),
               launchTarget: LaunchTarget.today,
@@ -133,7 +148,9 @@ void main() {
             expect(tester.takeException(), isNull);
             await writeScene(tester, Scene(name: '$prefix-missing-meal'));
             await _top(tester);
-            await tools.bring(find.text(expanded ? 'Less' : 'Details'));
+            await tools.bring(
+              find.text(expanded ? 'Less' : 'Nutrition details'),
+            );
             await writeScene(tester, Scene(name: '$prefix-controls'));
 
             if (!expanded) {
@@ -181,12 +198,13 @@ void main() {
         '${scene.name} ${expanded ? 'expanded' : 'compact'}: totals and actions',
         (WidgetTester tester) async {
           final DateTime day = DateTime(2026, 9, 30);
+          final Size window = _window(scene, expanded: expanded);
           await pumpHearthApp(
             tester,
-            size: scene.size,
+            size: window,
             textScale: scene.textScale,
             brightness: scene.brightness,
-            viewPadding: scene.size.width <= 320
+            viewPadding: window.width <= 320
                 ? const EdgeInsets.only(top: 24, bottom: 34)
                 : const EdgeInsets.only(top: 47, bottom: 34),
             launchTarget: LaunchTarget.today,
@@ -262,7 +280,10 @@ void main() {
           }
           await _bring(tester, find.text('This week’s targets · Change'));
           await writeScene(tester, Scene(name: '$prefix-targets'));
-          await _bring(tester, find.text(expanded ? 'Less' : 'Details'));
+          await _bring(
+            tester,
+            find.text(expanded ? 'Less' : 'Nutrition details'),
+          );
           await writeScene(tester, Scene(name: '$prefix-layout-action'));
 
           final Finder fiber = find.byKey(

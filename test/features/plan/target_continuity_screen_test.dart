@@ -20,7 +20,7 @@ import 'package:hearth/features/plan/day_screen.dart';
 import 'package:hearth/features/plan/macro_targets_sheet.dart';
 import 'package:hearth/features/plan/week_screen.dart';
 
-import '../../support/app_harness.dart' show pumpFrames;
+import '../../support/app_harness.dart' show openDayNutrition, pumpFrames;
 import '../../support/swept_surfaces.dart' show SweepTools;
 
 final DateTime _week = DateTime(2026, 9, 28);
@@ -539,6 +539,11 @@ void main() {
         session.container.invalidate(targetResolutionProvider);
         await pumpFrames(tester, frames: 12);
         if (weekScreen) await SweepTools(tester).weekContent('Nutrition');
+        // Where the day's targets came from sits with the figures it
+        // explains, which board A2 put behind the card's disclosure.
+        // The week's own summary is unchanged and the call is a no-op
+        // there.
+        await openDayNutrition(tester);
         final Finder action = find.text('Using ongoing targets · Change');
         await tester.scrollUntilVisible(
           action,
@@ -576,6 +581,10 @@ void main() {
             ),
           );
           if (weekScreen) await SweepTools(tester).weekContent('Nutrition');
+          // Opened before it is scrolled to: "Set targets" is behind
+          // the day card's disclosure now, so scrolling the page
+          // looking for it searched for something not yet built.
+          await openDayNutrition(tester);
           await tester.scrollUntilVisible(
             find.text('Set targets'),
             200,

@@ -224,6 +224,28 @@ class PlanDateHeader extends StatelessWidget {
         );
       }
 
+      // Board A2 draws this row as an arrow, the date, an arrow — and
+      // nothing else. "Go to today" and "Copy this day to…" were two
+      // more glyphs on it; the handoff authorises moving secondary
+      // controls into the date's own menu, so that is where they are.
+      // The date says it has one, and a long press is not the only way
+      // in: it is a button and it opens on a tap.
+      final Widget middle = _isWeek
+          ? Center(child: date)
+          // Centred by the Row around it, not by a Center inside it: a
+          // Center given loose constraints takes the whole width, which
+          // left the date in the middle and its chevron against the
+          // right-hand edge with the arrow, reading as a third control
+          // rather than as part of the date.
+          : Center(
+              child: _DateMenu(
+                onToday: onToday,
+                onCopy: _onCopy,
+                spoken: semantics,
+                child: date,
+              ),
+            );
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -232,12 +254,12 @@ class PlanDateHeader extends StatelessWidget {
             key: const ValueKey<String>('plan-date-navigation'),
             children: <Widget>[
               previous,
-              toToday,
-              // Centred in the row, not in what is left of it: the two
-              // buttons on each side are the same width, so the middle of
-              // this Expanded is the middle of the header.
-              Expanded(child: Center(child: date)),
-              ?extra,
+              if (_isWeek) toToday,
+              // Centred in the row, not in what is left of it: the
+              // widths on each side match, so the middle of this
+              // Expanded is the middle of the header.
+              Expanded(child: middle),
+              if (_isWeek) ?extra,
               next,
             ],
           ),
@@ -258,5 +280,105 @@ class PlanDateHeader extends StatelessWidget {
       minHeight: HearthTouch.androidTarget,
     ),
     icon: Icon(icon),
+  );
+}
+
+/// The date, and the two things you can do to the day behind it.
+///
+/// Board A2's date row is an arrow, the date and an arrow. "Go to today"
+/// and "Copy this day to…" used to be glyphs on that row; the handoff
+/// authorises moving secondary controls into the date's own menu, and
+/// they are both about *this day*, which is what the date names.
+///
+/// A button, not a long press. A gesture nobody can see is not a way in,
+/// and the chevron beside the date is what says there is more here.
+class _DateMenu extends StatelessWidget {
+  const _DateMenu({
+    required this.onToday,
+    required this.onCopy,
+    required this.spoken,
+    required this.child,
+  });
+
+  /// The date in full, for the one node this control exposes.
+  final String spoken;
+
+  final VoidCallback onToday;
+  final VoidCallback? onCopy;
+  final Widget child;
+
+  static const double _chevron = 18;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    builder: (BuildContext context, MenuController controller, Widget? built) =>
+        // Merged, not excluded. The date inside carries its own label
+        // and the rest of the app looks this control up by it; what
+        // this wrapper adds is that the thing is a button and what
+        // pressing it does. Excluding the child instead would have
+        // taken the date's name off the node, and leaving the InkWell
+        // to speak for itself put a second, unlabelled tappable node
+        // beside it — which is the thing the §6.3 sweep exists to
+        // catch, and it caught it.
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            hint: "Opens the day's options",
+            onTap: controller.open,
+            child: InkWell(
+              excludeFromSemantics: true,
+              onTap: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              borderRadius: BorderRadius.circular(HearthRadius.md),
+              // A floor on the height, like every other control on this
+              // row. The date is about twenty points of type and its
+              // padding took it to twenty-eight, under the forty-four
+              // this app holds every target to (spec §6.3) — and it had
+              // never been a target before today.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: HearthTouch.minTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: HearthSpacing.xs,
+                    vertical: HearthSpacing.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      // The chevron's width again, on the other side.
+                      // Without it the date and its mark are centred as a
+                      // pair, which leaves the date itself nine points left
+                      // of the middle — and the date is the thing board A2
+                      // centres between the arrows.
+                      const SizedBox(width: _chevron),
+                      Flexible(child: child),
+                      Icon(
+                        Icons.keyboard_arrow_down,
+                        size: _chevron,
+                        color: context.colors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    menuChildren: <Widget>[
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.today_outlined),
+        onPressed: onToday,
+        child: const Text('Go to today'),
+      ),
+      if (onCopy case final VoidCallback copy)
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.copy_all),
+          onPressed: copy,
+          child: const Text('Copy this day to other days'),
+        ),
+    ],
   );
 }

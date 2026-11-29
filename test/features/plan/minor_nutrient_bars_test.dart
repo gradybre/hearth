@@ -62,7 +62,7 @@ void main() {
 
     // The slim bars are the expanded view now; the day opens compact (U01).
     // This file is about the bars, so it asks for them.
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Nutrition details'));
     await pumpFrames(tester, frames: 8);
     return db;
   }

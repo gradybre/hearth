@@ -53,7 +53,19 @@ void main() {
     ) async {
       await _open(tester, scene);
       final SweepTools tools = SweepTools(tester);
-      await tools.reach(find.byTooltip('Copy this day to other days'));
+      // Through the date's own menu where the row has one. Board A2
+      // draws an arrow, the date and an arrow, so the day's secondary
+      // controls moved onto the date; where the header has given way
+      // and stacked them, copy is still a button of its own.
+      final Finder copy = find.byTooltip('Copy this day to other days');
+      if (copy.evaluate().isEmpty) {
+        await tools.reach(
+          find.byKey(const ValueKey<String>('plan-date-label')),
+        );
+        await tools.reach(find.text('Copy this day to other days'));
+      } else {
+        await tools.reach(copy);
+      }
       expect(find.text('Copy this day to'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await writeScene(tester, Scene(name: '${scene.name}-copy-top'));
