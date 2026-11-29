@@ -132,31 +132,204 @@ class AppShell extends StatelessWidget {
     );
   }
 
+  /// The bar board C2 draws, which is not the bar Material ships.
+  ///
+  /// Built from primitives for the same reason [_Sidebar] is. `NavigationBar`
+  /// puts its indicator behind the icon alone and offers no way to make one
+  /// enclose the label too, and the board's mark is a single rounded rect
+  /// around both. It also clamps its labels to 1.3x text internally, which
+  /// is a cap on dynamic type — the opposite of §6.3's rule that the layout
+  /// gives way and the text does not stop growing.
+  ///
+  /// So the cap is gone and the chrome gives way instead: the labels drop
+  /// and the icons stay, once the labels no longer fit. Four words that
+  /// want more than twice a 390-point row cannot be printed, and the
+  /// alternative Material chose is to print them at a size the person did
+  /// not ask for. Nothing becomes unreachable — every tab keeps its tap
+  /// target, its tooltip and the spoken label it always had, which is the
+  /// same trade board C3's title block makes when it stands down entirely.
   Widget _bottomTabs(BuildContext context) {
     final HearthColors colors = context.colors;
     return DecoratedBox(
+      // The bar's own name. Tests used to ask for `NavigationBar`, which
+      // answered "is the shell showing tabs" only for as long as the tabs
+      // happened to be Material's — a widget class standing in for a
+      // capability. This is the capability.
+      key: const ValueKey<String>('bottom-tabs'),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.outline)),
       ),
-      child: NavigationBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: HearthTouch.kitchenTarget,
-        selectedIndex: currentIndex,
-        onDestinationSelected: onDestinationSelected,
-        indicatorColor: colors.surfaceSunken,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: <NavigationDestination>[
-          for (final AppDestination d in section.destinations)
-            NavigationDestination(
-              icon: Icon(d.icon, color: colors.textSecondary),
-              selectedIcon: Icon(d.selectedIcon, color: colors.accent),
-              label: d.label,
-              tooltip: d.label,
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final int count = section.destinations.length;
+            // Measured, not borrowed from the app's generic reflow
+            // threshold, because that threshold does not know how many
+            // tabs are in the row. House has two, so each gets half a
+            // phone and "Thermostat" still has room to spare at twice the
+            // text — where the threshold would have dropped both words
+            // with most of the row empty. Nutrition's four happen to run
+            // out at about the same place the threshold fires, which is
+            // the coincidence that makes the difference easy to miss.
+            //
+            // One answer for the whole bar: three words and a gap is worse
+            // than four gaps.
+            final double each = constraints.maxWidth / count;
+            // The item's own padding on both sides, and one more of the
+            // same to keep two labels from meeting in the middle.
+            final double room = each - HearthSpacing.xs * 3;
+            final TextStyle style = _tabLabelStyle(context, colors, false);
+            final TextScaler scaler = MediaQuery.textScalerOf(context);
+            final bool showLabels = section.destinations.every((
+              AppDestination d,
+            ) {
+              final TextPainter painter = TextPainter(
+                text: TextSpan(text: d.label, style: style),
+                textScaler: scaler,
+                maxLines: 1,
+                textDirection: Directionality.of(context),
+              )..layout();
+              final bool fits = painter.width <= room;
+              painter.dispose();
+              return fits;
+            });
+
+            // The same 60 points the bar has always been, which is also
+            // what C2 draws: its icon-and-label band measures 49, inside a
+            // bar of about 60. Pinned rather than left to the content,
+            // because the bar is laid out against the body and four points
+            // of extra chrome is four points the shopping list does not
+            // have — one fold assertion was already within half a point of
+            // its budget, and found this.
+            return Row(
+              children: <Widget>[
+                for (int i = 0; i < count; i++)
+                  Expanded(
+                    child: _BottomTab(
+                      destination: section.destinations[i],
+                      selected: i == currentIndex,
+                      showLabel: showLabels,
+                      onTap: () => onDestinationSelected(i),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The tab label's style, in one place: the bar measures with it before the
+/// items draw with it, and a measurement taken against a different style is
+/// a measurement of nothing.
+///
+/// Board C2 draws these at `body`, not at a caption size. Measured off its
+/// bar: "Recipes" and "Shopping" carry descenders and give
+/// 16.7pt from their ink; "Plan" and "Foods" have none and give 17.7 from
+/// theirs, the two ratios disagreeing by about a point the way they always
+/// do. `body` is the shipped token in that range, and no new type size was
+/// invented to split the difference. The first attempt here was 13 — a
+/// caption, which is what Material's bar draws and what made the shipped
+/// bar read as chrome rather than as the four rooms of the app.
+TextStyle _tabLabelStyle(
+  BuildContext context,
+  HearthColors colors,
+  bool selected,
+) => context.text.body.copyWith(
+  color: selected ? colors.accent : colors.textPrimary,
+  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+  // `body` carries the line height of something you read a paragraph of.
+  // On one word of chrome that is air the bar does not have: C2 tucks the
+  // label about two points under its icon, and at the token's own height
+  // the icon, the gap and the word do not fit 60 points between them.
+  height: 1.2,
+);
+
+/// One tab in the bar, drawn as C2 draws it.
+class _BottomTab extends StatelessWidget {
+  const _BottomTab({
+    required this.destination,
+    required this.selected,
+    required this.showLabel,
+    required this.onTap,
+  });
+
+  final AppDestination destination;
+  final bool selected;
+  final bool showLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Semantics(
+      key: ValueKey<String>('tab-${destination.path}'),
+      label: destination.semanticLabel,
+      button: true,
+      selected: selected,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        // The only place the word survives once the label has stood down,
+        // for somebody who can see the icon and does not know it.
+        message: destination.label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(HearthRadius.md),
+          // The bar's own height, on the tab rather than on the row: the
+          // row's height is unbounded here, and a stretched child of an
+          // unbounded row is asked to be infinitely tall. Outside the
+          // padding, so the tab is 60 and the fill inside it is inset the
+          // way C2 insets its pill — put within, it made each tab 68, and
+          // every point the bar grows is a point the screen above it
+          // loses. A shopping-list fold assertion with 1.3 points of
+          // slack is what found that.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: HearthTouch.kitchenTarget,
             ),
-        ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HearthSpacing.xs,
+                vertical: HearthSpacing.xs,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selected ? colors.navSelected : Colors.transparent,
+                  borderRadius: BorderRadius.circular(HearthRadius.md),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      selected ? destination.selectedIcon : destination.icon,
+                      size: 24,
+                      // Never the fill alone (§6.3): the icon switches to
+                      // its filled variant and to the accent, and the word
+                      // below it changes colour and weight.
+                      color: selected ? colors.accent : colors.textSecondary,
+                    ),
+                    if (showLabel) ...<Widget>[
+                      const SizedBox(height: HearthSpacing.xxs),
+                      Text(
+                        destination.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: _tabLabelStyle(context, colors, selected),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

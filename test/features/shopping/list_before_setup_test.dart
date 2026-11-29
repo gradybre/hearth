@@ -58,7 +58,7 @@ void main() {
       textScale: scale,
       shoppingLines: lines ?? aList(),
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester, frames: 12);
     // The placement of the reviewed range must not depend on the current
     // month or on whether the CI runner has crossed midnight before us.
@@ -77,7 +77,12 @@ void main() {
     // The action bar, when there is one: it sits *above* the tab bar, so
     // measuring against the tabs called a row visible that the bar was
     // covering. The list ends where the bar begins.
-    final double tabs = tester.getTopLeft(find.text('Recipes').last).dy;
+    //
+    // The tab itself, not the word in it. The word is gone once the bar
+    // has no room for four of them, and it was never the fold anyway —
+    // it sits below the icon, so the old measure handed the list thirty
+    // points of tab bar to be "visible" in.
+    final double tabs = tester.getTopLeft(tabFor('/recipes')).dy;
     final Finder add = find.text('Add item').hitTestable();
     if (add.evaluate().isNotEmpty) {
       final double actions = tester.getTopLeft(add).dy;

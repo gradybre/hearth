@@ -349,10 +349,12 @@ void _expectInitialContent(
   );
   final Rect viewport = _viewport(tester, view);
   expect(viewport.height, greaterThan(0));
-  if (find.byType(NavigationBar).evaluate().isNotEmpty) {
+  if (find.byKey(const ValueKey<String>('bottom-tabs')).evaluate().isNotEmpty) {
     expect(
       viewport.bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(NavigationBar)).top),
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey<String>('bottom-tabs'))).top,
+      ),
       reason: 'the fold is above the tabs, not the bottom of the screen',
     );
   }

@@ -37,7 +37,7 @@ void main() {
         WidgetTester tester,
       ) async {
         await pumpHearthApp(tester, size: size, textScale: scale);
-        await tester.tap(find.text('Recipes').last);
+        await tester.tap(tabFor('/recipes'));
         await pumpFrames(tester);
 
         expect(find.text('Your library is empty'), findsOneWidget);
@@ -55,7 +55,7 @@ void main() {
         // scrolls rather than being measured by a sliver, so it takes a
         // different path through the same widget. Both are worth holding.
         await pumpHearthApp(tester, size: size, textScale: scale);
-        await tester.tap(find.text('Foods').last);
+        await tester.tap(tabFor('/foods'));
         await pumpFrames(tester);
 
         expect(find.text('No foods yet'), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
           textScale: scale,
           recipes: <Recipe>[aRecipe(id: 'r1', title: 'Short ribs')],
         );
-        await tester.tap(find.text('Recipes').last);
+        await tester.tap(tabFor('/recipes'));
         await pumpFrames(tester);
 
         await tester.enterText(
@@ -118,7 +118,7 @@ void main() {
           textScale: scale,
           recipes: <Recipe>[aRecipe(id: 'r1', title: 'Short ribs')],
         );
-        await tester.tap(find.text('Recipes').last);
+        await tester.tap(tabFor('/recipes'));
         await pumpFrames(tester);
 
         await tester.enterText(find.byType(TextField).first, 'zzz');

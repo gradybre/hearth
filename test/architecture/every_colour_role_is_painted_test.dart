@@ -32,7 +32,10 @@ void main() {
 
     // The declarations, which are the fields and nothing else: `final Color
     // name;` at one level of indentation inside the class.
-    final RegExp declaration = RegExp(r'^  final Color (\w+);$', multiLine: true);
+    final RegExp declaration = RegExp(
+      r'^  final Color (\w+);$',
+      multiLine: true,
+    );
     final List<String> roles = declaration
         .allMatches(source.readAsStringSync())
         .map((RegExpMatch m) => m.group(1)!)
@@ -47,10 +50,14 @@ void main() {
     // count — it declares, copies and lerps every one of them, so counting it
     // would make the test pass by construction.
     final List<String> haystack = <String>[];
-    for (final FileSystemEntity e in Directory('lib').listSync(recursive: true)) {
+    for (final FileSystemEntity e in Directory(
+      'lib',
+    ).listSync(recursive: true)) {
       if (e is! File || !e.path.endsWith('.dart')) continue;
       if (e.path.endsWith('hearth_colors.dart')) continue;
-      if (e.path.endsWith('.g.dart') || e.path.endsWith('.drift.dart')) continue;
+      if (e.path.endsWith('.g.dart') || e.path.endsWith('.drift.dart')) {
+        continue;
+      }
       haystack.add(e.readAsStringSync());
     }
 

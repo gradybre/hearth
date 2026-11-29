@@ -112,6 +112,18 @@ void main() {
       );
     });
 
+    test('the tab you are standing in is warmer than today is', () {
+      // The indicator on C2's bar, measured left of its icon where the fill
+      // is flat for twenty pixels by sixty. It is its own role: deeper than
+      // `highlightSurface`, which is a fact about a row, and paler than
+      // `segmentSelected`, which is a position within a control.
+      record(
+        'nav indicator',
+        week.patch(150, 922, 170, 980),
+        HearthColors.light().navSelected,
+      );
+    });
+
     test('and the row the desktop pane is reading is a blush, not the tan', () {
       // The one role that is only drawn on board B: the phone has no
       // second pane, so nothing on the A or C panels is a selected row.

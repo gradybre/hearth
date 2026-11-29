@@ -39,7 +39,7 @@ void main() {
     List<Food> foods = const <Food>[],
   }) async {
     final HearthDatabase db = await pumpHearthApp(tester, foods: foods);
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     await tester.tap(find.text('Add food'));
     await pumpFrames(tester);
@@ -225,7 +225,7 @@ void main() {
         aFood('Greek yogurt', id: 'f-3', brand: 'Skyr'),
       ],
     );
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     await tester.tap(find.text('Add food'));
     await pumpFrames(tester);
@@ -264,7 +264,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     // The card runs name and brand together, so the brand is what picks the
     // valid one out of two rows that would otherwise read the same.

@@ -33,6 +33,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     required this.selectedSurface,
     required this.highlightSurface,
     required this.segmentSelected,
+    required this.navSelected,
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
@@ -97,6 +98,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     selectedSurface: Color(0xFFF8E5D5),
     highlightSurface: Color(0xFFFCECD4),
     segmentSelected: Color(0xFFECD3AB),
+    navSelected: Color(0xFFFBE5C3),
     outline: Color(0xFFDFCDB2),
     outlineStrong: Color(0xFF83715A),
     textPrimary: Color(0xFF2A211A),
@@ -131,6 +133,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     selectedSurface: Color(0xFF33231B),
     highlightSurface: Color(0xFF2B2119),
     segmentSelected: Color(0xFF3A3028),
+    navSelected: Color(0xFF332920),
     outline: Color(0xFF3A322B),
     outlineStrong: Color(0xFF7A6B5C),
     textPrimary: Color(0xFFF6EFE4),
@@ -185,6 +188,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     selectedSurface: Color(0xFF4A3425),
     highlightSurface: Color(0xFF422D20),
     segmentSelected: Color(0xFF4A3425),
+    navSelected: Color(0xFF503A28),
     outline: Color(0xFF5C4535),
     outlineStrong: Color(0xFFA2907E),
     textPrimary: Color(0xFFF6EFE1),
@@ -232,6 +236,19 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// are actually filled in the panels; a segment is a position, not a
   /// thing to press next.
   final Color segmentSelected;
+
+  /// The destination you are in, in the tab bar.
+  ///
+  /// Measured off board C2, where it fills a rounded rect around the icon
+  /// *and* its label rather than hugging the icon the way Material's own
+  /// indicator does. Warmer and deeper than [highlightSurface]: today is a
+  /// fact about a row, and this is where you are standing.
+  ///
+  /// Board B gives the desktop sidebar the same shape a step deeper again,
+  /// `#E5B092`, because the sidebar's own ground is the sunken tan rather
+  /// than paper. That one is not shipped and the sidebar still marks its
+  /// row with [surfaceSunken].
+  final Color navSelected;
 
   /// Hairline dividers and card borders.
   final Color outline;
@@ -297,6 +314,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     Color? selectedSurface,
     Color? highlightSurface,
     Color? segmentSelected,
+    Color? navSelected,
     Color? textMuted,
     Color? accent,
     Color? accentPressed,
@@ -318,6 +336,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     selectedSurface: selectedSurface ?? this.selectedSurface,
     highlightSurface: highlightSurface ?? this.highlightSurface,
     segmentSelected: segmentSelected ?? this.segmentSelected,
+    navSelected: navSelected ?? this.navSelected,
     textMuted: textMuted ?? this.textMuted,
     accent: accent ?? this.accent,
     accentPressed: accentPressed ?? this.accentPressed,
@@ -348,6 +367,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
         t,
       )!,
       segmentSelected: Color.lerp(segmentSelected, other.segmentSelected, t)!,
+      navSelected: Color.lerp(navSelected, other.navSelected, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,

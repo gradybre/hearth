@@ -72,7 +72,7 @@ void main() {
     await tester.tap(find.text('Home'));
     await pumpFrames(tester);
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     expect(find.text('Hearth'), findsOneWidget);
   });
 
@@ -104,7 +104,7 @@ void main() {
 
     await pressSystemBack(tester);
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     expect(find.text('Hearth'), findsOneWidget);
   });
 
@@ -133,7 +133,10 @@ void main() {
 
         await tester.pageBack();
         await pumpFrames(tester, frames: 10);
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('bottom-tabs')),
+          findsOneWidget,
+        );
       },
     );
 

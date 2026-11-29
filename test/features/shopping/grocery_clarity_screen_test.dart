@@ -41,7 +41,7 @@ void main() {
         line('Coffee', wanted: 0, order: 3),
       ],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
 
     expect(find.text('Remaining'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
         line('E', order: 4),
       ],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     tester
         .widget<ReorderableListView>(find.byType(ReorderableListView))
@@ -109,7 +109,7 @@ void main() {
         tester,
         shoppingLines: <ShoppingLine>[line('Bread', checked: true)],
       );
-      await tester.tap(find.text('Shopping').last);
+      await tester.tap(tabFor('/shopping'));
       await pumpFrames(tester);
       expect(find.text('Nothing left to buy.'), findsOneWidget);
       expect(find.text('Nothing on the list yet.'), findsNothing);
@@ -144,7 +144,7 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text('Shopping').last);
+      await tester.tap(tabFor('/shopping'));
       await pumpFrames(tester);
       expect(find.text(checked ? 'Bought 1' : 'At home 1'), findsOneWidget);
       await tester.tap(find.text('All'));
@@ -165,7 +165,7 @@ void main() {
       tester,
       shoppingLines: <ShoppingLine>[line('Bread', order: 1)],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     final Offset position = tester.getCenter(find.text('Bread'));
     final TestGesture pointer = await tester.startGesture(position);
@@ -197,7 +197,7 @@ void main() {
         line('Rice', have: 2, order: 2),
       ],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     for (final String view in <String>['Remaining', 'All']) {
       await tester.tap(find.text(view));
@@ -223,7 +223,7 @@ void main() {
       tester,
       shoppingLines: <ShoppingLine>[line('Bread', order: 1)],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     await tester.pumpAndSettle();
     final Finder list = find.byKey(
@@ -258,7 +258,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester, shoppingLines: <ShoppingLine>[line('Bread')]);
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     final TestGesture pointer = await tester.startGesture(
       tester.getCenter(find.text('Bread')),
@@ -284,7 +284,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester, shoppingLines: <ShoppingLine>[line('Bread')]);
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     final TestGesture pointer = await tester.startGesture(
       tester.getCenter(find.text('2')),
@@ -315,7 +315,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester, shoppingLines: <ShoppingLine>[line('Bread')]);
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     await tester.drag(find.text('Bread'), const Offset(-200, 0));
     await pumpFrames(tester, frames: 20);
@@ -355,7 +355,7 @@ void main() {
             viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
             shoppingLines: <ShoppingLine>[line('Apples')],
           );
-          await tester.tap(find.text('Shopping').last);
+          await tester.tap(tabFor('/shopping'));
           await pumpFrames(tester);
           expect(tester.takeException(), isNull);
           final Rect groceries = tester.getRect(find.text('Apples'));

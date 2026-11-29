@@ -158,7 +158,7 @@ Future<HearthDatabase> openFoods(
     labelReader: labelReader,
     photoPicker: photoPicker,
   );
-  await tester.tap(find.text('Foods').last);
+  await tester.tap(tabFor('/foods'));
   await pumpFrames(tester);
   return db;
 }
@@ -339,7 +339,7 @@ void main() {
         size: const Size(320, 568),
         textScale: 3,
       );
-      await tester.tap(find.text('Foods').last);
+      await tester.tap(tabFor('/foods'));
       await pumpFrames(tester);
 
       await tester.tap(find.byIcon(Icons.more_vert));
@@ -389,9 +389,9 @@ void main() {
       await openFoods(tester, foods: <Food>[yogurt(), harvestBowl()]);
       await chooseScope(tester, 'Restaurant menus');
 
-      await tester.tap(find.text('Recipes').last);
+      await tester.tap(tabFor('/recipes'));
       await pumpFrames(tester);
-      await tester.tap(find.text('Foods').last);
+      await tester.tap(tabFor('/foods'));
       await pumpFrames(tester);
 
       expect(find.textContaining('Harvest Bowl'), findsOneWidget);

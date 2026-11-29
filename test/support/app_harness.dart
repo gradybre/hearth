@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
+import 'package:hearth/app/shell/destinations.dart';
 import 'package:hearth/app/shell/launch_target.dart';
 import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/app/sync_controller.dart';
@@ -480,6 +481,32 @@ Future<HearthDatabase> pumpHearthApp(
 /// `pumpAndSettle` cannot be used anywhere in this app: the loading spinners
 /// animate forever, so settling waits out the full timeout. A handful of timed
 /// pumps is enough for a provider to resolve and the tree to rebuild.
+/// The shell's tab for a path — the tab itself, not the word printed on it.
+///
+/// The bottom bar stands its labels down when they no longer fit the row, so
+/// `find.text('Shopping')` reaches the tab at ordinary text and reaches
+/// nothing at three times it. A test that navigates by the label therefore
+/// stops testing anything at exactly the sizes it was written to cover.
+///
+/// Falls back to the label for the desktop sidebar, which is a different
+/// widget and always prints its own.
+Finder tabFor(String path) {
+  final Finder keyed = find.byKey(ValueKey<String>('tab-$path'));
+  if (keyed.evaluate().isNotEmpty) return keyed;
+  for (final BuiltSection section in builtSections) {
+    for (final AppDestination d in section.destinations) {
+      if (d.path == path) return find.text(d.label).last;
+    }
+  }
+  return keyed;
+}
+
+/// Opens a tab of the shell, at any text size and either layout.
+Future<void> tapTab(WidgetTester tester, String path) async {
+  await tester.tap(tabFor(path));
+  await pumpFrames(tester, frames: 10);
+}
+
 Future<void> pumpFrames(WidgetTester tester, {int frames = 5}) async {
   for (int i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 50));

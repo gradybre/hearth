@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
+import 'package:hearth/app/shell/destinations.dart';
+import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/data/local/cook_session_store.dart';
 import 'package:hearth/domain/cooking/cook_session.dart';
 import 'package:hearth/domain/models/food.dart';
@@ -205,8 +207,33 @@ class SweepTools {
   }
 
   /// Opens a tab of the shell by its label.
+  ///
+  /// By the tab's own key where the bottom bar is drawing, because that bar
+  /// stands its labels down when four words no longer fit the row — and a
+  /// sweep that reaches a tab by the word printed on it stops reaching it at
+  /// exactly the text size the sweep exists to test. The label is still how
+  /// a surface names the tab it wants; the lookup is here so no caller has
+  /// to know a path.
+  ///
+  /// Falls back to the text for the desktop sidebar, which is a different
+  /// widget and always prints its labels.
   Future<void> tab(String label) async {
-    await _tester.tap(find.text(label).last);
+    final Iterable<AppDestination> all = builtSections.expand(
+      (BuiltSection s) => s.destinations,
+    );
+    AppDestination? match;
+    for (final AppDestination d in all) {
+      if (d.label == label) {
+        match = d;
+        break;
+      }
+    }
+    Finder target = find.text(label).last;
+    if (match != null) {
+      final Finder keyed = find.byKey(ValueKey<String>('tab-${match.path}'));
+      if (keyed.evaluate().isNotEmpty) target = keyed;
+    }
+    await _tester.tap(target);
     await pumpFrames(_tester, frames: 12);
   }
 

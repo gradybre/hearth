@@ -52,7 +52,7 @@ class ReferencePanel {
     File('$dir/$name'),
     logicalWidth,
     'No target at $dir/$name. The six panels ship in the repository; '
-        'see $dir/README.md.',
+    'see $dir/README.md.',
   );
 
   /// The uncut desktop board the handoff calls B.
@@ -65,7 +65,7 @@ class ReferencePanel {
     File('$boardDir/desktop-recipes-detail.webp'),
     desktopWidth,
     'No desktop board at $boardDir/desktop-recipes-detail.webp. It ships '
-        'in the repository; see $dir/README.md.',
+    'in the repository; see $dir/README.md.',
   );
 
   static Future<ReferencePanel> _decode(

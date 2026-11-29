@@ -78,7 +78,7 @@ void main() {
     await pumpFrames(tester);
 
     await goTo(tester, '/plan');
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
 
     await goTo(tester, '/household');
     expect(find.text('Settings'), findsWidgets);

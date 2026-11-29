@@ -85,6 +85,14 @@ void main() {
   /// The four tabs, by the label the shell shows.
   const List<String> tabs = <String>['Recipes', 'Plan', 'Shopping', 'Foods'];
 
+  /// The tab itself, rather than the word printed on it.
+  ///
+  /// `find.text` was reaching these, which meant the walk quietly stopped
+  /// testing anything the moment the bar had no room to print four words —
+  /// and a tab you cannot reach at three times the text is exactly the bug
+  /// this sweep is for. The key is on the tab whether or not it is labelled.
+  Finder tabAt(String path) => find.byKey(ValueKey<String>('tab-$path'));
+
   /// Default, the reflow threshold, the stack threshold, and the largest iOS
   /// accessibility size.
   const List<double> scales = <double>[1.0, 1.4, 2.0, 3.0];
@@ -137,13 +145,19 @@ void main() {
         await open(tester, scale: scale, brightness: brightness);
         await pumpFrames(tester);
 
-        for (final String tab in tabs) {
-          await tester.tap(find.text(tab).last);
+        for (final AppDestination tab in foodDestinations) {
+          final Finder target = tabAt(tab.path);
+          expect(
+            target,
+            findsOneWidget,
+            reason: '${tab.label} is not reachable at ${scale}x text in $theme',
+          );
+          await tester.tap(target);
           await pumpFrames(tester, frames: 10);
           expect(
             tester.takeException(),
             isNull,
-            reason: '$tab overflowed at ${scale}x text in $theme',
+            reason: '${tab.label} overflowed at ${scale}x text in $theme',
           );
         }
       });
@@ -214,7 +228,7 @@ void main() {
             size: size,
           );
           await pumpFrames(tester);
-          await tester.tap(find.text('Recipes').last);
+          await tester.tap(tabAt('/recipes'));
           await pumpFrames(tester, frames: 10);
           await tester.tap(find.byIcon(Icons.more_vert));
           await pumpFrames(tester, frames: 10);
@@ -383,13 +397,22 @@ void main() {
           reason: 'the shell overflowed at ${scale}x text on a small phone',
         );
 
-        for (final String tab in tabs) {
-          await tester.tap(find.text(tab).last);
+        for (final AppDestination tab in foodDestinations) {
+          final Finder target = tabAt(tab.path);
+          expect(
+            target,
+            findsOneWidget,
+            reason:
+                '${tab.label} is not reachable at ${scale}x text on a '
+                'small phone',
+          );
+          await tester.tap(target);
           await pumpFrames(tester, frames: 10);
           expect(
             tester.takeException(),
             isNull,
-            reason: '$tab overflowed at ${scale}x text on a small phone',
+            reason:
+                '${tab.label} overflowed at ${scale}x text on a small phone',
           );
         }
       });
@@ -501,7 +524,7 @@ void main() {
 
     testWidgets('and so does the week view', (WidgetTester tester) async {
       await open(tester, scale: 3.0, brightness: Brightness.light);
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(tabAt('/plan'));
       await pumpFrames(tester);
 
       await SweepTools(tester).planView('Week');
@@ -535,13 +558,13 @@ void main() {
         );
         await pumpFrames(tester);
 
-        for (final String tab in tabs) {
-          await tester.tap(find.text(tab).last);
+        for (final AppDestination tab in foodDestinations) {
+          await tester.tap(tabAt(tab.path));
           await pumpFrames(tester, frames: 10);
           expect(
             tester.takeException(),
             isNull,
-            reason: 'the empty $tab state overflowed at ${scale}x text',
+            reason: 'the empty ${tab.label} state overflowed at ${scale}x text',
           );
         }
       });
@@ -558,7 +581,7 @@ void main() {
 
     testWidgets('the log sheet', (WidgetTester tester) async {
       await at3x(tester);
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(tabAt('/plan'));
       await pumpFrames(tester);
 
       // At 3x the slot sections are below the fold, and a ListView does not
@@ -577,7 +600,7 @@ void main() {
 
     testWidgets('the macro targets sheet', (WidgetTester tester) async {
       await at3x(tester);
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(tabAt('/plan'));
       await pumpFrames(tester);
       await SweepTools(tester).planView('Week');
       await pumpFrames(tester, frames: 10);
@@ -587,7 +610,7 @@ void main() {
 
     testWidgets('the shopping export sheet', (WidgetTester tester) async {
       await at3x(tester);
-      await tester.tap(find.text('Shopping').last);
+      await tester.tap(tabAt('/shopping'));
       await pumpFrames(tester);
       // Two taps since §5.7 was amended: the empty card opens the sheet that
       // carries the days the build covers, and the sheet commits it.

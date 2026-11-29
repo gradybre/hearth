@@ -111,9 +111,9 @@ void main() {
       ]) {
         final HearthColors c = theme.extension<HearthColors>()!;
         final ButtonStyle? style = theme.segmentedButtonTheme.style;
-        final Color? chosen = style?.backgroundColor?.resolve(
-          <WidgetState>{WidgetState.selected},
-        );
+        final Color? chosen = style?.backgroundColor?.resolve(<WidgetState>{
+          WidgetState.selected,
+        });
         final Color? rest = style?.backgroundColor?.resolve(
           const <WidgetState>{},
         );

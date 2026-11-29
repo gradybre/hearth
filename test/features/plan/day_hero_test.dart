@@ -70,7 +70,7 @@ void main() {
       ],
       targets: dayTargets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(tabFor('/plan'));
     await pumpFrames(tester, frames: 12);
   }
 

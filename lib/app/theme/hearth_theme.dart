@@ -159,14 +159,12 @@ abstract final class HearthTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith<Color>(
-            (Set<WidgetState> states) =>
-                states.contains(WidgetState.selected)
+            (Set<WidgetState> states) => states.contains(WidgetState.selected)
                 ? c.segmentSelected
                 : c.surface,
           ),
           foregroundColor: WidgetStateProperty.resolveWith<Color>(
-            (Set<WidgetState> states) =>
-                states.contains(WidgetState.selected)
+            (Set<WidgetState> states) => states.contains(WidgetState.selected)
                 ? c.textPrimary
                 : c.textSecondary,
           ),
