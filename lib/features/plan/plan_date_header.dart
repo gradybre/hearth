@@ -141,15 +141,23 @@ class PlanDateHeader extends StatelessWidget {
         ),
       );
 
-      // The day in words: "Today", "Yesterday", or the weekday. The week has
-      // none — its date range is the only name it has, and it is on the
-      // stepper.
-      final Widget? title = compact || _isWeek
+      // What the screen is called. "Today" or the weekday on the day;
+      // "Week plan" on the week, which board C2 gives a name of its own
+      // rather than leaving the date range to be both the title and the
+      // stepper's label.
+      //
+      // Dropped when the words have grown too big for a row: at three
+      // times the text the title and the view control together are more
+      // than a 320-point phone has, and the stepper below says which
+      // dates these are either way.
+      final Widget? title = compact
           ? null
           : Text(
-              relativeDay(_firstDay, today: currentDay) ??
-                  weekdayName(_firstDay),
-              style: context.text.recipeTitle,
+              _isWeek
+                  ? 'Week plan'
+                  : relativeDay(_firstDay, today: currentDay) ??
+                        weekdayName(_firstDay),
+              style: context.text.screenTitle,
             );
 
       final Widget? titleRow = title == null && viewControl == null

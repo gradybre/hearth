@@ -533,7 +533,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
     },
     arrived: find.text('Breakfast'),
     waypoints: <Finder>[
@@ -559,7 +559,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
       await tools.reach(_weekAction('week-meal-open-'));
     },
     arrived: find.byType(RecipeDetailScreen),
@@ -571,7 +571,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
       await tools.reach(_weekAction('week-meal-cook-'));
     },
     arrived: find.byType(CookAlongScreen),

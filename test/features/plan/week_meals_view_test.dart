@@ -139,13 +139,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('other meal counts expand names and open their source', (
+  testWidgets('one link opens the other meals across the whole week', (
     WidgetTester tester,
   ) async {
+    // It was a disclosure on each of the seven days, which meant seven
+    // taps to answer one question about the week. Board C2 draws one
+    // link at the foot, and the count is on it so the link is not a
+    // door into an empty room.
     await _open(tester);
-    expect(find.text('Breakfast 1'), findsOneWidget);
-    expect(find.text('Lunch 1'), findsOneWidget);
-    await SweepTools(tester).reach(_key('week-other-meals-2026-09-28'));
+    expect(find.text('Morning oats'), findsNothing);
+    await SweepTools(tester).reach(_key('week-other-meals'));
     final Finder dinner = find.text('Dinner number 1');
     final Finder breakfast = find.text('Morning oats');
     expect(
@@ -157,7 +160,7 @@ void main() {
     await tester.pageBack();
     await pumpFrames(tester);
     expect(find.text('Morning oats'), findsOneWidget);
-    await SweepTools(tester).reach(_key('week-other-meals-2026-09-28'));
+    await SweepTools(tester).reach(_key('week-other-meals'));
     expect(find.text('Morning oats'), findsNothing);
   });
 
@@ -350,7 +353,8 @@ void main() {
         final String dateId =
             '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
         if (slot != MealSlot.dinner) {
-          await SweepTools(tester).reach(_key('week-other-meals-$dateId'));
+          // One link for the week, not one per day.
+          await SweepTools(tester).reach(_key('week-other-meals'));
         }
         await SweepTools(tester).reach(_key('week-add-$dateId-${slot.name}'));
         container.read(selectedDateProvider.notifier).shiftDays(7);
@@ -485,7 +489,7 @@ void main() {
         final Finder selector = _key('week-content-control');
         expect(tester.getSize(selector).height, greaterThanOrEqualTo(48));
         expect(MediaQuery.textScalerOf(tester.element(selector)).scale(16), 48);
-        await tools.reach(_key('week-other-meals-2026-10-04'));
+        await tools.reach(_key('week-other-meals'));
         for (final String key in <String>[
           'week-add-2026-10-04-dinner',
           'week-add-2026-10-04-snack',

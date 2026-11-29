@@ -72,9 +72,14 @@ void main() {
   testWidgets('the day and the Day/Week control share a line', (
     WidgetTester tester,
   ) async {
-    await pumpHeader(tester);
+    // Today, which is the heading board A2 draws beside the control and
+    // the one this claim is about. A weekday spelled out in full is
+    // twice as wide at the title size, and the pair reflows onto two
+    // lines rather than squeezing — which is the right answer there and
+    // a different test from this one.
+    await pumpHeader(tester, date: DateTime(2026, 10, 7));
 
-    final Rect heading = tester.getRect(find.text('Wednesday'));
+    final Rect heading = tester.getRect(find.text('Today'));
     final Rect control = tester.getRect(
       find.byKey(const ValueKey<String>('plan-view-control')),
     );
