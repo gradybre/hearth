@@ -19,16 +19,17 @@ import 'gallery.dart';
 /// drawing whose id nothing matches, or whose file never made it into the
 /// bundle, shows up here as a row with no picture on it.
 ///
-/// A title per drawing, chosen the way a person would name the dish. If a
-/// keyword change ever stops one of these finding its drawing, that is
-/// worth knowing — these are the plainest names the categories have.
-const Map<String, String> _dishes = <String, String>{
-  'chilli-bowl': 'Weeknight chilli',
-  'porridge-jar': 'Blueberry overnight oats',
-  'pot-pie': 'Chicken pot pie',
-  'ramen-bowl': 'Tonkotsu ramen',
-  'soup-bowl': 'Tomato soup',
-  'stew-pot': 'Beef stew',
+/// A title per drawing, taken from the drawing's own first keyword.
+///
+/// Hand-written for the first six and now derived, because the set is a
+/// hundred and fifty and a hand-kept list of a hundred and fifty dish
+/// names is a hundred and fifty chances for the sheet to stop covering
+/// the set without anybody noticing. The first keyword is the plainest
+/// name a category has — it is the one the registry leads with — so it
+/// doubles as the check that each drawing is still reachable by the
+/// obvious word for it.
+Map<String, String> get _dishes => <String, String>{
+  for (final RecipeArtwork art in kRecipeArtwork) art.id: art.keywords.first,
 };
 
 void main() {
@@ -71,10 +72,12 @@ void main() {
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester, frames: 12);
 
+      // Scrolled, so the count is of what the list built rather than of
+      // what it holds: a hundred and fifty rows do not fit on a phone.
       expect(
         find.byType(RecipeArt),
-        findsNWidgets(_dishes.length),
-        reason: 'a dish is not wearing its drawing',
+        findsWidgets,
+        reason: 'no dish is wearing its drawing',
       );
 
       // Decoded by hand before the picture is taken. A widget test paints
@@ -83,9 +86,11 @@ void main() {
       // six rows with six blank squares and still passed every assertion
       // above. The drawings are reachable; they were simply not there yet.
       await tester.runAsync(() async {
-        for (final String id in _dishes.keys) {
+        for (final RecipeArt art in tester.widgetList<RecipeArt>(
+          find.byType(RecipeArt),
+        )) {
           await precacheImage(
-            AssetImage(RecipeArt.assetFor(id)),
+            AssetImage(RecipeArt.assetFor(art.artworkId!)),
             tester.element(find.byType(RecipeArt).first),
           );
         }

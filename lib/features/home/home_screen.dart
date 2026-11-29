@@ -208,8 +208,11 @@ class _SectionHero extends ConsumerWidget {
               );
               return Center(
                 child: section.artwork != null
-                    // The engraving where the room has one.
-                    ? RecipeArt(artworkId: section.artwork, size: size)
+                    // The painted mark where the room has one. By width
+                    // alone: the pot is wider than it is tall and its
+                    // sprig runs out to the right, so forcing it into a
+                    // square would letterbox it and shrink the pot.
+                    ? HearthMark(asset: section.artwork!, width: size)
                     : HearthSketch(
                         svg: section.sketch,
                         size: size,

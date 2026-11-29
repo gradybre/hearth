@@ -41,8 +41,10 @@ void main() {
       isNotNull,
       reason: 'the leading room has no mark',
     );
+    // A room's mark is a `HearthMark` — painted, its own colour, its own
+    // proportions — where a recipe's is a tinted square `RecipeArt`.
     final Finder mark = leader.artwork != null
-        ? find.byType(RecipeArt)
+        ? find.byType(HearthMark)
         : find.byType(HearthSketch);
     final Rect drawing = tester.getRect(mark.first);
     final Rect name = tester.getRect(find.text(leader.label));
@@ -69,7 +71,7 @@ void main() {
         .length;
     expect(find.byType(HearthSketch), findsNWidgets(sketched));
     expect(
-      find.byType(RecipeArt),
+      find.byType(HearthMark),
       findsNWidgets(
         onScreen.where((BuiltSection s) => s.artwork != null).length,
       ),

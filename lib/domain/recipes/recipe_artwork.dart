@@ -190,7 +190,15 @@ final List<RecipeArtwork> kRecipeArtwork = <RecipeArtwork>[
   ),
   _a('salad-bowl', 'salad, slaw, coleslaw, tabbouleh, caesar'),
   _a('sandwich', 'sandwich, sarnie, panini, toastie, club, blt, reuben'),
-  _a('burger', 'burger, cheeseburger, patty, sliders'),
+  // The compounds are spelled out because the match is on whole
+  // words, which is what stops "pear" being found inside "appear".
+  // Brendan's own "Double Steakburger" wore the fallback sketch for
+  // exactly this reason: the drawing exists and nothing asked for it.
+  _a(
+    'burger',
+    'burger, burgers, cheeseburger, hamburger, beefburger, '
+        'steakburger, smashburger, patty, sliders',
+  ),
   _a('hot-dog', 'hot dog, hotdog, bratwurst in a bun'),
   _a('wrap', 'wrap, burrito, shawarma, gyro, kebab wrap, quesadilla'),
   _a('taco', 'taco, tacos, tostada, enchilada, fajita, fajitas'),

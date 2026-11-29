@@ -143,7 +143,7 @@ catching on the paper, exactly as asked. Delivered at 1024 and halved to
 - `soup-bowl` — soup, broth, bisque, chowder, consomme, minestrone, gazpacho
 - `salad-bowl` — salad, slaw, coleslaw, tabbouleh, caesar
 - `sandwich` — sandwich, sarnie, panini, toastie, club, blt, reuben
-- `burger` — burger, cheeseburger, patty, sliders
+- `burger` — burger, burgers, cheeseburger, hamburger, beefburger, steakburger, smashburger, patty, sliders
 - `hot-dog` — hot dog, hotdog, bratwurst in a bun
 - `wrap` — wrap, burrito, shawarma, gyro, kebab wrap, quesadilla
 - `taco` — taco, tacos, tostada, enchilada, fajita, fajitas

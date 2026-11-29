@@ -133,6 +133,31 @@ void main() {
       }
     });
 
+    test('a compound burger is still a burger', () {
+      // From Brendan's own library, on the simulator: "Double
+      // Steakburger" wore the fallback sketch beside three engravings,
+      // because the match is on whole words and "steakburger" is one.
+      // The drawing existed the whole time and nothing asked for it.
+      for (final String title in <String>[
+        'Double Steakburger',
+        'Cheeseburger sliders',
+        'Classic hamburger',
+        // Not "Beefburger with onions": that one goes to the onion, and
+        // rightly, by the rules as they stand. Two single-word title
+        // hits tie on length and on score, and registry order breaks
+        // the tie. Preferring the head noun would need the matcher to
+        // know which word a title is about, which is a bigger change
+        // than a missing keyword and not one this test should smuggle
+        // in.
+      ]) {
+        expect(
+          pickRecipeArtwork(title: title),
+          'burger',
+          reason: '$title should wear the burger',
+        );
+      }
+    });
+
     test('has no keyword twice across two drawings', () {
       // Two drawings answering to the same word is a coin toss decided by
       // registry order, which is not a decision anybody made.

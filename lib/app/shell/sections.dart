@@ -90,8 +90,9 @@ sealed class AppSection {
   /// at 340 it is a doodle with its own stroke ends showing. The
   /// engravings in `assets/art/` were drawn to be looked at.
   ///
-  /// An id from `kArtworkShipped`, not a path: the same asset, the same
-  /// tinting and the same fallback as a recipe row's drawing.
+  /// A basename under `assets/art/`. These are painted rather than line
+  /// work — they keep their own colour and their own proportions — so
+  /// they go through `HearthMark` and are not in the recipe registry.
   final String? artwork;
 
   /// The section's own tabs, in navigation order. Empty for a section that has
@@ -199,9 +200,11 @@ const List<AppSection> appSections = <AppSection>[
     blurb: 'Recipes, meal plans, shopping lists, and nutrition logs.',
     icon: Icons.soup_kitchen_outlined,
     sketch: kPotMark,
-    // The Dutch oven A1 draws, which is already in the app as the stew
-    // archetype. The pot mark stays for the sidebar, where it is 32pt.
-    artwork: 'stew-pot',
+    // The pot A1 draws, which Brendan supplied: a painted Dutch oven
+    // with a terracotta wash and a sprig of thyme past its right edge.
+    // Not the stew archetype that stood in for it — that one is line
+    // work, tinted, and square, and it is still what a stew's row gets.
+    artwork: 'hearth-pot',
     destinations: foodDestinations,
     // The one Hearth is judged on: replacing MacrosFirst for daily logging.
     // From here it is one tap to the meal chooser and a second to the food,
