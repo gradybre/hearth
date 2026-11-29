@@ -59,7 +59,7 @@ void main() {
 
     // The unit is not repeated inside the ring — the label above it already
     // says which macro this is, and the spoken label keeps the unit.
-    expect(find.text('of 2400'), findsOneWidget);
+    expect(find.text('of 2,400'), findsOneWidget);
     expect(find.text('of 180'), findsOneWidget);
     expect(find.text('of 220'), findsOneWidget);
     expect(find.text('of 70'), findsOneWidget);
@@ -183,7 +183,7 @@ void main() {
         // by dropping one of them fails here rather than passing quietly.
         await openToday(tester);
 
-        expect(find.text('of 2400'), findsOneWidget);
+        expect(find.text('of 2,400'), findsOneWidget);
         expect(find.text('0'), findsNWidgets(4));
       });
     }

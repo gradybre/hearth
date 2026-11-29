@@ -88,8 +88,8 @@ void main() {
           for (final String label
               in view == PlanView.day
                   ? <String>[
-                      'of 2000 kcal',
-                      '1400 left',
+                      'of 2,000 kcal',
+                      '1,400 left',
                       '650 kcal still planned',
                     ]
                   : <String>['of 2000 kcal', '1 logged']) {
@@ -136,7 +136,7 @@ void main() {
           _expectInitialContent(tester, view: PlanView.week, scale: 1);
           await _switchView(tester, PlanView.day);
           expect(_container(tester).read(selectedDateProvider), _selected);
-          expect(find.text('600 of 2000 kcal'), findsOneWidget);
+          expect(find.text('600 of 2,000 kcal logged'), findsOneWidget);
         },
       );
     }
@@ -417,7 +417,7 @@ void _expectInitialContent(
                 ? '600 kcal'
                 : '1840 kcal'
           : view == PlanView.day
-          ? '600 of 2000 kcal'
+          ? '600 of 2,000 kcal logged'
           : '1840 / 2000 kcal',
     ),
     view == PlanView.day ? 'Consumed calories' : "Monday's consumed calories",

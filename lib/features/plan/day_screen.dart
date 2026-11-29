@@ -13,6 +13,7 @@ import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../data/repositories/plan_repository.dart';
+import '../../domain/format/figure_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
@@ -302,12 +303,15 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
       targets: targets,
     );
 
+    final String? totalsLine = _kcalTotalsLine(
+      progress.forKind(MacroKind.calories),
+    );
     final bool expanded = ref.watch(daySummaryExpandedProvider).value ?? false;
     final bool compact =
         MediaQuery.sizeOf(context).width < 372 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
     final Widget plannedLabel = Text(
-      '${planned.kcal.round()} kcal still planned',
+      '${groupedFigure(planned.kcal.round())} kcal still planned',
       style: context.text.metadata.copyWith(color: colors.textMuted),
     );
 
@@ -335,7 +339,12 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
             // words as a semantics label instead (see the `Semantics`
             // above), because there the figures are a row of numbers
             // with nothing naming them out loud.
-            if (!compact && !planned.isZero) ...<Widget>[
+            // What is still to come, which board A2's card does not
+            // draw. Behind the disclosure rather than gone: the same
+            // place the target's provenance already sits, and for the
+            // same reason — a collapsed card is the one figure the
+            // screen is opened for, and this is a second one.
+            if (expanded && !planned.isZero) ...<Widget>[
               plannedLabel,
               const SizedBox(height: HearthSpacing.xs),
             ],
@@ -378,8 +387,15 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                 style: context.text.metadata.copyWith(color: colors.textMuted),
               ),
             ],
-            if (!compact || progress.countedParts == 0)
-              SizedBox(height: compact ? HearthSpacing.xs : HearthSpacing.md),
+            // Nothing under the collapsed hero. The row below it is a
+            // line of text inside a button, and a button brings its own
+            // padding — A2 leaves 13 points between the bar and the
+            // line under it, which that padding already is. Twelve more
+            // put the card's last line a third of an inch low.
+            if (expanded)
+              const SizedBox(height: HearthSpacing.md)
+            else if (compact && progress.countedParts == 0)
+              const SizedBox(height: HearthSpacing.xs),
             if (expanded) ...<Widget>[
               // All four rings, calories included, although the headline
               // above has already said the calories. The rings are §5.6's
@@ -423,6 +439,7 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: HearthSpacing.sm,
+              runSpacing: HearthSpacing.xs,
               children: <Widget>[
                 // Where the targets came from, and how to change them.
                 // Beside the figures when they are showing; behind the
@@ -433,6 +450,21 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                   TargetSourceAction(
                     resolution: rendered.targetResolution,
                     hasTargets: targets != null,
+                  ),
+                // The pair of numbers the headline was worked out from,
+                // on the same line as the way to the rest of them —
+                // which is how A2 ends the card. It had a line of its
+                // own under the bar, and the card was four lines deep
+                // before the day's first meal.
+                //
+                // Not when the rings are showing: they carry their own
+                // figures, and this would be the calories twice.
+                if (!expanded && totalsLine != null)
+                  Text(
+                    totalsLine,
+                    style: context.text.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
                   ),
                 TextButton(
                   onPressed: () => ref
@@ -464,6 +496,20 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
       ),
     );
   }
+}
+
+/// "1,350 of 2,200 kcal logged", or nothing at all.
+///
+/// Null wherever that pair of numbers would be a lie: nothing counted,
+/// a day whose saved nutrition is incomplete, or no target to compare
+/// against. [_DayHero] gates its bar on the same answer, because the bar
+/// is a drawing of this line and the two must not disagree.
+String? _kcalTotalsLine(MacroProgress kcal) {
+  if (!kcal.hasKnownIntake) return null;
+  if (kcal.availability == SavedNutritionAvailability.partial) return null;
+  if (!kcal.canCompare) return null;
+  return '${groupedFigure(kcal.consumed.round())} of '
+      '${groupedFigure(kcal.target.round())} kcal logged';
 }
 
 /// The one figure the day screen is opened to find out (spec §5.6, and the
@@ -522,13 +568,13 @@ class _DayHero extends StatelessWidget {
         : switch (kcal.tone) {
             MacroTone.over => TargetIndicator.forState(
               TargetState.over,
-              amount: kcal.remaining!.abs().round().toString(),
+              amount: groupedFigure(kcal.remaining!.abs().round()),
             ),
             MacroTone.good when kcal.state == MacroProgressState.met =>
               TargetIndicator.forState(TargetState.met),
             MacroTone.good || MacroTone.neutral => TargetIndicator.forState(
               TargetState.under,
-              amount: kcal.remaining!.round().toString(),
+              amount: groupedFigure(kcal.remaining!.round()),
             ),
           };
 
@@ -558,14 +604,17 @@ class _DayHero extends StatelessWidget {
               !kcal.hasKnownIntake
                   ? 'Calories —'
                   : kcal.availability == SavedNutritionAvailability.partial
-                  ? '$eaten kcal known'
-                  : '$eaten kcal',
+                  ? '${groupedFigure(eaten)} kcal known'
+                  : '${groupedFigure(eaten)} kcal',
               style: context.text.body.copyWith(
                 decoration: TextDecoration.underline,
               ),
             ),
             if (kcal.canCompare)
-              Text('of ${kcal.target.round()} kcal', style: context.text.body),
+              Text(
+                'of ${groupedFigure(kcal.target.round())} kcal',
+                style: context.text.body,
+              ),
             if (indicator != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -594,29 +643,26 @@ class _DayHero extends StatelessWidget {
     // total itself, and a bar with nothing to fill against would be a
     // drawing of a number we do not have.
     final String headline;
-    final String? totals;
     if (!kcal.hasKnownIntake) {
       headline = 'Calories —';
-      totals = null;
     } else if (kcal.availability == SavedNutritionAvailability.partial) {
-      headline = '$eaten kcal known';
-      totals = null;
+      headline = '${groupedFigure(eaten)} kcal known';
     } else if (indicator == null) {
-      headline = '$eaten kcal';
-      totals = null;
+      headline = '${groupedFigure(eaten)} kcal';
     } else {
       headline = switch (kcal.tone) {
-        MacroTone.over => '${kcal.remaining!.abs().round()} kcal over',
+        MacroTone.over =>
+          '${groupedFigure(kcal.remaining!.abs().round())} kcal over',
         MacroTone.good when kcal.state == MacroProgressState.met => 'On target',
         // Neutral is the untouched day: still "left", and the honest amount.
-        MacroTone.good ||
-        MacroTone.neutral => '${kcal.remaining!.round()} kcal left',
+        MacroTone.good || MacroTone.neutral =>
+          '${groupedFigure(kcal.remaining!.round())} kcal left',
       };
-      // Unchanged wording, and deliberately: this is the line that used to be
-      // the whole readout, and it is still the pair of numbers the headline
-      // was worked out from.
-      totals = '$eaten of ${kcal.target.round()} kcal';
     }
+    // The line the bar draws. It is printed by the card rather than here,
+    // on the same row as the disclosure — board A2 ends the card with one
+    // line, not two.
+    final String? totals = _kcalTotalsLine(kcal);
 
     final Color tone = kcal.isOver ? colors.overAccent : colors.accent;
 
@@ -666,13 +712,6 @@ class _DayHero extends StatelessWidget {
                     // state; a bar repeating it is the same fact a third
                     // time, in a voice that cannot say "left".
                     semanticsLabel: null,
-                  ),
-                ),
-                const SizedBox(height: HearthSpacing.sm),
-                Text(
-                  totals,
-                  style: context.text.metadata.copyWith(
-                    color: colors.textSecondary,
                   ),
                 ),
               ],

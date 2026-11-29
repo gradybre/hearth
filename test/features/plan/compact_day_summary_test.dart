@@ -116,7 +116,7 @@ void main() {
     await openDay(tester, logged: false);
 
     expect(find.text('Nothing logged yet'), findsOneWidget);
-    expect(find.text('0 of 2000 kcal'), findsOneWidget);
+    expect(find.text('0 of 2,000 kcal logged'), findsOneWidget);
 
     // And the macros, behind the disclosure board A2 collapsed the
     // card to. The point of this test is that a morning has figures,
@@ -153,11 +153,12 @@ void main() {
   ) async {
     await openDay(tester);
 
-    // The pair of numbers sits under the headline the pair was worked out
-    // from, and the headline carries the unit: "1600 left" at 34pt, with no
-    // kcal on it, reads as a quantity of nothing in particular.
-    expect(find.text('400 of 2000 kcal'), findsOneWidget);
-    expect(find.text('1600 kcal left'), findsOneWidget);
+    // The pair of numbers shares a line with the disclosure, below the
+    // headline the pair was worked out from, and the headline carries the
+    // unit: "1600 left" at 39pt, with no kcal on it, reads as a quantity
+    // of nothing in particular.
+    expect(find.text('400 of 2,000 kcal logged'), findsOneWidget);
+    expect(find.text('1,600 kcal left'), findsOneWidget);
   });
 
   testWidgets('over target says over, not left', (WidgetTester tester) async {

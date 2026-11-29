@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/format/figure_format.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/planning/day_progress.dart';
 import '../../domain/planning/nutrient_coverage.dart';
@@ -72,7 +73,7 @@ class _Bar extends StatelessWidget {
   /// whole widget exists to tell apart from silence.
   static String _number(double value) =>
       value >= 10 || value == value.roundToDouble()
-      ? value.round().toString()
+      ? groupedFigure(value.round())
       : value.toStringAsFixed(1);
 
   @override

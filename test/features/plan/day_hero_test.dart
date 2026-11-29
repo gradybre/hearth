@@ -81,10 +81,11 @@ void main() {
 
     // The headline carries the unit. At 34pt "1600 left" is a quantity of
     // nothing in particular.
-    expect(find.text('1600 kcal left'), findsOneWidget);
+    expect(find.text('1,600 kcal left'), findsOneWidget);
     // And the pair it was worked out from is still on the card, because a
-    // figure you cannot check is a figure you have to trust.
-    expect(find.text('400 of 2000 kcal'), findsOneWidget);
+    // figure you cannot check is a figure you have to trust. It sits on
+    // the disclosure's own row now, which is where A2 draws it.
+    expect(find.text('400 of 2,000 kcal logged'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 
@@ -145,10 +146,10 @@ void main() {
     // still cost the fold.
     await openDay(tester, size: const Size(320, 568), textScale: 3.0);
 
-    expect(find.text('1600 kcal left'), findsNothing);
+    expect(find.text('1,600 kcal left'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(_inCard(find.text('400 kcal')), findsOneWidget);
-    expect(_inCard(find.text('of 2000 kcal')), findsOneWidget);
-    expect(_inCard(find.text('1600 left')), findsOneWidget);
+    expect(_inCard(find.text('of 2,000 kcal')), findsOneWidget);
+    expect(_inCard(find.text('1,600 left')), findsOneWidget);
   });
 }

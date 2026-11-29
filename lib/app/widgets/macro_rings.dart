@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../domain/format/figure_format.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/planning/day_progress.dart';
 import '../a11y/accessibility.dart';
@@ -129,7 +130,7 @@ class _MacroRing extends StatelessWidget {
     // this is, and the two words together would not fit without shrinking the
     // numbers, which is the one thing the dashboard never does. The spoken
     // label below keeps the unit.
-    final String target = 'of ${macro.target.round()}';
+    final String target = 'of ${groupedFigure(macro.target.round())}';
     final String spokenTarget = '$target ${MacroRings.unitFor(macro.kind)}';
 
     // Grows with the type rather than staying put and clipping it. The columns
