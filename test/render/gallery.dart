@@ -11,6 +11,7 @@
 /// anybody's actual nutrition.
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -20,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
 import 'package:hearth/app/shell/launch_target.dart';
+import 'package:hearth/app/widgets/recipe_art.dart';
 import 'package:hearth/data/adapters/thermostat.dart';
 import 'package:hearth/domain/house/thermostat.dart';
 import 'package:hearth/domain/models/food.dart';
@@ -86,6 +88,40 @@ Future<void> writeScene(WidgetTester tester, Scene scene) async {
 /// Loaded here rather than globally because it is only the gallery that cares
 /// what an icon *looks* like, and widening a shared hook to suit one directory
 /// is how shared hooks stop being predictable.
+/// Decodes every drawing that ships, so a scene can photograph one.
+///
+/// A widget test paints an asset image as nothing at all until its bytes
+/// have been read *and decoded*, and both are asynchronous — so without
+/// this a library row's artwork is a blank square in every picture the
+/// gallery takes, and nothing fails. The first scene drawn after the
+/// artwork landed showed three recipes with three empty slots and passed
+/// every assertion in it.
+///
+/// Per scene rather than once, because the binding empties the image cache
+/// between tests. Resolved rather than `precacheImage`d so that no
+/// `BuildContext` is needed and it can run before anything is pumped.
+Future<void> loadArtwork(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final String id in kArtworkShipped) {
+      final ImageStream stream = AssetImage(RecipeArt.assetFor(id))
+          .resolve(ImageConfiguration.empty);
+      final Completer<void> done = Completer<void>();
+      late final ImageStreamListener listener;
+      void finish() {
+        stream.removeListener(listener);
+        if (!done.isCompleted) done.complete();
+      }
+
+      listener = ImageStreamListener(
+        (ImageInfo _, bool _) => finish(),
+        onError: (Object _, StackTrace? _) => finish(),
+      );
+      stream.addListener(listener);
+      await done.future;
+    }
+  });
+}
+
 Future<void> loadIconFont() async {
   final String? root =
       Platform.environment['FLUTTER_ROOT'] ?? _flutterRootFromExecutable();
@@ -471,13 +507,28 @@ List<Recipe> galleryRecipes() => <Recipe>[
       anIngredient('whole milk', amount: 600, unit: Units.millilitre),
     ],
   ),
+  // Matched to foods, unlike the two either side of it. The library row
+  // shows what a serving costs, and the only way a picture of that row can
+  // be trusted is if one recipe in the gallery actually resolves — the
+  // fallback to "Serves 1" is honest and looks identical, so a gallery
+  // where nothing resolves cannot tell the two apart.
   aRecipe(
     id: 'r-oats',
     title: 'Blueberry overnight oats',
     servings: 1,
     ingredients: <RecipeIngredient>[
-      anIngredient('rolled oats', amount: 80, unit: Units.gram),
-      anIngredient('greek yogurt', amount: 170, unit: Units.gram),
+      anIngredient(
+        'rolled oats',
+        amount: 80,
+        unit: Units.gram,
+        foodId: 'f-oats',
+      ),
+      anIngredient(
+        'greek yogurt',
+        amount: 170,
+        unit: Units.gram,
+        foodId: 'f-yog',
+      ),
     ],
   ),
   aRecipe(
@@ -486,7 +537,15 @@ List<Recipe> galleryRecipes() => <Recipe>[
     servings: 4,
     tags: <String>['Batch'],
     ingredients: <RecipeIngredient>[
-      anIngredient('ground beef', amount: 450, unit: Units.gram),
+      // One matched and one not, on purpose: this is the row that
+      // pictures a total with a hole in it, which says "partial" rather
+      // than going quiet.
+      anIngredient(
+        'ground beef',
+        amount: 450,
+        unit: Units.gram,
+        foodId: 'f-beef',
+      ),
       anIngredient('kidney beans', amount: 2),
     ],
   ),
@@ -557,6 +616,14 @@ List<Food> galleryFoods() => <Food>[
     carbs: 68,
     fat: 7,
     id: 'f-oats',
+  ),
+  aFoodPer100g(
+    'Ground beef, 80/20',
+    kcal: 254,
+    protein: 17,
+    carbs: 0,
+    fat: 20,
+    id: 'f-beef',
   ),
   aFood(
     'Burrito bowl · chicken, brown rice, black beans',
@@ -1645,17 +1712,12 @@ const List<Scene> scenes = <Scene>[
   Scene(
     name: 'eat-out-restaurants',
     longMenu: true,
-    taps: <String>['Recipes', 'Add recipe', 'Eat out'],
+    taps: <String>['Recipes', 'Add', 'Eat out'],
   ),
   Scene(
     name: 'eat-out-menu',
     longMenu: true,
-    taps: <String>[
-      'Recipes',
-      'Add recipe',
-      'Eat out',
-      'Chopt Creative Salad Co.',
-    ],
+    taps: <String>['Recipes', 'Add', 'Eat out', 'Chopt Creative Salad Co.'],
   ),
   // A salad and two things on it, which is what somebody actually orders —
   // and it takes three taps spread over thirty-six rows to say so.
@@ -1676,7 +1738,7 @@ const List<Scene> scenes = <Scene>[
     longMenu: true,
     taps: <String>[
       'Recipes',
-      'Add recipe',
+      'Add',
       'Eat out',
       'Chopt Creative Salad Co.',
       'Kale Caesar',
@@ -1748,11 +1810,6 @@ const List<Scene> scenes = <Scene>[
     longMenu: true,
     size: Size(320, 640),
     textScale: 2.0,
-    taps: <String>[
-      'Recipes',
-      'Add recipe',
-      'Eat out',
-      'Chopt Creative Salad Co.',
-    ],
+    taps: <String>['Recipes', 'Add', 'Eat out', 'Chopt Creative Salad Co.'],
   ),
 ];

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hearth/app/widgets/sort_button.dart';
+import 'package:hearth/app/widgets/recipe_art.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/models/recipe.dart';
-import 'package:hearth/domain/recipes/recipe_query.dart';
 import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/recipes/macro_stats_row.dart';
 import 'package:hearth/features/recipes/recipe_library_screen.dart';
@@ -78,7 +77,7 @@ void main() {
 
     testWidgets('still offers a way to add one', (WidgetTester tester) async {
       await pumpHearthApp(tester);
-      expect(find.text('Add recipe'), findsOneWidget);
+      expect(find.text('Add'), findsOneWidget);
     });
   });
 
@@ -160,11 +159,29 @@ void main() {
     testWidgets('library text meets the contrast guideline in dark mode', (
       WidgetTester tester,
     ) async {
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      // Through the harness, not by setting the dispatcher first. Set
+      // first, it was overwritten a line later by `pumpHearthApp`'s own
+      // default of light — so the app built its first frame dark and then
+      // animated back to light, and this measured a frame somewhere in
+      // between. It passed for months without once testing dark mode, and
+      // only failed on CI, where the machine is slow enough to land the
+      // measurement mid-animation: a text colour 63% of the way back to
+      // light, on a background already fully light, at 3.52:1.
+      await pumpHearthApp(
+        tester,
+        brightness: Brightness.dark,
+        recipes: <Recipe>[shortRibs()],
+      );
+      await pumpFrames(tester, frames: 12);
       final SemanticsHandle handle = tester.ensureSemantics();
+
+      // Said out loud before anything is measured. A contrast check
+      // against the wrong theme is not a weaker test, it is a test of
+      // something else that reports on this one.
+      expect(
+        Theme.of(tester.element(find.byType(RecipeCard))).brightness,
+        Brightness.dark,
+      );
 
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
@@ -197,33 +214,195 @@ void main() {
     });
   });
 
-  group('per-serving macros on the card', () {
-    testWidgets('a fully matched recipe shows its numbers', (
+  group('what a row says, and what it leaves to the recipe', () {
+    testWidgets('a row is a picture, a name and what a serving costs', (
       WidgetTester tester,
     ) async {
+      // The macro line used to be here, and the tags under it. Each was
+      // defensible and together they doubled the row — four lines where
+      // the templates draw two, on the screen whose job is to let you find
+      // one recipe among fifty. One number survived, and it is the one
+      // this household opens the app for.
       await pumpHearthApp(
         tester,
         recipes: <Recipe>[shortRibsWithMatchedOil()],
         foods: <Food>[oliveOilPerTbsp()],
       );
+      await pumpFrames(tester);
 
-      // 2 tbsp at 120 kcal / 14 g fat per tbsp, across 4 servings.
-      expect(find.textContaining('60 kcal'), findsOneWidget);
-      expect(find.textContaining('7g fat'), findsOneWidget);
+      // 2 tbsp of oil at 120 kcal each, over four servings.
+      expect(find.text('60 kcal'), findsOneWidget);
+      expect(find.byType(MacroStatsLine), findsNothing);
+      expect(find.textContaining('7g fat'), findsNothing);
+      expect(find.textContaining('30 min'), findsNothing);
     });
 
-    testWidgets('an incomplete recipe still shows a total, marked partial', (
+    testWidgets('the yield is still spoken, so the figure cannot be heard '
+        'as the whole pot', (WidgetTester tester) async {
+      await pumpHearthApp(
+        tester,
+        recipes: <Recipe>[shortRibsWithMatchedOil()],
+        foods: <Food>[oliveOilPerTbsp()],
+      );
+      await pumpFrames(tester);
+      final SemanticsHandle handle = tester.ensureSemantics();
+
+      expect(
+        find.bySemanticsLabel(RegExp('Braised short ribs. 60 kcal. Serves 4')),
+        findsOneWidget,
+      );
+
+      handle.dispose();
+    });
+
+    testWidgets('a recipe nothing is matched to says what it serves, not '
+        'nought calories', (WidgetTester tester) async {
+      // "0 kcal" is a number and a lie. The row falls back to the yield
+      // the templates drew rather than quoting a total nobody has given
+      // it the ingredients to compute.
+      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpFrames(tester);
+
+      expect(find.textContaining('kcal'), findsNothing);
+      expect(find.text('Serves 4'), findsOneWidget);
+    });
+
+    testWidgets('a total with a hole in it says so on the line', (
       WidgetTester tester,
     ) async {
-      // shortRibs()'s oil carries no foodId. Hiding the line entirely made a
-      // recipe's nutrition vanish over one unresolved ingredient with nothing
-      // on screen to say why; marking it partial keeps the numbers honest
-      // without keeping them secret.
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      // Flag, never block (spec §5.3): one unmatched ingredient must not
+      // make the figure vanish, and must not let it pass as complete.
+      await pumpHearthApp(
+        tester,
+        recipes: <Recipe>[
+          aRecipe(
+            id: 'recipe-1',
+            title: 'Braised short ribs',
+            servings: 4,
+            sections: <RecipeSection>[
+              aSection(
+                id: 'sec',
+                ingredients: <RecipeIngredient>[
+                  anIngredient(
+                    'olive oil',
+                    amount: 2,
+                    unit: Units.tbsp,
+                    sectionId: 'sec',
+                    foodId: 'food-oil',
+                  ),
+                  anIngredient(
+                    'short ribs',
+                    amount: 1,
+                    unit: Units.kilogram,
+                    sectionId: 'sec',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+        foods: <Food>[oliveOilPerTbsp()],
+      );
+      await pumpFrames(tester);
 
-      expect(find.byType(MacroStatsLine), findsOneWidget);
-      // Never colour alone (§6.3) — the caveat is a word.
+      expect(find.textContaining('60 kcal'), findsOneWidget);
       expect(find.textContaining('partial'), findsOneWidget);
+    });
+
+    testWidgets('a very long name is held to two lines', (
+      WidgetTester tester,
+    ) async {
+      // From Brendan's own library, on the simulator: five lines and a
+      // 300pt row, three recipes filling a phone. The templates draw a
+      // fixed row and the list exists to be scanned.
+      await pumpHearthApp(
+        tester,
+        recipes: <Recipe>[
+          aRecipe(
+            id: 'long',
+            title:
+                'Chocolate Sheet Cake Cupcakes (Texas Sheet Cake) '
+                'with Quick Chocolate Icing',
+          ),
+        ],
+      );
+      await pumpFrames(tester);
+
+      final Text title = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(RecipeCard),
+          matching: find.textContaining('Chocolate Sheet Cake'),
+        ),
+      );
+      expect(title.maxLines, 2);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(tester.getSize(find.byType(RecipeCard)).height, lessThan(140));
+    });
+
+    testWidgets('but never clipped for somebody who turned the type up', (
+      WidgetTester tester,
+    ) async {
+      // Ellipsising a name somebody has enlarged the text to read is the
+      // one thing this must not do (spec §6.3).
+      await pumpHearthApp(
+        tester,
+        textScale: 3,
+        recipes: <Recipe>[
+          aRecipe(
+            id: 'long',
+            title:
+                'Chocolate Sheet Cake Cupcakes (Texas Sheet Cake) '
+                'with Quick Chocolate Icing',
+          ),
+        ],
+      );
+      await pumpFrames(tester);
+
+      final Text title = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(RecipeCard),
+          matching: find.textContaining('Chocolate Sheet Cake'),
+        ),
+      );
+      expect(title.maxLines, isNull);
+      expect(title.overflow, isNot(TextOverflow.ellipsis));
+    });
+
+    testWidgets('at three times the text the drawing stands down so the '
+        'name can wrap', (WidgetTester tester) async {
+      // A 72pt picture column beside a 69pt title leaves about 130 points
+      // for the words, and a long name becomes a tower taller than the
+      // phone — with the middle of the row, where a tap lands, off the
+      // bottom of the screen. The picture is decoration; the name is the
+      // thing (spec §6.3).
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpHearthApp(tester, textScale: 3, recipes: <Recipe>[shortRibs()]);
+      await pumpFrames(tester);
+
+      expect(find.byType(RecipeArt), findsNothing);
+      expect(
+        tester.getSize(find.text('Braised short ribs')).width,
+        greaterThan(200),
+      );
+    });
+
+    testWidgets('and a partial total is still honest where it is shown', (
+      WidgetTester tester,
+    ) async {
+      // shortRibs()'s oil carries no foodId. Hiding the line entirely made
+      // a recipe's nutrition vanish over one unresolved ingredient with
+      // nothing on screen to say why; marking it partial keeps the numbers
+      // honest without keeping them secret. That rule did not move with
+      // the line — it lives on the recipe now.
+      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpFrames(tester);
+      await tester.tap(find.text('Braised short ribs'));
+      await pumpFrames(tester, frames: 16);
+
+      expect(find.textContaining('not matched'), findsWidgets);
     });
 
     testWidgets('a complete recipe is not marked partial', (
@@ -299,18 +478,29 @@ void main() {
       await pumpHearthApp(tester, recipes: byDate());
       await pumpFrames(tester);
 
-      // The order is never something you have to open a menu to discover.
-      expect(find.text('Recent'), findsOneWidget);
+      // The order the list opens in is the one nobody has to be told, so
+      // the row above it says nothing. It is named the moment it is not
+      // that one — see the chip the next test leaves behind.
+      expect(find.text('Recent'), findsNothing);
+      expect(find.textContaining('Sorted by'), findsNothing);
     });
 
-    testWidgets('choosing A–Z reorders the list', (WidgetTester tester) async {
+    testWidgets('choosing A–Z reorders the list, and says so', (
+      WidgetTester tester,
+    ) async {
       await pumpHearthApp(tester, recipes: byDate());
       await pumpFrames(tester);
 
-      await tester.tap(find.byType(SortButton<RecipeSort>));
-      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(RegExp(r'^Filters')));
+      await pumpFrames(tester, frames: 12);
       await tester.tap(find.text('A–Z').last);
-      await tester.pumpAndSettle();
+      await pumpFrames(tester, frames: 12);
+      await tester.tap(find.text('Done'));
+      await pumpFrames(tester, frames: 12);
+
+      // Behind a button called Filters, an order nobody can see is the
+      // thing that argued against moving the sort in there at all.
+      expect(find.text('Sorted by A–Z'), findsOneWidget);
 
       final List<RecipeCard> cards = tester
           .widgetList<RecipeCard>(find.byType(RecipeCard))

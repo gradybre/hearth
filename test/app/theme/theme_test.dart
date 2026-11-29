@@ -179,6 +179,39 @@ void main() {
       expect(axes['wght'], 600);
     });
 
+    test('the screen title leads, and every serif tracks its optical size', () {
+      // The November templates set the name of a screen above the name of a
+      // recipe, and a recipe's name above a row in a list of them. Written
+      // down because it is the one ordering the whole redesign leans on, and
+      // a token nudged a point at a time will drift out of it silently.
+      final HearthTextStyles t = HearthTextStyles.of(isDark: false);
+      expect(t.screenTitle.fontSize!, greaterThan(t.recipeTitle.fontSize!));
+      expect(t.recipeTitle.fontSize!, greaterThan(t.listTitle.fontSize!));
+      expect(t.listTitle.fontSize!, greaterThan(t.sectionHeader.fontSize!));
+
+      // The class promises opsz can never drift from the rendered size, and
+      // the two new tokens are the easiest place for that to be forgotten:
+      // both go through the same private constructor, and nothing but this
+      // says so out loud.
+      for (final MapEntry<String, TextStyle> style in <String, TextStyle>{
+        'screenTitle': t.screenTitle,
+        'listTitle': t.listTitle,
+        'recipeTitle': t.recipeTitle,
+        'sectionHeader': t.sectionHeader,
+      }.entries) {
+        final Map<String, double> axes = <String, double>{
+          for (final FontVariation v in style.value.fontVariations!)
+            v.axis: v.value,
+        };
+        expect(
+          axes['opsz'],
+          style.value.fontSize,
+          reason: '${style.key} should track its own size',
+        );
+        expect(style.value.fontFamily, HearthTypography.serif);
+      }
+    });
+
     test('optical size differs between title and section header', () {
       double opsz(TextStyle s) => <String, double>{
         for (final FontVariation v in s.fontVariations!) v.axis: v.value,

@@ -443,13 +443,17 @@ class _SectionBar extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: <Widget>[
-                    Icon(section.icon, size: 16, color: colors.textMuted),
-                    const SizedBox(width: HearthSpacing.xs),
+                    // The templates draw this bar as two words, one at
+                    // each end, in one size: the way back on the left and
+                    // where you are on the right. The section's own icon
+                    // used to sit in front of the word — a 16pt glyph
+                    // repeating what the word beside it already said, in
+                    // the one strip of the screen with no room to spare.
                     Flexible(
                       child: Text(
                         section.label,
-                        style: context.text.metadata.copyWith(
-                          color: colors.textMuted,
+                        style: context.text.label.copyWith(
+                          color: colors.textSecondary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
