@@ -66,7 +66,7 @@ void main() {
     await openRecipe(tester);
     expect(find.text('1 lb'), findsOneWidget);
 
-    await tester.tap(find.text('Cook'));
+    await tester.tap(find.text('Start cooking'));
     await pumpFrames(tester, frames: 12);
 
     expect(find.textContaining('1 lb ground turkey'), findsOneWidget);
@@ -83,7 +83,7 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('2 lb'), findsOneWidget);
 
-    await tester.tap(find.text('Cook'));
+    await tester.tap(find.text('Start cooking'));
     await pumpFrames(tester, frames: 12);
 
     expect(find.textContaining('2 lb ground turkey'), findsOneWidget);

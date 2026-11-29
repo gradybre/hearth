@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/app/theme/hearth_typography.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/recipe.dart';
 
@@ -145,8 +146,17 @@ void main() {
       await _press(tester, 'Shop');
       expect(find.text('Add ingredients'), findsOneWidget);
       await _capture(tester, scene, 'shop');
-      await SweepTools(tester).bring(find.text('6 servings'));
-      expect(find.text('6 servings'), findsOneWidget);
+      // The review's own serif heading, not the stepper on the recipe's
+      // Ingredients line behind it — both now say the same words, and
+      // what this scene is about is the yield the review was opened at.
+      final Finder reviewYield = find.byWidgetPredicate(
+        (Widget w) =>
+            w is Text &&
+            w.data == '6 servings' &&
+            w.style?.fontFamily == HearthTypography.serif,
+      );
+      await SweepTools(tester).bring(reviewYield);
+      expect(reviewYield, findsOneWidget);
       await _capture(tester, scene, 'shop-quantity');
       await SweepTools(tester).bring(find.text('Add to the list'));
       await _capture(tester, scene, 'shop-controls');

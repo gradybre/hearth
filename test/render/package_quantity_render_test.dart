@@ -147,7 +147,7 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('60 oz'), findsOneWidget);
     await writeScene(tester, const Scene(name: 'package-recipe-scaled'));
-    await tester.tap(find.text('Cook'));
+    await tester.tap(find.text('Start cooking'));
     await tester.pumpAndSettle();
     expect(find.textContaining('60 oz'), findsWidgets);
     await writeScene(tester, const Scene(name: 'package-cook-scaled'));
