@@ -488,11 +488,13 @@ Future<HearthDatabase> pumpHearthApp(
 /// nothing at three times it. A test that navigates by the label therefore
 /// stops testing anything at exactly the sizes it was written to cover.
 ///
-/// Falls back to the label for the desktop sidebar, which is a different
-/// widget and always prints its own.
+/// The desktop sidebar is a different widget with its own key, and the
+/// label is the last resort for anything that has neither.
 Finder tabFor(String path) {
   final Finder keyed = find.byKey(ValueKey<String>('tab-$path'));
   if (keyed.evaluate().isNotEmpty) return keyed;
+  final Finder rail = find.byKey(ValueKey<String>('sidebar-$path'));
+  if (rail.evaluate().isNotEmpty) return rail;
   for (final BuiltSection section in builtSections) {
     for (final AppDestination d in section.destinations) {
       if (d.path == path) return find.text(d.label).last;

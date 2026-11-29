@@ -124,6 +124,29 @@ void main() {
       );
     });
 
+    test('the desktop sidebar is the tan, and its row a salmon on it', () {
+      // Two measurements that have to be taken together. `surfaceSunken`
+      // was measured off this sidebar when the foundation was rebuilt, and
+      // the sidebar then went on being drawn in `surface` while the tan was
+      // spent on its selected row — so the highlight was the ground's own
+      // colour, and the row read as the sidebar having swallowed it.
+      //
+      // Both patches stop at source x 220, where the sidebar ends and the
+      // list pane begins. A first attempt ran to 360 and was reading the
+      // pane's own selected row — which is `selectedSurface`, a different
+      // role, and close enough in tone to look like a plausible answer.
+      record(
+        'sidebar ground (board B)',
+        desktop.patch(36, 620, 170, 700),
+        HearthColors.light().surfaceSunken,
+      );
+      record(
+        'sidebar row, selected (board B)',
+        desktop.patch(40, 348, 100, 386),
+        HearthColors.light().sidebarSelected,
+      );
+    });
+
     test('and the row the desktop pane is reading is a blush, not the tan', () {
       // The one role that is only drawn on board B: the phone has no
       // second pane, so nothing on the A or C panels is a selected row.

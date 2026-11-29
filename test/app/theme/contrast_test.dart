@@ -242,15 +242,17 @@ void main() {
       );
     });
 
-    test('the four new roles are warm paper too, not tints of grey', () {
-      // selectedSurface, highlightSurface, segmentSelected and navSelected
-      // arrived with the November targets and are grounds like any other:
-      // a row, a band, a segment and a tab all carry text.
+    test('the five new roles are warm paper too, not tints of grey', () {
+      // selectedSurface, highlightSurface, segmentSelected, navSelected and
+      // sidebarSelected arrived with the November targets and are grounds
+      // like any other: a row, a band, a segment, a tab and a room all
+      // carry text.
       for (final MapEntry<String, Color> s in <String, Color>{
         'selectedSurface': c.selectedSurface,
         'highlightSurface': c.highlightSurface,
         'segmentSelected': c.segmentSelected,
         'navSelected': c.navSelected,
+        'sidebarSelected': c.sidebarSelected,
       }.entries) {
         expect(
           (s.value.r - s.value.b) * 255,

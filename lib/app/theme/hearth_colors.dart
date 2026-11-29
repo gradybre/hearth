@@ -34,6 +34,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     required this.highlightSurface,
     required this.segmentSelected,
     required this.navSelected,
+    required this.sidebarSelected,
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
@@ -99,6 +100,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     highlightSurface: Color(0xFFFCECD4),
     segmentSelected: Color(0xFFECD3AB),
     navSelected: Color(0xFFFBE5C3),
+    sidebarSelected: Color(0xFFE5B193),
     outline: Color(0xFFDFCDB2),
     outlineStrong: Color(0xFF83715A),
     textPrimary: Color(0xFF2A211A),
@@ -134,6 +136,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     highlightSurface: Color(0xFF2B2119),
     segmentSelected: Color(0xFF3A3028),
     navSelected: Color(0xFF332920),
+    sidebarSelected: Color(0xFF3A2A20),
     outline: Color(0xFF3A322B),
     outlineStrong: Color(0xFF7A6B5C),
     textPrimary: Color(0xFFF6EFE4),
@@ -189,6 +192,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     highlightSurface: Color(0xFF422D20),
     segmentSelected: Color(0xFF4A3425),
     navSelected: Color(0xFF503A28),
+    sidebarSelected: Color(0xFF5A4030),
     outline: Color(0xFF5C4535),
     outlineStrong: Color(0xFFA2907E),
     textPrimary: Color(0xFFF6EFE1),
@@ -249,6 +253,16 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// than paper. That one is not shipped and the sidebar still marks its
   /// row with [surfaceSunken].
   final Color navSelected;
+
+  /// The room you are in, in the desktop sidebar.
+  ///
+  /// The same mark as [navSelected] one step deeper, because the sidebar's
+  /// own ground is [surfaceSunken] rather than paper and a tab bar's amber
+  /// would barely lift off it. Measured off board B's selected row.
+  ///
+  /// Carries dark text and a dark icon, not the accent: the accent on this
+  /// is 3.7:1, which is under AA, and the board draws both dark anyway.
+  final Color sidebarSelected;
 
   /// Hairline dividers and card borders.
   final Color outline;
@@ -315,6 +329,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     Color? highlightSurface,
     Color? segmentSelected,
     Color? navSelected,
+    Color? sidebarSelected,
     Color? textMuted,
     Color? accent,
     Color? accentPressed,
@@ -337,6 +352,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
     highlightSurface: highlightSurface ?? this.highlightSurface,
     segmentSelected: segmentSelected ?? this.segmentSelected,
     navSelected: navSelected ?? this.navSelected,
+    sidebarSelected: sidebarSelected ?? this.sidebarSelected,
     textMuted: textMuted ?? this.textMuted,
     accent: accent ?? this.accent,
     accentPressed: accentPressed ?? this.accentPressed,
@@ -368,6 +384,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
       )!,
       segmentSelected: Color.lerp(segmentSelected, other.segmentSelected, t)!,
       navSelected: Color.lerp(navSelected, other.navSelected, t)!,
+      sidebarSelected: Color.lerp(sidebarSelected, other.sidebarSelected, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,

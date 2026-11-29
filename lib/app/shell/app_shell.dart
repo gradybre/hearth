@@ -366,7 +366,12 @@ class _Sidebar extends StatelessWidget {
     final List<AppDestination> tabs = section.destinations;
     return Container(
       width: widthFor(MediaQuery.sizeOf(context).width),
-      color: colors.surface,
+      // The tan, not paper. `surfaceSunken` was measured off *this* sidebar
+      // on board B — the foundation note says so — and then the sidebar
+      // went on being drawn in `surface` while the tan was used for its
+      // selected row. Which is why that row read as the sidebar having
+      // swallowed it: the highlight was the ground's own colour.
+      color: colors.surfaceSunken,
       padding: const EdgeInsets.symmetric(
         vertical: HearthSpacing.lg,
         horizontal: HearthSpacing.sm,
@@ -666,13 +671,14 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
     return Semantics(
+      key: ValueKey<String>('sidebar-${destination.path}'),
       label: destination.semanticLabel,
       button: true,
       selected: selected,
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
-        color: selected ? colors.surfaceSunken : Colors.transparent,
+        color: selected ? colors.sidebarSelected : Colors.transparent,
         borderRadius: BorderRadius.circular(HearthRadius.md),
         child: InkWell(
           onTap: onTap,
@@ -689,7 +695,10 @@ class _SidebarItem extends StatelessWidget {
                   Icon(
                     selected ? destination.selectedIcon : destination.icon,
                     size: 20,
-                    color: selected ? colors.accent : colors.textSecondary,
+                    // Dark on the selected row, as board B draws it, and
+                    // not only for that reason: the accent on
+                    // `sidebarSelected` is 3.7:1.
+                    color: selected ? colors.textPrimary : colors.textSecondary,
                   ),
                   const SizedBox(width: HearthSpacing.md),
                   Expanded(
