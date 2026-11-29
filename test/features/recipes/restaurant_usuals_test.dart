@@ -978,12 +978,14 @@ Future<HearthDatabase> _openMenu(
     await tester.tap(find.text('Plan').last);
     await pumpFrames(tester);
     await _tap(tester, find.byTooltip('Add to dinner').first);
+    // At the foot of the sheet now, as a row with the favorites —
+    // C1 draws both ways out of the recents the same way.
     await _tap(
       tester,
       find.text(
         calendarDaysBetween(DateTime.now(), mealDate) > 0
             ? 'Plan a restaurant meal'
-            : 'Ate out — build it from a menu',
+            : 'Restaurant meal',
       ),
     );
   }

@@ -106,12 +106,14 @@ void main() {
         );
         await _day(tester);
         await _tap(tester, find.byTooltip('Add to breakfast'));
-        // One tap after opening the picker; the pencil is an independent path.
+        // One tap after opening the picker; Edit portion is an
+        // independent path. The button says what it does and the row
+        // under the dish says what the portion was, which is how C1
+        // splits what one tappable row used to carry.
+        expect(find.textContaining('· same as last time'), findsOneWidget);
         await _tap(
           tester,
-          find.textContaining(
-            offset > 0 ? 'add to plan · 2 ×' : 'log again · 2 ×',
-          ),
+          find.byTooltip('${offset > 0 ? 'Plan' : 'Log'} Oats'),
         );
         final MealPlanEntryRow row =
             (await db.select(db.mealPlanEntries).get()).single;
@@ -126,7 +128,7 @@ void main() {
   }
 
   testWidgets(
-    'favorites precede recents and scope chips narrow search without another step',
+    'favorites are one tap away and scope chips narrow search without another step',
     (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
@@ -146,10 +148,18 @@ void main() {
       );
       await _day(tester);
       await _tap(tester, find.byTooltip('Add to breakfast'));
-      expect(
-        tester.getTopLeft(find.text('Favorites')).dy,
-        lessThan(tester.getTopLeft(find.text('Breakfast first')).dy),
-      );
+      // Favorites are behind the link at the foot of the sheet now,
+      // where C1 puts them — all of them, rather than the first four
+      // above the recents with the rest unreachable from here. The
+      // sheet becomes the favorites while it is showing them: the
+      // recents and the rest of the library are not underneath.
+      expect(find.text('Recent breakfasts'), findsOneWidget);
+      await _tap(tester, find.text('Favorites'));
+      expect(find.text('Oat pancakes'), findsOneWidget);
+      expect(find.text('Recent breakfasts'), findsNothing);
+      expect(find.text('Oats'), findsNothing);
+      await _tap(tester, find.byTooltip('Back to recent meals'));
+      expect(find.text('Oats'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, 'oat');
       await pumpFrames(tester);
       expect(find.text('Oat pancakes'), findsOneWidget);
@@ -200,7 +210,7 @@ void main() {
         tester.getTopLeft(find.text('Oats').first).dy,
         lessThan(tester.getTopLeft(find.text('Salad').first).dy),
       );
-      await _tap(tester, find.text('All recents'));
+      await _tap(tester, find.text('Recents from every meal'));
       expect(
         tester.getTopLeft(find.text('Salad').first).dy,
         lessThan(tester.getTopLeft(find.text('Oats').first).dy),
@@ -227,7 +237,7 @@ void main() {
       );
       await _day(tester);
       await _tap(tester, find.byTooltip('Add to breakfast'));
-      await _tap(tester, find.byTooltip('Review Oats portion'));
+      await _tap(tester, find.byTooltip('Edit Oats portion'));
       expect(find.widgetWithText(TextField, '2 1/2'), findsOneWidget);
       expect(await db.select(db.mealPlanEntries).get(), isEmpty);
       await _tap(tester, find.text('Log it'));
@@ -274,6 +284,13 @@ void main() {
         expect(tester.takeException(), isNull);
         await _tap(tester, find.text('Less'));
         await _tap(tester, find.byTooltip('Add to breakfast'));
+        // Searching first, because the scope chips appear with the
+        // results they narrow: at rest C1's sheet is a field and the
+        // recents, and three chips over an untouched list filter
+        // nothing. The reflow this test is about is the same either
+        // way — a row of chips and a row of results at 3x text.
+        await tester.enterText(find.byType(TextField).last, 'oat');
+        await pumpFrames(tester);
         await _tap(tester, find.widgetWithText(ChoiceChip, 'Foods'));
         await _tap(
           tester,

@@ -124,7 +124,7 @@ void main() {
         );
         await pumpFrames(tester, frames: 12);
         if (!existing) {
-          await tester.tap(find.byTooltip('Review Corn portion'));
+          await tester.tap(find.byTooltip('Edit Corn portion'));
           await pumpFrames(tester);
         }
         expect(find.widgetWithText(FilledButton, action), findsOneWidget);

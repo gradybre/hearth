@@ -49,4 +49,25 @@ void main() {
       );
     });
   });
+
+  group('longDate', () {
+    test('names the weekday and the month in three letters', () {
+      expect(longDate(DateTime(2026, 11, 27)), 'Friday, Nov 27');
+      expect(longDate(DateTime(2026, 9, 1)), 'Tuesday, Sep 1');
+    });
+
+    test('never pads the day, and never abbreviates the weekday', () {
+      // "Friday, Nov 07" is a form only a computer asks for, and "Fri"
+      // belongs in a row that has to fit seven of them, not in a sheet
+      // with a whole line to spend.
+      expect(longDate(DateTime(2026, 11, 7)), 'Saturday, Nov 7');
+    });
+
+    test('agrees with monthName about what the month is called', () {
+      for (int month = 1; month <= 12; month++) {
+        final DateTime date = DateTime(2026, month, 15);
+        expect(longDate(date), contains(monthName(date).substring(0, 3)));
+      }
+    });
+  });
 }

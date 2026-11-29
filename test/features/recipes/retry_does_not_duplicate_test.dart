@@ -56,7 +56,7 @@ void main() {
     await scrollPastFold(tester);
     await tester.tap(find.byTooltip('Add to dinner').first);
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Ate out — build it from a menu'));
+    await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text("Freddy's").last);
     await pumpFrames(tester, frames: 12);

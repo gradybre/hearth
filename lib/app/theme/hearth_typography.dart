@@ -245,6 +245,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     required this.listTitle,
     required this.masthead,
     required this.screenSection,
+    required this.dialogTitle,
   });
 
   factory HearthTextStyles.of({required bool isDark}) => HearthTextStyles(
@@ -260,6 +261,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     listTitle: HearthTypography.listTitle(isDark: isDark),
     masthead: HearthTypography.masthead(isDark: isDark),
     screenSection: HearthTypography.screenSection(isDark: isDark),
+    dialogTitle: HearthTypography.dialogTitle(isDark: isDark),
   );
 
   final TextStyle recipeTitle;
@@ -274,6 +276,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
   final TextStyle listTitle;
   final TextStyle masthead;
   final TextStyle screenSection;
+  final TextStyle dialogTitle;
 
   @override
   HearthTextStyles copyWith({
@@ -289,6 +292,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     TextStyle? listTitle,
     TextStyle? masthead,
     TextStyle? screenSection,
+    TextStyle? dialogTitle,
   }) => HearthTextStyles(
     recipeTitle: recipeTitle ?? this.recipeTitle,
     heroReadout: heroReadout ?? this.heroReadout,
@@ -302,6 +306,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
     listTitle: listTitle ?? this.listTitle,
     masthead: masthead ?? this.masthead,
     screenSection: screenSection ?? this.screenSection,
+    dialogTitle: dialogTitle ?? this.dialogTitle,
   );
 
   @override
@@ -320,6 +325,7 @@ class HearthTextStyles extends ThemeExtension<HearthTextStyles> {
       listTitle: TextStyle.lerp(listTitle, other.listTitle, t)!,
       masthead: TextStyle.lerp(masthead, other.masthead, t)!,
       screenSection: TextStyle.lerp(screenSection, other.screenSection, t)!,
+      dialogTitle: TextStyle.lerp(dialogTitle, other.dialogTitle, t)!,
     );
   }
 }

@@ -102,9 +102,12 @@ void main() {
       ],
     );
     await open(tester, clock: () => clock);
-    expect(find.text('add to plan · 2 × 1 burger'), findsOneWidget);
+    // C1's wording, and C1's control: the row says what the portion
+    // was and the button says what pressing it does, where the row
+    // used to carry both and be the button as well.
+    expect(find.text('2 × 1 burger · same as last time'), findsOneWidget);
     clock = afterMidnight;
-    await tester.tap(find.text('add to plan · 2 × 1 burger'));
+    await tester.tap(find.byTooltip('Plan Steakburger'));
     await pumpFrames(tester, frames: 16);
     await assertPlan(db);
     expect((await db.select(db.mealPlanEntries).get()).single.servings, 2);

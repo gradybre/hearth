@@ -79,11 +79,17 @@ void main() {
         await pumpFrames(tester);
         await tester.tap(find.byTooltip('Add to breakfast'));
         await pumpFrames(tester);
-        await tester.tap(
+        // The row says what the portion was; the button does the
+        // thing. Both were one tappable row before C1.
+        expect(
           find.text(
-            removed ? 'log again · 6 servings' : 'log again · 6 × Label cup',
+            removed
+                ? '6 servings · same as last time'
+                : '6 × Label cup · same as last time',
           ),
+          findsOneWidget,
         );
+        await tester.tap(find.byTooltip('Log Corn'));
         await pumpFrames(tester, frames: 12);
         final rows = await db.select(db.mealPlanEntries).get();
         if (removed) {
@@ -111,7 +117,7 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.byTooltip('Add to breakfast'));
       await pumpFrames(tester);
-      await tester.tap(find.byTooltip('Review Corn portion'));
+      await tester.tap(find.byTooltip('Edit Corn portion'));
       await pumpFrames(tester);
       expect(
         find.descendant(
@@ -166,7 +172,7 @@ void main() {
         await tester.tap(find.byTooltip('Add to breakfast'));
         await pumpFrames(tester);
         if (fromRecent) {
-          await tester.tap(find.byTooltip('Review Corn portion'));
+          await tester.tap(find.byTooltip('Edit Corn portion'));
         } else {
           await tester.tap(find.text('Corn').last);
         }

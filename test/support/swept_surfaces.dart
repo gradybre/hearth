@@ -551,7 +551,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await _openWeekMeals(tester, tools);
       await tools.reach(_weekAction('week-add-', suffix: '-dinner'));
     },
-    arrived: find.text('Add to this meal'),
+    arrived: find.text('Log dinner'),
   ),
   SweptSurface(
     name: 'opening a recipe from the week',
@@ -929,7 +929,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.tab('Plan');
       await tools.reach(find.byTooltip('Add to breakfast'));
     },
-    arrived: find.text('Add to this meal'),
+    arrived: find.text('Log breakfast'),
   ),
   SweptSurface(
     name: 'the saved daily calorie contributors',
