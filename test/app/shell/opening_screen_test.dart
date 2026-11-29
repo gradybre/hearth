@@ -122,7 +122,7 @@ void main() {
 
       // Before any frames are pumped past the first: no flash of a home screen
       // on the way in.
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
       expect(find.text('Hearth'), findsNothing);
     });
 
@@ -131,7 +131,7 @@ void main() {
     ) async {
       await pumpHearthApp(tester, launchTarget: LaunchTarget.home);
 
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
       expect(find.text('Hearth'), findsOneWidget);
     });
 
@@ -162,7 +162,7 @@ void main() {
         findsOneWidget,
         reason: 'the tap left the settings page it was made on',
       );
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     });
   });
 }

@@ -1509,7 +1509,13 @@ class _MenuRow extends StatelessWidget {
         : null;
 
     return Material(
-      color: isPicked ? colors.surfaceElevated : colors.surface,
+      // `selectedSurface`, not `surfaceElevated`: the boards draw one
+      // raised paper, so in light mode `surfaceElevated` *is* `surface`
+      // and this pair said nothing at all. The accent border below and the
+      // `selected` flag carried the state on their own, which is why it
+      // went unnoticed — the fill is the third cue, and it is now the
+      // colour board B gives a chosen row.
+      color: isPicked ? colors.selectedSurface : colors.surface,
       borderRadius: BorderRadius.circular(HearthRadius.md),
       child: InkWell(
         // Unpicking is always allowed. A modifier can end up picked with

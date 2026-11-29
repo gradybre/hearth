@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
+import 'package:hearth/app/shell/destinations.dart';
 import 'package:hearth/app/shell/launch_target.dart';
 import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/data/adapters/thermostat.dart';
@@ -138,7 +139,8 @@ void main() {
     servings: 1,
   );
 
-  const List<String> tabs = <String>['Recipes', 'Plan', 'Shopping', 'Foods'];
+  /// The tab, not the word on it — see the note in `screen_sweep_test.dart`.
+  Finder tabAt(String path) => find.byKey(ValueKey<String>('tab-$path'));
 
   const Size phone = Size(390, 844);
   const Size desktop = Size(900, 500);
@@ -259,19 +261,19 @@ void main() {
       await open(tester, brightness);
       await pumpFrames(tester);
 
-      for (final String tab in tabs) {
-        await tester.tap(find.text(tab).last);
+      for (final AppDestination tab in foodDestinations) {
+        await tester.tap(tabAt(tab.path));
         await pumpFrames(tester, frames: 10);
 
         await expectLater(
           tester,
           meetsGuideline(iOSTapTargetGuideline),
-          reason: 'a tap target on the $tab tab is under 44 points',
+          reason: 'a tap target on the ${tab.label} tab is under 44 points',
         );
         await expectLater(
           tester,
           meetsGuideline(labeledTapTargetGuideline),
-          reason: 'something tappable on the $tab tab has no label',
+          reason: 'something tappable on the ${tab.label} tab has no label',
         );
       }
       handle.dispose();
@@ -284,10 +286,10 @@ void main() {
       await open(tester, brightness);
       await pumpFrames(tester);
 
-      for (final String tab in tabs) {
-        await tester.tap(find.text(tab).last);
+      for (final AppDestination tab in foodDestinations) {
+        await tester.tap(tabAt(tab.path));
         await pumpFrames(tester, frames: 10);
-        await expectTextContrast(tester, 'the $tab tab');
+        await expectTextContrast(tester, 'the ${tab.label} tab');
       }
       handle.dispose();
     });

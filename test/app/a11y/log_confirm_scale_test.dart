@@ -65,7 +65,7 @@ void main() {
         textScale: scale,
       );
 
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.byKey(const ValueKey<String>('tab-/plan')));
       await pumpFrames(tester, frames: 12);
 
       // Open the sheet for a meal, then actually choose something — which is
@@ -171,7 +171,7 @@ void main() {
       textScale: scale,
     );
 
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.byKey(const ValueKey<String>('tab-/plan')));
     await pumpFrames(tester, frames: 12);
 
     await tester.scrollUntilVisible(

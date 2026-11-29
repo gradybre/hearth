@@ -23,14 +23,14 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pumpAt(tester, phone);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
     });
 
     testWidgets('a desktop-width window gets the sidebar', (
       WidgetTester tester,
     ) async {
       await _pumpAt(tester, desktop);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
       // The sidebar is Hearth's own widget, so it is identified by the
       // destinations it renders rather than by a Material type. Scoped to its
       // semantics, because a screen is entitled to a heading that happens to
@@ -46,7 +46,7 @@ void main() {
       // The switch is on width, not platform — a half-width macOS window
       // should not squeeze a sidebar into nothing.
       await _pumpAt(tester, const Size(700, 900));
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
     });
   });
 
@@ -158,7 +158,7 @@ void main() {
       // there is nothing lost by leaving the bar off — and drawing one would
       // trip the assertion that took the whole screen down.
       await pumpOneTabRoom(tester, phone);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     });
 
     testWidgets('while a wide window keeps its sidebar', (
@@ -188,7 +188,7 @@ void main() {
           .go('/thermostat');
       await pumpFrames(tester, frames: 10);
 
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
       expect(find.text('Devices'), findsWidgets);
     });
   });

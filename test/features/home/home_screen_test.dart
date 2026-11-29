@@ -34,7 +34,7 @@ void main() {
 
       expect(find.text('Hearth'), findsOneWidget);
       // No section chrome: the home screen is above the shell, not inside it.
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     });
 
     testWidgets('every built section is offered as a way in', (
@@ -135,7 +135,7 @@ void main() {
       await pumpFrames(tester);
 
       // Landed on the section's first tab, with its own tabs under it.
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
       expect(find.text('Your library is empty'), findsOneWidget);
     });
 

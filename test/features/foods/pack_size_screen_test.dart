@@ -68,7 +68,7 @@ void main() {
       labelReader: labelReader,
       photoPicker: photoPicker,
     );
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     await tester.tap(find.byIcon(Icons.more_vert));
     await pumpFrames(tester, frames: 12);
@@ -390,7 +390,7 @@ void main() {
         labelReader: FakeLabelReader(),
         photoPicker: FakeCamera(),
       );
-      await tester.tap(find.text('Foods').last);
+      await tester.tap(tabFor('/foods'));
       await pumpFrames(tester);
       await tester.tap(find.byIcon(Icons.more_vert));
       await pumpFrames(tester, frames: 12);

@@ -633,8 +633,14 @@ class RecipeCard extends ConsumerWidget {
       // The page's own paper, not transparent: a swipe uncovers a Delete
       // *behind* the row, and a see-through row shows it at rest. The card
       // this replaced was opaque by accident of being a card.
+      //
+      // Chosen, it is `selectedSurface` — the blush board B paints the open
+      // recipe, measured at `#F7E5D5` right of its thumbnail. It shipped as
+      // `surfaceSunken`, which is the board's *sidebar*: twelve channel
+      // levels away, past the handoff's tolerance, and it read as the
+      // sidebar having swallowed a row.
       child: Material(
-        color: selected ? colors.surfaceSunken : colors.background,
+        color: selected ? colors.selectedSurface : colors.background,
         child: InkWell(
           onTap: open,
           child: Container(

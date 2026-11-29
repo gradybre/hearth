@@ -49,7 +49,7 @@ MealPlanEntry _entry({bool logged = false}) {
 }
 
 Future<void> _day(WidgetTester tester) async {
-  await tester.tap(find.text('Plan').last);
+  await tester.tap(tabFor('/plan'));
   await pumpFrames(tester, frames: 12);
 }
 

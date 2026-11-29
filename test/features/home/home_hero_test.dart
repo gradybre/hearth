@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Log food to'), findsOneWidget);
     // Still at the front door: this opened a sheet, it did not go anywhere.
     expect(find.text('Hearth'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
   });
 
   testWidgets('and the way in is the link, not the whole hero', (
@@ -89,7 +89,7 @@ void main() {
     await tester.tap(find.text(leader().label));
     await pumpFrames(tester, frames: 12);
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsNothing);
     expect(find.text('Hearth'), findsOneWidget);
   });
 

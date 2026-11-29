@@ -34,12 +34,14 @@ void main() {
     late ReferencePanel today;
     late ReferencePanel week;
     late ReferencePanel sheet;
+    late ReferencePanel desktop;
 
     setUpAll(() async {
       home = await ReferencePanel.load('A1-home.png');
       today = await ReferencePanel.load('A2-today.png');
       week = await ReferencePanel.load('C2-week.png');
       sheet = await ReferencePanel.load('C1-log-lunch.png');
+      desktop = await ReferencePanel.loadDesktopBoard();
     });
 
     void record(String role, int measured, Color shipped, {int tolerance = 5}) {
@@ -107,6 +109,59 @@ void main() {
         'segment, chosen',
         week.patch(40, 270, 240, 300),
         HearthColors.light().segmentSelected,
+      );
+    });
+
+    test('the tab you are standing in is warmer than today is', () {
+      // The indicator on C2's bar, measured left of its icon where the fill
+      // is flat for twenty pixels by sixty. It is its own role: deeper than
+      // `highlightSurface`, which is a fact about a row, and paler than
+      // `segmentSelected`, which is a position within a control.
+      record(
+        'nav indicator',
+        week.patch(150, 922, 170, 980),
+        HearthColors.light().navSelected,
+      );
+    });
+
+    test('the desktop sidebar is the tan, and its row a salmon on it', () {
+      // Two measurements that have to be taken together. `surfaceSunken`
+      // was measured off this sidebar when the foundation was rebuilt, and
+      // the sidebar then went on being drawn in `surface` while the tan was
+      // spent on its selected row — so the highlight was the ground's own
+      // colour, and the row read as the sidebar having swallowed it.
+      //
+      // Both patches stop at source x 220, where the sidebar ends and the
+      // list pane begins. A first attempt ran to 360 and was reading the
+      // pane's own selected row — which is `selectedSurface`, a different
+      // role, and close enough in tone to look like a plausible answer.
+      record(
+        'sidebar ground (board B)',
+        desktop.patch(36, 620, 170, 700),
+        HearthColors.light().surfaceSunken,
+      );
+      record(
+        'sidebar row, selected (board B)',
+        desktop.patch(40, 348, 100, 386),
+        HearthColors.light().sidebarSelected,
+      );
+    });
+
+    test('and the row the desktop pane is reading is a blush, not the tan', () {
+      // The one role that is only drawn on board B: the phone has no
+      // second pane, so nothing on the A or C panels is a selected row.
+      // Measured right of the thumbnail on the open recipe, where the row
+      // is flat for eighty pixels.
+      //
+      // It is worth holding because the two candidates are a shade apart
+      // and the wrong one looks deliberate. `surfaceSunken`, the desktop
+      // sidebar's tan, shipped here for a while: it is twelve levels off
+      // this patch, which is past the handoff's tolerance and reads as the
+      // sidebar having swallowed a row.
+      record(
+        'row, selected (board B)',
+        desktop.patch(620, 395, 700, 420),
+        HearthColors.light().selectedSurface,
       );
     });
   });

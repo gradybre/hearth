@@ -32,7 +32,7 @@ void main() {
     await pumpFrames(tester, frames: 16);
 
     expect(
-      find.byType(NavigationBar),
+      find.byKey(const ValueKey<String>('bottom-tabs')),
       findsNothing,
       reason: 'still inside the section, so this proves nothing',
     );

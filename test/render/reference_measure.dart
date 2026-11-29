@@ -32,20 +32,48 @@ class ReferencePanel {
   /// is why this is per-panel and not a constant.
   final double scale;
 
+  /// Where the uncut A and B boards live, a level above the cut panels.
+  static const String boardDir = 'docs/design/ui-redesign-2026-11';
+
   /// The phone the panels depict. Every A and C panel is this wide.
   static const double phoneWidth = 390;
+
+  /// The window board B depicts.
+  ///
+  /// Not a guess: the desktop panes were derived from this board as shares
+  /// of a 1280pt window, because the fixed 208/400 pair they replaced
+  /// matched it at 1280 and nowhere else.
+  static const double desktopWidth = 1280;
 
   static Future<ReferencePanel> load(
     String name, {
     double logicalWidth = phoneWidth,
-  }) async {
-    final File file = File('$dir/$name');
-    if (!file.existsSync()) {
-      throw StateError(
-        'No target at ${file.path}. The six panels ship in the repository; '
-        'see $dir/README.md.',
-      );
-    }
+  }) => _decode(
+    File('$dir/$name'),
+    logicalWidth,
+    'No target at $dir/$name. The six panels ship in the repository; '
+    'see $dir/README.md.',
+  );
+
+  /// The uncut desktop board the handoff calls B.
+  ///
+  /// Separate from [load] because it is not one of the cut panels: it sits
+  /// a directory up, it is WebP rather than PNG, and it depicts a window
+  /// instead of a phone. Everything measured from it is still in logical
+  /// pixels, of [desktopWidth] rather than [phoneWidth].
+  static Future<ReferencePanel> loadDesktopBoard() => _decode(
+    File('$boardDir/desktop-recipes-detail.webp'),
+    desktopWidth,
+    'No desktop board at $boardDir/desktop-recipes-detail.webp. It ships '
+    'in the repository; see $dir/README.md.',
+  );
+
+  static Future<ReferencePanel> _decode(
+    File file,
+    double logicalWidth,
+    String missing,
+  ) async {
+    if (!file.existsSync()) throw StateError(missing);
     final Uint8List bytes = await file.readAsBytes();
     final ui.Image image = (await (await ui.instantiateImageCodec(
       bytes,

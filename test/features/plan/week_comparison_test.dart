@@ -365,7 +365,7 @@ void main() {
       // past its viewport, so position is the only honest question.
       await openWeek(tester);
 
-      final double fold = tester.getTopLeft(find.text('Recipes').last).dy;
+      final double fold = tester.getTopLeft(tabFor('/recipes')).dy;
 
       for (final DateTime day in weekOf(monday)) {
         final Finder row = find.bySemanticsLabel(
@@ -476,7 +476,7 @@ void main() {
       // measured from "7–13 Sep" down, which sat *below* the 490-point title
       // — so it passed on the screen it was written to catch. Where the first
       // day actually is on the screen is the only honest question.
-      final double fold = tester.getTopLeft(find.text('Recipes').last).dy;
+      final double fold = tester.getTopLeft(tabFor('/recipes')).dy;
       final double firstRow = tester
           .getTopLeft(find.bySemanticsLabel(RegExp('9/7[.,]')).first)
           .dy;
