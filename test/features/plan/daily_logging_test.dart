@@ -374,7 +374,12 @@ void main() {
       entries: <MealPlanEntry>[_entry(logged: true)],
     );
     await _day(tester);
-    expect(find.text('400 kcal'), findsNWidgets(3));
+    // Twice, and each one says something the other does not: the day's
+    // running total at the top, and the single meal that makes it up in
+    // its own row. The third was the per-slot subtotal, which A2 does
+    // not draw — with one logged meal in one slot it printed the same
+    // figure a third time and called it a breakdown.
+    expect(find.text('400 kcal'), findsNWidgets(2));
     expect(find.text('Protein 20g'), findsOneWidget);
     expect(find.text('Fiber 4g'), findsOneWidget);
     expect(find.text('Sodium —'), findsOneWidget);

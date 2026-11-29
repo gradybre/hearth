@@ -124,12 +124,17 @@ class DayScreen extends ConsumerWidget {
               // eaten.
               _LogFoodButton(date: date),
               const SizedBox(height: HearthSpacing.xl),
-              // No "Meals" heading above these, although the templates draw
-              // one. It is 36 points on the one screen where the fold is the
-              // binding constraint: U01's promise is that you can see what
-              // you ate for breakfast without scrolling past a summary of
-              // it, and with the heading and the button both above it, you
-              // could not. The four slot headings already name the group.
+              // "Meals", which the templates have always drawn and this
+              // screen could not afford. It cost a line on the one
+              // screen where the fold is the binding constraint —
+              // U01's promise is that you can see what you ate for
+              // breakfast without scrolling past a summary of it.
+              //
+              // The card pays for it now: collapsed to a figure, a bar
+              // and a disclosure, it is a hundred points shorter than
+              // the card that made the heading unaffordable.
+              Text('Meals', style: context.text.screenSection),
+              const SizedBox(height: HearthSpacing.sm),
               for (final MealSlot slot in MealSlot.values) ...<Widget>[
                 _SlotSection(
                   slot: slot,
@@ -934,21 +939,38 @@ class _SlotSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        // The slot, small and in the accent, above the meal rather
+        // than as a heading over it. Board A2 draws "Breakfast" as a
+        // label on the meal's own row; a serif heading the size of the
+        // dish made four of them compete with the four dishes.
+        //
+        // The per-slot calorie total went with it. A2 does not draw
+        // one, and the day's own figure is three inches above.
         Row(
           children: <Widget>[
             Expanded(
-              child: Text(slot.label, style: context.text.sectionHeader),
-            ),
-            if (!slotTotal.isZero && missing == 0)
-              Text(
-                '${slotTotal.kcal.round()} kcal',
-                style: context.text.metadata.copyWith(color: colors.textMuted),
+              child: Text(
+                slot.label,
+                // 15, not metadata's 12: A2 draws "Breakfast" at 11.9
+                // logical pixels of ascender on a 390pt phone, which is
+                // this token. At 12 the slot read as a footnote under
+                // the meal above it rather than a label over this one.
+                style: context.text.label.copyWith(color: colors.accent),
               ),
-            const SizedBox(width: HearthSpacing.sm),
+            ),
+            // Compact density shrank this to 40×40 — under the 44pt
+            // floor §6.3 sets, on the one control that adds a meal to a
+            // named slot. Smaller than the stock icon button, but not
+            // smaller than a thumb.
             IconButton(
               onPressed: () => showLogSheet(context, date: date, slot: slot),
               tooltip: 'Add to ${slot.label.toLowerCase()}',
               icon: Icon(Icons.add, color: colors.accent),
+              constraints: const BoxConstraints(
+                minWidth: HearthTouch.minTarget,
+                minHeight: HearthTouch.minTarget,
+              ),
+              padding: EdgeInsets.zero,
             ),
           ],
         ),
@@ -1337,6 +1359,32 @@ class _EntryRow extends ConsumerWidget {
         ? 'Nutrition unavailable'
         : '${entry.contribution.kcal.round()} kcal';
 
+    // The one-tap log on a planned meal, which is the control board
+    // A2 puts on the dinner row. Outlined rather than filled: the
+    // filled thing on this screen is "+ Log food", and two clay
+    // buttons would be two primaries.
+    //
+    // Built once because it is drawn in two places — beside the meal
+    // where there is room, and in the wrapped row below it where there
+    // is not. Conditioning it on the row alone left a reflowed planned
+    // meal with no way to log it at all.
+    //
+    // The name lives on the button's own node, via semanticsLabel, and
+    // not on a MergeSemantics above it: merging moves the label to the
+    // wrapper and leaves the control itself unnamed to anything that
+    // asks the button for its semantics.
+    final Widget logButton = Tooltip(
+      message: 'Log $_label',
+      child: OutlinedButton(
+        key: ValueKey<String>('meal-log-${entry.entry.id}'),
+        onPressed: () => feedback.run(() => _toggleLogged(feedback)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, HearthTouch.androidTarget),
+        ),
+        child: Text('Log', semanticsLabel: 'Log $_label'),
+      ),
+    );
+
     Widget options() => IconButton(
       icon: const Icon(Icons.more_vert, size: 20),
       // Keep the established tooltip, with its own semantics outside Open.
@@ -1354,13 +1402,15 @@ class _EntryRow extends ConsumerWidget {
         name: _label,
         onDelete: () => _remove(ref),
         onRestore: () => _restore(ref),
+        // A row on the page, not a card on it. Board A2 draws the
+        // meals as flat lines separated by rules; four bordered cards
+        // one under another were four boxes to look past on the screen
+        // whose job is to show what you ate.
         child: Material(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(HearthRadius.md),
+          color: colors.background,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(HearthRadius.md),
-              border: Border.all(color: colors.outline),
+              border: Border(bottom: BorderSide(color: colors.outline)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1368,25 +1418,6 @@ class _EntryRow extends ConsumerWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                      child: IconButton(
-                        key: ValueKey<String>('meal-log-${entry.entry.id}'),
-                        tooltip: '${logged ? 'Unlog' : 'Log'} $_label',
-                        constraints: const BoxConstraints(
-                          minWidth: HearthTouch.kitchenTarget,
-                          minHeight: HearthTouch.kitchenTarget,
-                        ),
-                        icon: Icon(
-                          logged
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          color: logged ? colors.accent : colors.textMuted,
-                        ),
-                        onPressed: () =>
-                            feedback.run(() => _toggleLogged(feedback)),
-                      ),
-                    ),
                     Expanded(
                       child: Semantics(
                         key: ValueKey<String>('meal-open-${entry.entry.id}'),
@@ -1407,33 +1438,93 @@ class _EntryRow extends ConsumerWidget {
                               minHeight: HearthTouch.kitchenTarget,
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: HearthSpacing.xs,
-                                vertical: HearthSpacing.md,
+                              // Off A2's rules: 12 from the rule above to
+                              // the dish, 16 from the state line to the
+                              // rule below, and the text 8 inside the page
+                              // gutter the rule itself spans.
+                              padding: const EdgeInsets.only(
+                                left: HearthSpacing.sm,
+                                right: HearthSpacing.sm,
+                                top: HearthSpacing.md,
+                                bottom: HearthSpacing.lg,
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  Text(_label, style: text.ingredient),
+                                  // The dish in the serif, as A2 draws
+                                  // it: on this screen the meal is the
+                                  // subject of its row.
+                                  Text(_label, style: text.listTitle),
+                                  const SizedBox(height: HearthSpacing.xs),
+                                  // What state the meal is in, in a
+                                  // word. Board A2 prints "Logged" with
+                                  // a check and "Planned" plain, under
+                                  // the dish — the circle this replaced
+                                  // was a 60pt target on the left of
+                                  // every row saying the same thing in
+                                  // a shape.
+                                  //
+                                  // Logged is pressable, and that is
+                                  // not decoration: unlogging has no
+                                  // other door. A2 draws it as text
+                                  // because nothing in its picture has
+                                  // to be undone.
+                                  if (logged)
+                                    _LoggedMark(
+                                      buttonKey: ValueKey<String>(
+                                        'meal-log-${entry.entry.id}',
+                                      ),
+                                      label: _label,
+                                      onPressed: () => feedback.run(
+                                        () => _toggleLogged(feedback),
+                                      ),
+                                    )
+                                  else
+                                    Text(
+                                      'Planned',
+                                      // Italic, as A2 draws it: the one
+                                      // word on this screen describing a
+                                      // meal that has not happened yet.
+                                      style: text.label.copyWith(
+                                        color: colors.textMuted,
+                                        fontStyle: FontStyle.italic,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
                                   const SizedBox(height: HearthSpacing.xxs),
-                                  Wrap(
-                                    spacing: HearthSpacing.sm,
-                                    runSpacing: HearthSpacing.xxs,
-                                    children: <Widget>[
-                                      Text(
-                                        _detail,
-                                        style: text.metadata.copyWith(
-                                          color: colors.textMuted,
-                                        ),
-                                      ),
-                                      Text(
-                                        calories,
-                                        style: text.metadata.copyWith(
-                                          color: colors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
+                                  // The calories, and not the portion.
+                                  // A2 draws neither, but a slot holds
+                                  // more than one thing — oatmeal and a
+                                  // banana, each logged on its own row —
+                                  // and the figure that decides whether
+                                  // this app replaces MacrosFirst has to
+                                  // be readable per row, not only summed
+                                  // at the top. The portion is in the
+                                  // row's spoken label and behind Open.
+                                  Text(
+                                    calories,
+                                    style: text.metadata.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
+                                  // What the portion line used to carry
+                                  // besides the portion. A2 has no line
+                                  // here and neither has this row now,
+                                  // until the row has something wrong
+                                  // with it — a food that left the
+                                  // library, a serving that no longer
+                                  // exists — and then it says so where
+                                  // it can be read, not only where it
+                                  // can be heard.
+                                  if (_warning != null) ...<Widget>[
+                                    const SizedBox(height: HearthSpacing.xxs),
+                                    Text(
+                                      _warning!,
+                                      style: text.metadata.copyWith(
+                                        color: colors.textMuted,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -1441,10 +1532,23 @@ class _EntryRow extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    // The one-tap log on a planned meal, which is the
+                    // control board A2 puts on the dinner row.
+                    // Outlined rather than filled: the filled thing on
+                    // this screen is "+ Log food", and two clay
+                    // buttons would be two primaries.
+                    // The same widget the reflowed row below draws, so
+                    // the two layouts cannot drift apart: one control
+                    // in two places, never two controls.
+                    if (!logged && !reflow)
+                      Padding(
+                        padding: const EdgeInsets.only(top: HearthSpacing.md),
+                        child: logButton,
+                      ),
                     if (!reflow)
                       Padding(
                         padding: const EdgeInsets.only(
-                          top: HearthSpacing.xs,
+                          top: HearthSpacing.sm,
                           right: HearthSpacing.xs,
                         ),
                         child: options(),
@@ -1466,6 +1570,9 @@ class _EntryRow extends ConsumerWidget {
                       runSpacing: HearthSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
+                        // Only where the row above could not hold it,
+                        // or it would be drawn twice.
+                        if (!logged && reflow) logButton,
                         if (showCook) ...<Widget>[
                           TextButton.icon(
                             key: ValueKey<String>(
@@ -1503,6 +1610,17 @@ class _EntryRow extends ConsumerWidget {
     );
   }
 
+  /// What is wrong with this row, if anything.
+  ///
+  /// Both of these are states the user has to be able to see: a logged
+  /// meal keeps its frozen numbers for ever, so nothing about the row
+  /// itself reveals that the thing it points at has gone.
+  String? get _warning {
+    if (!_sourceAvailable) return 'Source no longer in your library';
+    if (entry.isUncostable) return 'Serving no longer available';
+    return null;
+  }
+
   String get _detail {
     final MacroSnapshot? snapshot = entry.entry.isLogged
         ? entry.entry.macroSnapshot
@@ -1527,3 +1645,59 @@ class _EntryRow extends ConsumerWidget {
 
 /// What a long press offers.
 enum _EntryAction { loggedDetails, editPortion, move, planAgain, remove }
+
+/// "Logged", with the check board A2 draws beside it.
+///
+/// A button, because unlogging has nowhere else to go: the circle this
+/// replaced was the only control that could undo a log, and A2's own
+/// rows never need to. The word carries the state and the check
+/// repeats it, so the meaning is never in the colour alone (§6.3).
+class _LoggedMark extends StatelessWidget {
+  const _LoggedMark({
+    required this.label,
+    required this.onPressed,
+    required this.buttonKey,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  /// On the button itself, not on this wrapper: everything that
+  /// reaches for the toggle wants the control, not the box round it.
+  final Key buttonKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Semantics(
+      button: true,
+      label: 'Unlog $label',
+      onTap: onPressed,
+      excludeSemantics: true,
+      // A button of the same kind as the "Log" on a planned meal,
+      // because it is the same control: everything that reaches for
+      // the toggle asks one widget for one callback, whichever state
+      // the meal is in.
+      child: Tooltip(
+        message: 'Unlog $label',
+        child: TextButton.icon(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: colors.accent,
+            minimumSize: const Size(0, HearthTouch.minTarget),
+            // No left inset: A2 lines the check up with the dish's own
+            // left edge, and a button's default padding set it in.
+            padding: const EdgeInsets.only(right: HearthSpacing.xs),
+            alignment: Alignment.centerLeft,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          // 15 and a 19pt check, off A2: the state of the meal reads
+          // at the same weight as the slot above it, not as a caption.
+          icon: const Icon(Icons.check, size: 19),
+          label: Text('Logged', style: context.text.label),
+        ),
+      ),
+    );
+  }
+}

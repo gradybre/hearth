@@ -184,17 +184,23 @@ void main() {
     final double before = tester
         .getRect(find.byType(SegmentedButton<PlanView>))
         .top;
-    await scrollPastFold(tester, by: 900);
+    await scrollPastFold(tester, by: 200);
 
-    // Moved with the page, rather than gone from it. It used to be
-    // asserted by scrolling until the control left the screen, which
-    // only worked while the day was long enough to scroll that far —
-    // the summary card is a headline and a disclosure now, and on an
-    // empty day there is no longer 900 points below the fold.
-    expect(
-      tester.getRect(find.byType(SegmentedButton<PlanView>)).top,
-      lessThan(before),
-      reason: 'the control stayed behind while the header scrolled away',
-    );
+    // Either it has gone off the top, or it is higher than it was.
+    // Both are the same fact; which one happens depends on how long
+    // the day under it is, and the day changes shape every time this
+    // screen is redrawn. What is ruled out is the thing that was
+    // wrong: a band pinned over the page, which after this scroll
+    // would still be here, at exactly the height it started.
+    final Finder segmented = find.byType(SegmentedButton<PlanView>);
+    if (segmented.evaluate().isEmpty) {
+      expect(find.byTooltip('Previous day'), findsNothing);
+    } else {
+      expect(
+        tester.getRect(segmented).top,
+        lessThan(before),
+        reason: 'the control stayed behind while the header scrolled away',
+      );
+    }
   });
 }

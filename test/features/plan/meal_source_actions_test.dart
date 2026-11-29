@@ -172,7 +172,7 @@ void main() {
       library.add(<Recipe>[_recipe()]);
       await pumpFrames(tester, frames: 12);
       final VoidCallback held = tester
-          .widget<IconButton>(find.byKey(_log))
+          .widget<ButtonStyleButton>(find.byKey(_log))
           .onPressed!;
       library.add(<Recipe>[_recipe(deleted: true)]);
       await pumpFrames(tester, frames: 12);
@@ -253,9 +253,18 @@ void main() {
   testWidgets('restaurant meals have no direct Cook', (
     WidgetTester tester,
   ) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
     await _day(tester, recipe: _recipe(kind: RecipeKind.eatenOut));
     expect(find.byKey(_cook), findsNothing);
-    expect(find.textContaining('Restaurant meal · planned'), findsOneWidget);
+    // The kind is no longer printed on the row — A2's meal row is the
+    // dish, its state and its calories — but the row still has to say
+    // what it is to anyone who asks it, and that is the thing a
+    // screen reader reads before deciding whether to open it.
+    expect(
+      tester.getSemantics(find.byKey(_open)).label,
+      startsWith('Open restaurant meal'),
+    );
+    semantics.dispose();
     await _tap(tester, find.byKey(_open));
     expect(find.byType(RecipeDetailScreen), findsOneWidget);
     await _back(tester);
@@ -263,9 +272,14 @@ void main() {
   });
 
   testWidgets('food rows have no direct Cook', (WidgetTester tester) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
     await _day(tester, type: PlanRefType.food);
     expect(find.byKey(_cook), findsNothing);
-    expect(find.textContaining('Food · planned'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(_open)).label,
+      startsWith('Open food'),
+    );
+    semantics.dispose();
   });
 
   testWidgets('logged cooked recipes have no direct Cook', (
@@ -301,7 +315,7 @@ void main() {
     final List<MealPlanEntryRow> before = await _stored(db);
     expect(find.text('Oats from the library'), findsOneWidget);
     expect(find.text('Removed food'), findsNothing);
-    expect(find.textContaining('serving no longer available'), findsOneWidget);
+    expect(find.textContaining('Serving no longer available'), findsOneWidget);
     expect(find.text('Nutrition unavailable'), findsOneWidget);
     await _tap(tester, find.byKey(_open));
     final FoodDetailScreen detail = tester.widget<FoodDetailScreen>(
@@ -335,7 +349,7 @@ void main() {
           final List<MealPlanEntryRow> before = await _stored(db);
           expect(find.text(_frozenName), findsOneWidget);
           expect(find.byKey(_cook), findsNothing);
-          expect(find.textContaining('source no longer'), findsOneWidget);
+          expect(find.textContaining('Source no longer'), findsOneWidget);
           await _tap(tester, find.byKey(_open));
           expect(find.textContaining('no longer'), findsWidgets);
           expect(await _stored(db), before);
@@ -357,7 +371,10 @@ void main() {
     final SemanticsNode cook = tester.getSemantics(find.byKey(_cook));
     expect(open.label, startsWith('Open recipe Warm breakfast oats.'));
     expect(open.hint, 'Shows current library details');
-    expect(log.tooltip, 'Log Warm breakfast oats');
+    // The name is on the node itself now, not on a tooltip wrapper
+    // above it: the merged button says "Log Warm breakfast oats" in
+    // one stop, which is what a screen reader should hear.
+    expect(log.label, 'Log Warm breakfast oats');
     expect(cook.label, 'Cook Warm breakfast oats, full recipe');
     expect(<int>{open.id, log.id, cook.id}, hasLength(3));
     for (final SemanticsNode node in <SemanticsNode>[open, log, cook]) {
