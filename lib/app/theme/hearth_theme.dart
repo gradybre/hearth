@@ -141,6 +141,40 @@ abstract final class HearthTheme {
           ),
         ),
       ),
+      // A chosen segment is the board's tan, not filled clay.
+      //
+      // Material 3 paints a selected segment with
+      // `colorScheme.secondaryContainer`, and this scheme never set it —
+      // so it fell back to `secondary`, which is the accent. Every
+      // segmented control in the app was therefore a filled terracotta
+      // pill with its label reversed out, where boards C2 and C3 both
+      // draw `#ECD3AB` with ordinary dark text on it. `segmentSelected`
+      // was measured off C2 and asserted in `reference_measure_test.dart`
+      // from the day it arrived, and painted nowhere until this.
+      //
+      // Measured across C2's control: the chosen half is the tan from
+      // source x 20 to 252, and from 254 on the unchosen half is plain
+      // `surface` cream. Hence a ground per state rather than a fill for
+      // the chosen one and nothing for the other.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith<Color>(
+            (Set<WidgetState> states) =>
+                states.contains(WidgetState.selected)
+                ? c.segmentSelected
+                : c.surface,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith<Color>(
+            (Set<WidgetState> states) =>
+                states.contains(WidgetState.selected)
+                ? c.textPrimary
+                : c.textSecondary,
+          ),
+          side: WidgetStatePropertyAll<BorderSide>(
+            BorderSide(color: c.outline),
+          ),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: c.surface,
         indicatorColor: c.surfaceSunken,

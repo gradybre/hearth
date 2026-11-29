@@ -93,6 +93,53 @@ void main() {
       }
     });
 
+    test('a chosen segment is the board tan, never filled clay', () {
+      // The bug this holds: Material 3 paints a selected segment with
+      // `colorScheme.secondaryContainer`, this scheme never set it, and an
+      // unset `secondaryContainer` falls back to `secondary` — the accent.
+      // So every segmented control in the app drew a filled terracotta
+      // pill where C2 and C3 draw `#ECD3AB`, and nothing failed, because
+      // the measurement test holds the *token* and the contrast sweep is
+      // satisfied by reversed-out white on terracotta.
+      //
+      // Asserted against `segmentSelected` and separately against the
+      // accent, so collapsing the two tokens later cannot make this pass
+      // by accident.
+      for (final ThemeData theme in <ThemeData>[
+        HearthTheme.light(),
+        HearthTheme.dark(),
+      ]) {
+        final HearthColors c = theme.extension<HearthColors>()!;
+        final ButtonStyle? style = theme.segmentedButtonTheme.style;
+        final Color? chosen = style?.backgroundColor?.resolve(
+          <WidgetState>{WidgetState.selected},
+        );
+        final Color? rest = style?.backgroundColor?.resolve(
+          const <WidgetState>{},
+        );
+        expect(
+          chosen,
+          c.segmentSelected,
+          reason: 'a chosen segment must be the tan measured off board C2',
+        );
+        expect(
+          chosen,
+          isNot(c.accent),
+          reason: 'filled clay is reserved for actions, not for a position',
+        );
+        expect(
+          rest,
+          c.surface,
+          reason: "C2 draws the unchosen half as the sheet's own cream",
+        );
+        expect(
+          style?.foregroundColor?.resolve(<WidgetState>{WidgetState.selected}),
+          c.textPrimary,
+          reason: 'the chosen label is ordinary dark text on the tan',
+        );
+      }
+    });
+
     test('the status bar is told which way round it is', () {
       expect(
         HearthTheme.light().appBarTheme.systemOverlayStyle,

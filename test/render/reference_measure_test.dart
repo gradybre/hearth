@@ -34,12 +34,14 @@ void main() {
     late ReferencePanel today;
     late ReferencePanel week;
     late ReferencePanel sheet;
+    late ReferencePanel desktop;
 
     setUpAll(() async {
       home = await ReferencePanel.load('A1-home.png');
       today = await ReferencePanel.load('A2-today.png');
       week = await ReferencePanel.load('C2-week.png');
       sheet = await ReferencePanel.load('C1-log-lunch.png');
+      desktop = await ReferencePanel.loadDesktopBoard();
     });
 
     void record(String role, int measured, Color shipped, {int tolerance = 5}) {
@@ -107,6 +109,24 @@ void main() {
         'segment, chosen',
         week.patch(40, 270, 240, 300),
         HearthColors.light().segmentSelected,
+      );
+    });
+
+    test('and the row the desktop pane is reading is a blush, not the tan', () {
+      // The one role that is only drawn on board B: the phone has no
+      // second pane, so nothing on the A or C panels is a selected row.
+      // Measured right of the thumbnail on the open recipe, where the row
+      // is flat for eighty pixels.
+      //
+      // It is worth holding because the two candidates are a shade apart
+      // and the wrong one looks deliberate. `surfaceSunken`, the desktop
+      // sidebar's tan, shipped here for a while: it is twelve levels off
+      // this patch, which is past the handoff's tolerance and reads as the
+      // sidebar having swallowed a row.
+      record(
+        'row, selected (board B)',
+        desktop.patch(620, 395, 700, 420),
+        HearthColors.light().selectedSurface,
       );
     });
   });

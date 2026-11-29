@@ -212,7 +212,6 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// Recessed surfaces: input fields, inactive tabs.
   final Color surfaceSunken;
 
-  /// Hairline dividers and card borders.
   /// A row the pane is showing — the desktop library's chosen recipe.
   ///
   /// Clay-tinted rather than merely darker, because it is the one surface
@@ -234,6 +233,7 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// thing to press next.
   final Color segmentSelected;
 
+  /// Hairline dividers and card borders.
   final Color outline;
 
   /// Borders that need to be seen: focused fields, selected chips.
