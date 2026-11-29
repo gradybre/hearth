@@ -61,16 +61,47 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
   });
 
-  testWidgets('and it opens on nothing, not on whatever is first', (
+  testWidgets('it opens on the first recipe, not on an invitation', (
     WidgetTester tester,
   ) async {
-    // A window wide enough for two columns is not a reason to open a recipe
-    // nobody asked for — and the first row of a list sorted by "recent" is a
-    // different recipe every week.
+    // **Reversed by the November 2026 targets.** This used to assert the
+    // opposite — that a window wide enough for two columns is not a
+    // reason to open a recipe nobody asked for. Board B draws a reader
+    // with a recipe in it and Brendan authorised that treatment: half a
+    // wide screen spent asking a question whose answer is in the other
+    // half is worse than reading the first recipe.
     await openLibrary(tester);
 
-    expect(find.text('Choose a recipe'), findsOneWidget);
+    expect(find.text('Choose a recipe'), findsNothing);
+    expect(find.byType(RecipeDetailScreen), findsOneWidget);
+  });
+
+  testWidgets('and an empty list still says so rather than reading nothing', (
+    WidgetTester tester,
+  ) async {
+    await pumpHearthApp(tester, size: const Size(1200, 900));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Recipes').last);
+    await pumpFrames(tester, frames: 12);
+
     expect(find.byType(RecipeDetailScreen), findsNothing);
+  });
+
+  testWidgets('a filter that hides the open recipe hands the pane the first '
+      'of what is left', (WidgetTester tester) async {
+    // The rule the handoff sets: choose only from visible results. The
+    // reader must never be left on a recipe the list beside it no longer
+    // contains.
+    await openLibrary(tester);
+    await tester.tap(find.text('Weeknight chilli'));
+    await pumpFrames(tester, frames: 12);
+    expect(find.text('Weeknight chilli'), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextField).first, 'Blueberry');
+    await pumpFrames(tester, frames: 16);
+
+    expect(find.textContaining('Blueberry'), findsWidgets);
+    expect(find.text('Weeknight chilli'), findsNothing);
   });
 
   testWidgets('the open row says so, and not only in a colour', (
@@ -170,8 +201,16 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete').hitTestable());
     await pumpFrames(tester, frames: 24);
 
-    // Gone from the list, and gone from the pane with it.
-    expect(find.text('Choose a recipe'), findsOneWidget);
+    // Gone from the pane — the reader falls to the first of what is left
+    // rather than staying on a recipe that has been deleted. Asserted on
+    // the pane's own recipe rather than on the words, because the row
+    // itself is still on screen under its Undo until that settles.
+    expect(
+      tester
+          .widget<RecipeDetailScreen>(find.byType(RecipeDetailScreen))
+          .recipeId,
+      isNot('chilli'),
+    );
 
     await tester.tap(find.text('Undo'));
     await pumpFrames(tester, frames: 24);
@@ -193,7 +232,7 @@ void main() {
     // column of three-times-sized titles beside a pane is not the shape to
     // hold on to on a desktop somebody has turned the text up on.
     await openLibrary(tester);
-    expect(find.text('Choose a recipe'), findsOneWidget);
+    expect(find.byType(RecipeDetailScreen), findsOneWidget);
 
     await pumpHearthApp(
       tester,
@@ -204,7 +243,9 @@ void main() {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester, frames: 12);
 
-    expect(find.text('Choose a recipe'), findsNothing);
+    // No pane, so nothing is open beside the list: at three times the
+    // text the library is one column again and a recipe pushes.
+    expect(find.byType(RecipeDetailScreen), findsNothing);
     await tester.tap(find.text('Weeknight chilli'));
     await pumpFrames(tester, frames: 16);
     expect(find.byType(BackButton), findsOneWidget);

@@ -75,6 +75,14 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await pumpFrames(tester, frames: 12);
 }
 
+/// The phone the two-line summary is drawn on.
+///
+/// Under the 372-point line where the day card gives up its headline.
+/// Board A2 collapsed the ordinary card to a figure, a bar and a way to
+/// the rest, so the summary's own words — "Protein 20g", "Fiber ≥4g" —
+/// are what the card falls back to rather than what it opens with.
+const Size _narrow = Size(360, 780);
+
 void main() {
   for (final int offset in <int>[-1, 0, 1]) {
     testWidgets(
@@ -98,12 +106,14 @@ void main() {
         );
         await _day(tester);
         await _tap(tester, find.byTooltip('Add to breakfast'));
-        // One tap after opening the picker; the pencil is an independent path.
+        // One tap after opening the picker; Edit portion is an
+        // independent path. The button says what it does and the row
+        // under the dish says what the portion was, which is how C1
+        // splits what one tappable row used to carry.
+        expect(find.textContaining('· same as last time'), findsOneWidget);
         await _tap(
           tester,
-          find.textContaining(
-            offset > 0 ? 'add to plan · 2 ×' : 'log again · 2 ×',
-          ),
+          find.byTooltip('${offset > 0 ? 'Plan' : 'Log'} Oats'),
         );
         final MealPlanEntryRow row =
             (await db.select(db.mealPlanEntries).get()).single;
@@ -118,7 +128,7 @@ void main() {
   }
 
   testWidgets(
-    'favorites precede recents and scope chips narrow search without another step',
+    'favorites are one tap away and scope chips narrow search without another step',
     (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
@@ -138,10 +148,18 @@ void main() {
       );
       await _day(tester);
       await _tap(tester, find.byTooltip('Add to breakfast'));
-      expect(
-        tester.getTopLeft(find.text('Favorites')).dy,
-        lessThan(tester.getTopLeft(find.text('Breakfast first')).dy),
-      );
+      // Favorites are behind the link at the foot of the sheet now,
+      // where C1 puts them — all of them, rather than the first four
+      // above the recents with the rest unreachable from here. The
+      // sheet becomes the favorites while it is showing them: the
+      // recents and the rest of the library are not underneath.
+      expect(find.text('Recent breakfasts'), findsOneWidget);
+      await _tap(tester, find.text('Favorites'));
+      expect(find.text('Oat pancakes'), findsOneWidget);
+      expect(find.text('Recent breakfasts'), findsNothing);
+      expect(find.text('Oats'), findsNothing);
+      await _tap(tester, find.byTooltip('Back to recent meals'));
+      expect(find.text('Oats'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, 'oat');
       await pumpFrames(tester);
       expect(find.text('Oat pancakes'), findsOneWidget);
@@ -192,7 +210,7 @@ void main() {
         tester.getTopLeft(find.text('Oats').first).dy,
         lessThan(tester.getTopLeft(find.text('Salad').first).dy),
       );
-      await _tap(tester, find.text('All recents'));
+      await _tap(tester, find.text('Recents from every meal'));
       expect(
         tester.getTopLeft(find.text('Salad').first).dy,
         lessThan(tester.getTopLeft(find.text('Oats').first).dy),
@@ -219,7 +237,7 @@ void main() {
       );
       await _day(tester);
       await _tap(tester, find.byTooltip('Add to breakfast'));
-      await _tap(tester, find.byTooltip('Review Oats portion'));
+      await _tap(tester, find.byTooltip('Edit Oats portion'));
       expect(find.widgetWithText(TextField, '2 1/2'), findsOneWidget);
       expect(await db.select(db.mealPlanEntries).get(), isEmpty);
       await _tap(tester, find.text('Log it'));
@@ -232,6 +250,7 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      size: _narrow,
       foods: <Food>[_oats()],
       entries: <MealPlanEntry>[_entry(logged: true)],
       targets: const MacroTargets(kcal: 0, proteinG: 50, carbG: 0, fatG: 0),
@@ -244,7 +263,7 @@ void main() {
     expect(find.textContaining('over'), findsNothing);
     // A configured target set still gets the specified minor Daily Values.
     expect(find.text('Fiber 4/28g'), findsOneWidget);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.text('of 0'), findsNothing);
     expect(find.text('of 50'), findsOneWidget);
   });
@@ -261,10 +280,17 @@ void main() {
           entries: <MealPlanEntry>[_entry(logged: true)],
         );
         await _day(tester);
-        await _tap(tester, find.text('Details'));
+        await _tap(tester, find.text('Nutrition details'));
         expect(tester.takeException(), isNull);
         await _tap(tester, find.text('Less'));
         await _tap(tester, find.byTooltip('Add to breakfast'));
+        // Searching first, because the scope chips appear with the
+        // results they narrow: at rest C1's sheet is a field and the
+        // recents, and three chips over an untouched list filter
+        // nothing. The reflow this test is about is the same either
+        // way — a row of chips and a row of results at 3x text.
+        await tester.enterText(find.byType(TextField).last, 'oat');
+        await pumpFrames(tester);
         await _tap(tester, find.widgetWithText(ChoiceChip, 'Foods'));
         await _tap(
           tester,
@@ -345,10 +371,11 @@ void main() {
           coverage: const NutrientCoverage.notRecorded(),
         ),
       ],
+      size: _narrow,
     );
     await _day(tester);
     expect(find.text('Fiber ≥4g'), findsOneWidget);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.textContaining('1 of 2 did not say'), findsOneWidget);
     expect(find.textContaining('tracked how complete it was'), findsWidgets);
     expect(find.textContaining('of 28'), findsNothing);
@@ -359,17 +386,23 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      size: _narrow,
       foods: <Food>[_oats()],
       entries: <MealPlanEntry>[_entry(logged: true)],
     );
     await _day(tester);
-    expect(find.text('400 kcal'), findsNWidgets(3));
+    // Twice, and each one says something the other does not: the day's
+    // running total at the top, and the single meal that makes it up in
+    // its own row. The third was the per-slot subtotal, which A2 does
+    // not draw — with one logged meal in one slot it printed the same
+    // figure a third time and called it a breakdown.
+    expect(find.text('400 kcal'), findsNWidgets(2));
     expect(find.text('Protein 20g'), findsOneWidget);
     expect(find.text('Fiber 4g'), findsOneWidget);
     expect(find.text('Sodium —'), findsOneWidget);
     expect(find.text('Set targets'), findsOneWidget);
     expect(find.textContaining('left'), findsNothing);
-    await _tap(tester, find.text('Details'));
+    await _tap(tester, find.text('Nutrition details'));
     expect(find.text('of 0'), findsNothing);
     expect(find.text('4 g'), findsOneWidget);
   });

@@ -394,6 +394,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.reach(
         find.byKey(const ValueKey<String>('recipe-nutrition-receipt')),
       );
@@ -532,7 +533,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
     },
     arrived: find.text('Breakfast'),
     waypoints: <Finder>[
@@ -550,7 +551,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await _openWeekMeals(tester, tools);
       await tools.reach(_weekAction('week-add-', suffix: '-dinner'));
     },
-    arrived: find.text('Add to this meal'),
+    arrived: find.text('Log dinner'),
   ),
   SweptSurface(
     name: 'opening a recipe from the week',
@@ -558,7 +559,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
       await tools.reach(_weekAction('week-meal-open-'));
     },
     arrived: find.byType(RecipeDetailScreen),
@@ -570,7 +571,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await _openWeekMeals(tester, tools);
-      await tools.reach(_weekAction('week-other-meals-'));
+      await tools.reach(find.byKey(const ValueKey<String>('week-other-meals')));
       await tools.reach(_weekAction('week-meal-cook-'));
     },
     arrived: find.byType(CookAlongScreen),
@@ -581,7 +582,20 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/day_picker_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
-      await tools.reach(find.byTooltip('Copy this day to other days'));
+      // Behind the date's own menu where the row has one. Board A2
+      // draws an arrow, the date and an arrow, so the day's two
+      // secondary controls moved onto the date — but where the header
+      // has given way and stacked them, copy is a button of its own
+      // and a menu would be a step backwards.
+      final Finder copy = find.byTooltip('Copy this day to other days');
+      if (copy.evaluate().isEmpty) {
+        await tools.reach(
+          find.byKey(const ValueKey<String>('plan-date-label')),
+        );
+        await tools.reach(find.text('Copy this day to other days'));
+      } else {
+        await tools.reach(copy);
+      }
     },
     arrived: find.text('Copy this day to'),
     farEnd: find.text('Cancel'),
@@ -591,8 +605,10 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/macro_targets_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
-      // The visible Change action remains available even when the compact
-      // layout omits a redundant summary heading.
+      // Where the targets came from, and how to change them, sit with
+      // the figures they explain — behind "Nutrition details" since
+      // board A2 collapsed the card to its headline.
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.text('This week’s targets · Change'));
     },
     arrived: find.text('Weekly targets'),
@@ -606,6 +622,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     withOngoingTargets: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.text('Using ongoing targets · Change'));
     },
     arrived: find.text('Weekly targets'),
@@ -912,7 +929,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.tab('Plan');
       await tools.reach(find.byTooltip('Add to breakfast'));
     },
-    arrived: find.text('Add to this meal'),
+    arrived: find.text('Log breakfast'),
   ),
   SweptSurface(
     name: 'the saved daily calorie contributors',
@@ -921,6 +938,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
+      // The figures are behind "Nutrition details" now: board A2's card
+      // is the headline, the bar, the totals line and a way to the rest.
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('macro-total-calories')));
     },
     arrived: find.text('Calories contributors'),
@@ -937,6 +957,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
     },
     arrived: find.text('Fiber contributors'),
@@ -953,6 +974,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
+      // The figures are behind "Nutrition details" now: board A2's card
+      // is the headline, the bar, the totals line and a way to the rest.
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('macro-total-calories')));
       await tools.reach(find.byKey(const Key('contributor-known-open-e1')));
     },
@@ -972,6 +996,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
+      await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
       await tools.reach(
         find.byKey(const Key('contributor-missing-improve-e1')),
@@ -1082,7 +1107,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/day_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Plan');
-      await tools.reach(find.text('Details'));
+      await tools.reach(find.text('Nutrition details'));
     },
     arrived: find.text('Less'),
     farEnd: find.text('Cholesterol'),
@@ -1094,6 +1119,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.bring(find.text('Per serving'));
     },
     arrived: find.ancestor(
@@ -1111,6 +1137,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
+      await openNutritionDetails(tester);
       await tools.reach(find.text('Whole dish'));
     },
     arrived: find.ancestor(

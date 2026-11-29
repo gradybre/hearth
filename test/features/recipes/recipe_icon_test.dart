@@ -249,10 +249,20 @@ void main() {
     testWidgets('a recipe with an icon draws one in the library', (
       WidgetTester tester,
     ) async {
+      // A name no drawing claims. It used to be "Pumpkin muffins",
+      // which was safe while six drawings had shipped and is not now
+      // that a hundred and fifty have: the house's cupcake answers to
+      // "muffins" and would take the slot before the recipe's own
+      // sketch ever got it. The chain is photo, then drawing, then
+      // sketch, and this test is about the last link.
       await pumpHearthApp(
         tester,
         recipes: <Recipe>[
-          aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
+          aRecipe(
+            id: 'recipe-1',
+            title: "Grandma's Tuesday supper",
+            iconSvg: muffin,
+          ),
         ],
       );
       await tester.pumpAndSettle();

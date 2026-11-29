@@ -203,14 +203,14 @@ void main() {
       final ProviderContainer container = _container(tester);
       queue.gate = Completer<void>();
       final VoidCallback first = tester
-          .widget<IconButton>(find.byKey(_toggle))
+          .widget<ButtonStyleButton>(find.byKey(_toggle))
           .onPressed!;
       await _press(tester, find.byKey(_toggle));
       expect(queue.waiting, isTrue);
       container.invalidate(foodLibraryProvider);
       await pumpFrames(tester, frames: 20);
       final VoidCallback rebuilt = tester
-          .widget<IconButton>(find.byKey(_toggle))
+          .widget<ButtonStyleButton>(find.byKey(_toggle))
           .onPressed!;
       expect(identical(rebuilt, first), isFalse);
       rebuilt();
@@ -269,7 +269,7 @@ void main() {
       );
       final ProviderContainer container = _container(tester);
       final VoidCallback held = tester
-          .widget<IconButton>(find.byKey(_toggle))
+          .widget<ButtonStyleButton>(find.byKey(_toggle))
           .onPressed!;
       user = 'another-user';
       container.invalidate(currentUserIdProvider);
@@ -468,7 +468,7 @@ void main() {
       entries: <MealPlanEntry>[_entry(logged: false)],
     );
     final VoidCallback held = tester
-        .widget<IconButton>(find.byKey(_toggle))
+        .widget<ButtonStyleButton>(find.byKey(_toggle))
         .onPressed!;
     held();
     held();
@@ -497,7 +497,7 @@ void main() {
     );
     final ProviderContainer container = _container(tester);
     final VoidCallback held = tester
-        .widget<IconButton>(find.byKey(_toggle))
+        .widget<ButtonStyleButton>(find.byKey(_toggle))
         .onPressed!;
     await container
         .read(planRepositoryProvider)

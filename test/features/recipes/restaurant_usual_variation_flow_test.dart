@@ -748,7 +748,7 @@ Future<HearthDatabase> _openVariation(
       find.text(
         calendarDaysBetween(DateTime.now(), date) > 0
             ? 'Plan a restaurant meal'
-            : 'Ate out — build it from a menu',
+            : 'Restaurant meal',
       ),
     );
   }

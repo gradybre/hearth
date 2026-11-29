@@ -138,13 +138,13 @@ void main() {
     await openShopping(tester, entries: <MealPlanEntry>[tonight()]);
     await build(tester);
 
-    expect(find.byIcon(Icons.circle_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsOneWidget);
     await tester.tap(find.text('ground beef'));
     await pumpFrames(tester, frames: 20);
 
     await tester.tap(find.text('All'));
     await pumpFrames(tester);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
   });
 
   testWidgets('an amount can be changed without touching the recipe', (
@@ -217,7 +217,7 @@ void main() {
 
     await tester.tap(find.text('All'));
     await pumpFrames(tester);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
   });
 
   testWidgets('the export says what it can do before you press it', (
@@ -490,13 +490,13 @@ void main() {
       await pumpFrames(tester, frames: 20);
       await tester.tap(find.text('All'));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
 
       await undo(tester);
 
       expect(find.text('ground beef'), findsOneWidget);
       expect(
-        find.byIcon(Icons.check_circle),
+        find.byIcon(Icons.check_box),
         findsOneWidget,
         reason: 'the coffee was ticked after the deletion, so Undo leaves it',
       );
@@ -531,14 +531,14 @@ void main() {
       await pumpFrames(tester, frames: 20);
       await tester.tap(find.text('All'));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
 
       await undo(tester);
 
       expect(find.text('ground beef'), findsOneWidget);
       await tester.tap(find.text('All'));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
     });
 
     testWidgets('and the restored line keeps its place in the shop', (

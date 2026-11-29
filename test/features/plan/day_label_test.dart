@@ -56,14 +56,20 @@ void main() {
       findsNothing,
       reason: 'a day three days ago is not today, anywhere on the screen',
     );
-    expect(find.text('Daily totals'), findsOneWidget);
+    // No "Daily totals" heading on the card any more: board A2 opens it
+    // on the figure itself. What this test is about is that nothing on a
+    // past day claims to be today, and the card is still there.
+    expect(find.text('Nutrition details'), findsOneWidget);
   });
 
   testWidgets('and neither does a future one', (WidgetTester tester) async {
     await openOn(tester, addDays(dayKey(DateTime.now()), 2));
 
     expect(find.text('Today'), findsNothing);
-    expect(find.text('Daily totals'), findsOneWidget);
+    // No "Daily totals" heading on the card any more: board A2 opens it
+    // on the figure itself. What this test is about is that nothing on a
+    // past day claims to be today, and the card is still there.
+    expect(find.text('Nutrition details'), findsOneWidget);
   });
 
   testWidgets('today keeps its name in the header, once', (
@@ -74,7 +80,10 @@ void main() {
     await openOn(tester, DateTime.now());
 
     expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Daily totals'), findsOneWidget);
+    // No "Daily totals" heading on the card any more: board A2 opens it
+    // on the figure itself. What this test is about is that nothing on a
+    // past day claims to be today, and the card is still there.
+    expect(find.text('Nutrition details'), findsOneWidget);
   });
 
   // One pump per test. Pumping a second app into the same tester leaves the

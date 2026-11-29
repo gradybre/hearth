@@ -55,6 +55,16 @@ String shortWeekdayName(DateTime date) => weekdayName(date).substring(0, 3);
 /// The month, spelled out.
 String monthName(DateTime date) => _months[date.month - 1];
 
+/// "Friday, Nov 27" — the date a sheet names when it has the room.
+///
+/// Board C1 writes the day this way under "Log lunch": the relative word
+/// alone ("Today") does not say which day it is when the sheet was opened
+/// from a date other than this one, and a bare "11/27" is a form only a
+/// computer asks for. Three-letter month from the same list as
+/// [monthName], so there is one spelling of November in the app.
+String longDate(DateTime date) =>
+    '${weekdayName(date)}, ${monthName(date).substring(0, 3)} ${date.day}';
+
 /// "Today", "Yesterday", "Tomorrow" — or null, for a day none of those name.
 ///
 /// Counted on the calendar, never in elapsed hours: a local day is 23 or 25

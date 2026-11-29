@@ -230,6 +230,12 @@ class _BodyState extends ConsumerState<_Body> {
         final bool inlineActions =
             MediaQuery.textScalerOf(context).scale(14) > 21 ||
             box.maxHeight < 360;
+        // The same threshold the rest of the app reflows at, read once
+        // for everything above the list: in a shop the list is the
+        // screen, and C3's chrome is what gives way to keep it there.
+        final bool compactList =
+            MediaQuery.textScalerOf(context).scale(16) > 20 ||
+            MediaQuery.sizeOf(context).width < 372;
         return Listener(
           onPointerDown: (PointerDownEvent event) {
             _pointers.add(event.pointer);
@@ -259,6 +265,12 @@ class _BodyState extends ConsumerState<_Body> {
                   const SizedBox(height: HearthSpacing.lg),
                   const _Empty(),
                 ] else ...<Widget>[
+                  _ListTitle(
+                    showAll: _showAll,
+                    remaining: counts[GroceryLineState.remaining]!,
+                    total: displayed.length,
+                  ),
+                  const SizedBox(height: HearthSpacing.md),
                   _ListHeader(
                     showAll: _showAll,
                     remaining: counts[GroceryLineState.remaining]!,
@@ -277,11 +289,38 @@ class _BodyState extends ConsumerState<_Body> {
                       ),
                     ),
                   for (final String store in stores) ...<Widget>[
+                    // The shop's name leads its own list, in the serif
+                    // and with a rule under it — board C3 draws
+                    // "Kroger" the way a section heading leads a
+                    // screen, not as a label on a pile of cards.
                     Padding(
-                      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-                      child: Text(
-                        store.isEmpty ? 'Anywhere' : store,
-                        style: context.text.sectionHeader,
+                      padding: EdgeInsets.only(
+                        top: compactList ? 0 : HearthSpacing.sm,
+                        bottom: HearthSpacing.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text(
+                            store.isEmpty ? 'Anywhere' : store,
+                            // Down a step where the screen is tight,
+                            // like everything else above the list: in
+                            // a shop the list is the screen.
+                            style: compactList
+                                ? context.text.sectionHeader
+                                : context.text.dialogTitle,
+                          ),
+                          SizedBox(
+                            height: compactList
+                                ? HearthSpacing.xs
+                                : HearthSpacing.sm,
+                          ),
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: context.colors.outline,
+                          ),
+                        ],
                       ),
                     ),
                     _StoreGroup(
@@ -952,6 +991,85 @@ class _SourceRow extends StatelessWidget {
 }
 
 /// Only the active view and its count precede the groceries.
+/// What the screen is and what it comes to (board C3).
+///
+/// The name, the basket, a line saying the list is the household's, and
+/// then the one figure the screen is opened to find out — how much is
+/// left to buy — in the same serif headline the day gives its calories.
+class _ListTitle extends StatelessWidget {
+  const _ListTitle({
+    required this.showAll,
+    required this.remaining,
+    required this.total,
+  });
+
+  final bool showAll;
+  final int remaining;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    // Gone entirely past the threshold, not shrunk. C3's title block
+    // is 250 points at three times the text — the whole of a
+    // 320-point phone before the first thing to buy — and a list you
+    // have to scroll to reach in a shop is the one thing this screen
+    // must not be. [_ListHeader] keeps the count there instead, which
+    // is where it lived before C3 (§6.3).
+    final bool compact =
+        MediaQuery.textScalerOf(context).scale(16) > 20 ||
+        MediaQuery.sizeOf(context).width < 372;
+    if (compact) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                'Shopping list',
+                style: compact
+                    ? context.text.sectionHeader
+                    : context.text.screenTitle,
+              ),
+            ),
+            // The basket C3 draws beside the name, the same way Home
+            // carries its pot. Decoration, and said so: the line below
+            // is what tells you whose list this is. Gone where the
+            // words need the width.
+            if (!compact) ...<Widget>[
+              const SizedBox(width: HearthSpacing.sm),
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.shopping_basket_outlined,
+                  size: 40,
+                  color: colors.accent,
+                ),
+              ),
+            ],
+          ],
+        ),
+        Text(
+          'Shared with household',
+          style: (compact ? context.text.metadata : context.text.body).copyWith(
+            color: colors.textMuted,
+          ),
+        ),
+        SizedBox(height: compact ? HearthSpacing.xs : HearthSpacing.sm),
+        Text(
+          showAll
+              ? '$total ${total == 1 ? 'item' : 'items'}'
+              : '$remaining left to buy',
+          style: compact
+              ? context.text.sectionHeader
+              : context.text.heroReadout,
+        ),
+      ],
+    );
+  }
+}
+
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.showAll,
@@ -965,42 +1083,72 @@ class _ListHeader extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      Wrap(
-        spacing: HearthSpacing.sm,
-        runSpacing: HearthSpacing.xs,
+  Widget build(BuildContext context) {
+    // A segmented button cannot wrap: at three times the text
+    // "Remaining" and "All" side by side are wider than a 320-point
+    // phone, and the control squeezed the list off the screen under
+    // it. Past the threshold the two choices are two buttons that can
+    // sit on two lines, which is what they were before C3 (§6.3).
+    final bool compact =
+        MediaQuery.textScalerOf(context).scale(16) > 20 ||
+        MediaQuery.sizeOf(context).width < 372;
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          for (final bool all in <bool>[false, true])
-            Semantics(
-              selected: showAll == all,
-              child: TextButton(
-                onPressed: () => onChanged(all),
-                style: TextButton.styleFrom(
-                  foregroundColor: showAll == all
-                      ? context.colors.textPrimary
-                      : null,
-                  backgroundColor: showAll == all
-                      ? context.colors.surfaceSunken
-                      : null,
-                  side: showAll == all
-                      ? BorderSide(color: context.colors.accent)
-                      : null,
+          Wrap(
+            spacing: HearthSpacing.sm,
+            runSpacing: HearthSpacing.xs,
+            children: <Widget>[
+              for (final bool all in <bool>[false, true])
+                Semantics(
+                  selected: showAll == all,
+                  child: TextButton(
+                    onPressed: () => onChanged(all),
+                    style: TextButton.styleFrom(
+                      foregroundColor: showAll == all
+                          ? context.colors.textPrimary
+                          : null,
+                      backgroundColor: showAll == all
+                          ? context.colors.segmentSelected
+                          : null,
+                      side: showAll == all
+                          ? BorderSide(color: context.colors.accent)
+                          : null,
+                    ),
+                    child: Text(all ? 'All' : 'Remaining'),
+                  ),
                 ),
-                child: Text(all ? 'All' : 'Remaining'),
-              ),
+            ],
+          ),
+          // The figure, since the headline above has stood down.
+          Text(
+            showAll
+                ? '$total ${total == 1 ? 'item' : 'items'}'
+                : '$remaining left to buy',
+            style: context.text.metadata.copyWith(
+              color: context.colors.textMuted,
             ),
+          ),
         ],
+      );
+    }
+    // The same control the week uses for Meals and Nutrition, because
+    // it is the same kind of choice — two views of one list — and C3
+    // draws it as the same pill.
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<bool>(
+        segments: const <ButtonSegment<bool>>[
+          ButtonSegment<bool>(value: false, label: Text('Remaining')),
+          ButtonSegment<bool>(value: true, label: Text('All')),
+        ],
+        selected: <bool>{showAll},
+        showSelectedIcon: false,
+        onSelectionChanged: (Set<bool> selection) => onChanged(selection.first),
       ),
-      Text(
-        showAll
-            ? '$total ${total == 1 ? 'item' : 'items'}'
-            : '$remaining left to buy',
-        style: context.text.metadata.copyWith(color: context.colors.textMuted),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _ResolvedCounts extends StatelessWidget {
@@ -1045,14 +1193,26 @@ class _ActionBar extends StatelessWidget {
       padding: const EdgeInsets.all(HearthSpacing.sm),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
-          final Widget add = FilledButton.icon(
+          // Outlined, not filled: C3 draws "+ Add item" as an outline
+          // in the accent across most of the bar, with the overflow in
+          // a square of its own beside it. A filled bar at the foot of
+          // a list of unticked boxes competes with the list.
+          final Widget add = OutlinedButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.add, size: 18),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, HearthTouch.kitchenTarget),
+            ),
+            icon: const Icon(Icons.add, size: 20),
             label: const Text('Add item'),
           );
           final Widget more = OutlinedButton(
             onPressed: onMore,
-            style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(
+                HearthTouch.minTarget,
+                HearthTouch.kitchenTarget,
+              ),
+            ),
             child: const Text('More'),
           );
           if (box.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 16) {
@@ -1382,6 +1542,10 @@ class _LineTile extends StatelessWidget {
       GroceryLineState.remaining => null,
     };
     final String detail = <String>[?status, ?_detail].join(' · ');
+    // The amount and the pencil, which C3 draws as one thing at the end
+    // of the row: the figure you read at the shelf, and the mark saying
+    // it can be corrected. One tap target, because they are one answer
+    // to one question.
     final Widget amount = InkWell(
       onTap: onEdit,
       borderRadius: BorderRadius.circular(HearthRadius.sm),
@@ -1394,102 +1558,101 @@ class _LineTile extends StatelessWidget {
           padding: const EdgeInsets.all(HearthSpacing.xs),
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: HearthSpacing.xxs,
+            spacing: HearthSpacing.xs,
             children: <Widget>[
-              if (line.isEdited)
-                Icon(Icons.edit_outlined, size: 14, color: colors.textMuted),
-              Text(
-                _amount.isEmpty ? 'Set amount' : _amount,
-                style: text.ingredient,
-              ),
+              Text(_amount.isEmpty ? 'Set amount' : _amount, style: text.body),
+              Icon(Icons.edit_outlined, size: 18, color: colors.accent),
             ],
           ),
         ),
       ),
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-      child: Semantics(
-        label:
-            '${line.name}${_amount.isEmpty ? '' : ', $_amount'}${detail.isEmpty ? '' : ', $detail'}',
-        excludeSemantics: true,
-        checked: done,
-        onTap: () => onTick(!done),
-        customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
-          const CustomSemanticsAction(label: 'Set amounts'): onEdit,
-        },
-        child: Material(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(HearthRadius.md),
-          child: InkWell(
-            onTap: () => onTick(!done),
-            borderRadius: BorderRadius.circular(HearthRadius.md),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(HearthRadius.md),
-                border: Border.all(color: colors.outline),
-              ),
-              padding: const EdgeInsets.all(HearthSpacing.md),
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints box) {
-                  final bool stacked =
-                      box.maxWidth <
-                      MediaQuery.textScalerOf(context).scale(16) * 17;
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                        child: Icon(
-                          switch (state) {
-                            GroceryLineState.bought => Icons.check_circle,
-                            GroceryLineState.atHome => Icons.home_outlined,
-                            GroceryLineState.notNeeded =>
-                              Icons.remove_circle_outline,
-                            GroceryLineState.remaining => Icons.circle_outlined,
-                          },
-                          size: 20,
-                          color: done ? colors.goodAccent : colors.textMuted,
-                        ),
+    return Semantics(
+      label:
+          '${line.name}${_amount.isEmpty ? '' : ', $_amount'}${detail.isEmpty ? '' : ', $detail'}',
+      excludeSemantics: true,
+      checked: done,
+      onTap: () => onTick(!done),
+      customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+        const CustomSemanticsAction(label: 'Set amounts'): onEdit,
+      },
+      // A row on the page with a rule under it, not a card on it.
+      // Board C3 draws a list to run a finger down in a shop; thirty
+      // bordered boxes are thirty things to look past.
+      child: Material(
+        color: colors.background,
+        child: InkWell(
+          onTap: () => onTick(!done),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.outline)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: HearthSpacing.sm),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                final bool stacked =
+                    box.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(16) * 17;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                      // A box, which is what C3 draws and what a
+                      // shopping list has always used. The circle
+                      // read as a radio button — one of these, not
+                      // each of these — on the one list where every
+                      // line is ticked independently.
+                      child: Icon(
+                        switch (state) {
+                          GroceryLineState.bought => Icons.check_box,
+                          GroceryLineState.atHome => Icons.home_outlined,
+                          GroceryLineState.notNeeded =>
+                            Icons.remove_circle_outline,
+                          GroceryLineState.remaining =>
+                            Icons.check_box_outline_blank,
+                        },
+                        size: 24,
+                        color: done ? colors.goodAccent : colors.textMuted,
                       ),
-                      const SizedBox(width: HearthSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
+                    ),
+                    const SizedBox(width: HearthSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            line.name,
+                            style: text.listTitle.copyWith(
+                              color: done
+                                  ? colors.textMuted
+                                  : colors.textPrimary,
+                              decoration: done
+                                  ? TextDecoration.lineThrough
+                                  : TextDecoration.none,
+                            ),
+                          ),
+                          if (detail.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: HearthSpacing.xxs),
                             Text(
-                              line.name,
-                              style: text.ingredient.copyWith(
-                                color: done
-                                    ? colors.textMuted
-                                    : colors.textPrimary,
-                                decoration: done
-                                    ? TextDecoration.lineThrough
-                                    : TextDecoration.none,
+                              detail,
+                              style: text.metadata.copyWith(
+                                color: colors.textMuted,
                               ),
                             ),
-                            if (detail.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: HearthSpacing.xxs),
-                              Text(
-                                detail,
-                                style: text.metadata.copyWith(
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                            ],
-                            if (stacked) amount,
                           ],
-                        ),
+                          if (stacked) amount,
+                        ],
                       ),
-                      if (!stacked) ...<Widget>[
-                        const SizedBox(width: HearthSpacing.sm),
-                        Flexible(child: amount),
-                      ],
+                    ),
+                    if (!stacked) ...<Widget>[
+                      const SizedBox(width: HearthSpacing.sm),
+                      Flexible(child: amount),
                     ],
-                  );
-                },
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),

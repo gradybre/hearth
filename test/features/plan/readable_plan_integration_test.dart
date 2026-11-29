@@ -88,8 +88,8 @@ void main() {
           for (final String label
               in view == PlanView.day
                   ? <String>[
-                      'of 2000 kcal',
-                      '1400 left',
+                      'of 2,000 kcal',
+                      '1,400 left',
                       '650 kcal still planned',
                     ]
                   : <String>['of 2000 kcal', '1 logged']) {
@@ -136,7 +136,7 @@ void main() {
           _expectInitialContent(tester, view: PlanView.week, scale: 1);
           await _switchView(tester, PlanView.day);
           expect(_container(tester).read(selectedDateProvider), _selected);
-          expect(find.text('600 of 2000 kcal'), findsOneWidget);
+          expect(find.text('600 of 2,000 kcal logged'), findsOneWidget);
         },
       );
     }
@@ -389,16 +389,26 @@ void _expectInitialContent(
             .descendant(of: _screen(view), matching: find.textContaining('–'))
             .first;
   requireVisible(newDate.evaluate().isNotEmpty ? newDate : currentDate, 'Date');
+  // The day's row is an arrow, the date and an arrow where there is room
+  // for a row at all — board A2 — and "Go to today" and "Copy this day
+  // to other days" are in the date's own menu. Where the header has
+  // given way and stacked them they are buttons again, so this asks for
+  // whichever this layout drew.
   for (final String tooltip
       in view == PlanView.day
-          ? <String>[
-              'Previous day',
-              'Go to today',
-              'Next day',
-              'Copy this day to other days',
-            ]
+          ? <String>['Previous day', 'Next day']
           : <String>['Previous week', 'Go to this week', 'Next week', 'More']) {
     requireVisible(_dateAction(tooltip), tooltip, button: true);
+  }
+  if (view == PlanView.day) {
+    for (final String tooltip in <String>[
+      'Go to today',
+      'Copy this day to other days',
+    ]) {
+      if (_dateAction(tooltip).evaluate().isNotEmpty) {
+        requireVisible(_dateAction(tooltip), tooltip, button: true);
+      }
+    }
   }
   requireVisible(
     find.text(
@@ -407,7 +417,7 @@ void _expectInitialContent(
                 ? '600 kcal'
                 : '1840 kcal'
           : view == PlanView.day
-          ? '600 of 2000 kcal'
+          ? '600 of 2,000 kcal logged'
           : '1840 / 2000 kcal',
     ),
     view == PlanView.day ? 'Consumed calories' : "Monday's consumed calories",

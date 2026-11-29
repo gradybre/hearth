@@ -62,7 +62,7 @@ void main() {
 
     // The slim bars are the expanded view now; the day opens compact (U01).
     // This file is about the bars, so it asks for them.
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Nutrition details'));
     await pumpFrames(tester, frames: 8);
     return db;
   }
@@ -113,7 +113,7 @@ void main() {
     // made. Hiding it was the first design and it made the whole feature
     // invisible: an absent row and an unbuilt feature look the same.
     expect(find.text('Sodium'), findsOneWidget);
-    expect(find.text('— of 2300 mg'), findsOneWidget);
+    expect(find.text('— of 2,300 mg'), findsOneWidget);
     expect(find.text('0 of 2300 mg'), findsNothing);
   });
 
@@ -135,7 +135,7 @@ void main() {
     await openDay(tester, eaten: const Macros(kcal: 400, sodiumMg: 2600));
 
     expect(find.text('Sodium'), findsOneWidget);
-    expect(find.text('2600 of 2300 mg'), findsOneWidget);
+    expect(find.text('2,600 of 2,300 mg'), findsOneWidget);
     // The unit spaced the way the rest of the row spaces it.
     expect(find.text('300 mg over'), findsOneWidget);
   });
@@ -148,7 +148,7 @@ void main() {
     // discourage.
     await openDay(tester, eaten: const Macros(kcal: 400, sodiumMg: 2200));
 
-    expect(find.text('2200 of 2300 mg'), findsOneWidget);
+    expect(find.text('2,200 of 2,300 mg'), findsOneWidget);
     expect(find.text('on target'), findsNothing);
     expect(find.textContaining('over'), findsNothing);
     expect(find.text('left'), findsNothing);
@@ -229,7 +229,7 @@ void main() {
 
       // A dash and the target, never a zero — and it says that the silence
       // is an empty day rather than foods that were asked and did not know.
-      expect(find.text('— of 2300 mg'), findsOneWidget);
+      expect(find.text('— of 2,300 mg'), findsOneWidget);
       expect(find.text('nothing logged yet'), findsWidgets);
     });
   });

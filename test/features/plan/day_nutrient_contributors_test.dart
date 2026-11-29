@@ -144,12 +144,22 @@ Future<_Session> _open(
   Map<DateTime, List<MealPlanEntry>> weekEntries =
       const <DateTime, List<MealPlanEntry>>{},
 }) async {
+  // The collapsed arm runs on the narrow phone. These two arms are the
+  // card's two presentations of the same figures — the two-line summary
+  // and the rings — and since board A2 collapsed the ordinary card to a
+  // headline, a bar and a way to the rest, the summary is what the card
+  // falls back to rather than what it opens with. At 390 the collapsed
+  // arm had no nutrient totals on it at all, which is not one of the two
+  // things this file is about.
+  final Size pumped = !expanded && size.width >= 372
+      ? Size(360, size.height)
+      : size;
   final HearthDatabase db = await pumpHearthApp(
     tester,
-    size: size,
+    size: pumped,
     textScale: scale,
     brightness: brightness,
-    viewPadding: size.width <= 320
+    viewPadding: pumped.width <= 320
         ? const EdgeInsets.only(top: 24, bottom: 34)
         : const EdgeInsets.only(top: 47, bottom: 34),
     launchTarget: LaunchTarget.today,
@@ -308,7 +318,7 @@ void main() {
         );
         await tester.binding.handlePopRoute();
         await pumpFrames(tester, frames: 16);
-        await _tap(tester, find.text(expanded ? 'Less' : 'Details'));
+        await _tap(tester, find.text(expanded ? 'Less' : 'Nutrition details'));
         expect(
           find.byType(MacroRings),
           expanded ? findsNothing : findsOneWidget,
@@ -318,6 +328,11 @@ void main() {
           expanded ? findsNothing : findsOneWidget,
         );
         expect(find.byType(NutrientContributorsScreen), findsNothing);
+        // Opened again before a total is pressed. The toggle above left
+        // the card closed in this arm, and a closed card has no figures
+        // on it at all now — board A2's collapsed card is the headline,
+        // the bar and the way to the rest.
+        if (expanded) await _tap(tester, find.text('Nutrition details'));
         await _tap(tester, _total(SupportedNutrient.protein));
         expect(
           _receipt(tester).contributors.nutrient,
@@ -357,6 +372,7 @@ void main() {
             find.byKey(const ValueKey<String>('nutrient-contributors-back')),
           );
         }
+        await openDayNutrition(tester);
         expect(find.text('Set targets'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -792,7 +808,7 @@ void main() {
           }
           for (final Finder control in <Finder>[
             find.text('This week’s targets · Change'),
-            find.text(expanded ? 'Less' : 'Details'),
+            find.text(expanded ? 'Less' : 'Nutrition details'),
           ]) {
             await tester.ensureVisible(control);
             await pumpFrames(tester);

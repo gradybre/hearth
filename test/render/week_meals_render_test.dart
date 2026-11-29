@@ -141,7 +141,7 @@ void main() {
         await writeScene(tester, Scene(name: '${scene.name}-initial'));
 
         await tools.reach(
-          find.byKey(const ValueKey<String>('week-other-meals-2026-09-28')),
+          find.byKey(const ValueKey<String>('week-other-meals')),
         );
         await tools.bring(find.text('Porridge with fruit'));
         expect(tester.takeException(), isNull);

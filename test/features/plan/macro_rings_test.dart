@@ -50,7 +50,7 @@ void main() {
 
     // The rings are the expanded view now; the day opens compact (U01). This
     // file is about the rings, so it asks for them.
-    await tester.tap(find.text('Details'));
+    await tester.tap(find.text('Nutrition details'));
     await pumpFrames(tester, frames: 8);
   }
 
@@ -59,7 +59,7 @@ void main() {
 
     // The unit is not repeated inside the ring — the label above it already
     // says which macro this is, and the spoken label keeps the unit.
-    expect(find.text('of 2400'), findsOneWidget);
+    expect(find.text('of 2,400'), findsOneWidget);
     expect(find.text('of 180'), findsOneWidget);
     expect(find.text('of 220'), findsOneWidget);
     expect(find.text('of 70'), findsOneWidget);
@@ -183,7 +183,7 @@ void main() {
         // by dropping one of them fails here rather than passing quietly.
         await openToday(tester);
 
-        expect(find.text('of 2400'), findsOneWidget);
+        expect(find.text('of 2,400'), findsOneWidget);
         expect(find.text('0'), findsNWidgets(4));
       });
     }
@@ -197,6 +197,7 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.text('Nothing logged yet'), findsOneWidget);
+    await openDayNutrition(tester);
     expect(find.text('Set targets'), findsOneWidget);
     expect(find.textContaining('of 180'), findsNothing);
   });

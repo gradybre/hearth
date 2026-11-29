@@ -175,12 +175,16 @@ void main() {
       WidgetTester tester,
     ) async {
       await _open(tester, scene);
+      // Scale first, then open the figures. The reader ends on a closed
+      // "Nutrition per serving" now, and the stepper that scales it is a
+      // screen above — scaling after opening sends the page back up and
+      // leaves the figures unbuilt below, which at three times the text
+      // on a 320pt phone is a long way down.
+      await _press(tester, '2×');
+      await openNutritionDetails(tester);
       await SweepTools(tester).bring(find.text('Per serving'));
       await _capture(tester, scene, 'per-serving');
       await _press(tester, 'Whole dish');
-      await _capture(tester, scene, 'whole-dish');
-      await _press(tester, '2×');
-      await _bringEarlier(tester, 'Whole dish');
       await _capture(tester, scene, 'whole-dish-scaled');
     }, skip: !renderingGallery);
   }

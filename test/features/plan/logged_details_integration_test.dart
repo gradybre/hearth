@@ -178,7 +178,8 @@ Future<MealPlanEntry> _stored(HearthDatabase db) async =>
 
 void main() {
   testWidgets(
-    'Day keeps 125 g and the saved name; its 3x details expose all seven values without a write',
+    'Day keeps the saved name; its 3x details expose all seven values '
+    'including 125 g, without a write',
     (WidgetTester tester) async {
       final HearthDatabase db = await _day(tester, textScale: 3);
       final List<MealPlanEntryRow> before = await db
@@ -188,10 +189,23 @@ void main() {
           .select(db.pendingWrites)
           .get();
       expect(find.text(_frozenName), findsOneWidget);
+      // The portion is no longer printed on the row — A2's meal row is
+      // the dish, its state and its calories, and the portion reads out
+      // of the row's spoken label and out of the details below. What
+      // must not happen is the portion quietly becoming the current
+      // food's instead of the frozen one, so the sheet is still asked
+      // for 125 g a few lines down.
       expect(
         find.descendant(
           of: find.byKey(_openKey),
           matching: find.textContaining('125 g'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(_openKey),
+          matching: find.textContaining('250 kcal'),
         ),
         findsOneWidget,
       );

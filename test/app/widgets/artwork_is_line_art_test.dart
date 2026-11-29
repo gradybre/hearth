@@ -34,11 +34,18 @@ void main() {
         pixels = (await image.toByteData())!.buffer.asUint8List();
       });
 
-      test('is square, and big enough for a hero', () {
-        // Drawn at up to 150 points on a three-times display, so anything
-        // under 450 pixels is soft where it is largest.
+      test('is square, and big enough for the largest row it appears in', () {
+        // 216: a 72-point row on a three-times display, which is the
+        // biggest a recipe drawing is ever shown. It used to be 450, for
+        // a 150-point hero on the home screen — that hero takes a
+        // painted mark of its own now, and the recipe set came down to
+        // 256 square because a hundred and fifty of them at 1024 is
+        // 32MB of app for pictures drawn an inch wide.
+        //
+        // If a drawing is ever shown larger than a library row, this
+        // number moves first and the set is re-exported.
         expect(image.width, image.height, reason: 'not square');
-        expect(image.width, greaterThanOrEqualTo(450));
+        expect(image.width, greaterThanOrEqualTo(216));
       });
 
       test('has nothing in its corners', () {

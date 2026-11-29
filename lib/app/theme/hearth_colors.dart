@@ -30,6 +30,9 @@ class HearthColors extends ThemeExtension<HearthColors> {
     required this.surfaceSunken,
     required this.outline,
     required this.outlineStrong,
+    required this.selectedSurface,
+    required this.highlightSurface,
+    required this.segmentSelected,
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
@@ -69,17 +72,37 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// (now deeper) field fill, and [accent] and [textMuted] darkened to clear
   /// full AA on every one of the four surfaces rather than only on the pale
   /// three. No hue was added and none was dropped.
+  ///
+  /// **Re-measured from the November acceptance targets (28 Nov 2026).**
+  /// The old ramp put the page at its darkest tone and lifted cards off
+  /// it; the boards do the opposite. The page is the palest, warmest cream
+  /// in the picture, a sheet sits a shade brighter still, and the tans are
+  /// what sink — a sidebar, a chosen segment, a field. `#ECE2D0`, the page
+  /// until now, is close to the desktop sidebar on board B, which is where
+  /// it has gone. Every number below is the median of a flat patch of the
+  /// supplied PNG; `test/render/reference_measure_test.dart` holds them
+  /// against those pixels so they cannot drift back.
   factory HearthColors.light() => const HearthColors(
-    background: Color(0xFFECE2D0),
-    surface: Color(0xFFF6EFE1),
-    surfaceElevated: Color(0xFFFBF5EA),
-    surfaceSunken: Color(0xFFE1D4BA),
-    outline: Color(0xFFD3C3A6),
+    background: Color(0xFFFAF1E5),
+    surface: Color(0xFFFCF5EA),
+    // The same cream as [surface], and that is the measurement, not an
+    // oversight. The boards draw one raised paper: a sheet, a card and a
+    // menu are all #FCF5EA, and what separates a menu from the card under
+    // it is its shadow and its edge, not a fourth tone. A paler step
+    // invented to keep the ramp four deep came out 1.05:1 from pure
+    // white, which is the "light mode is just white" complaint this whole
+    // ramp exists to answer.
+    surfaceElevated: Color(0xFFFCF5EA),
+    surfaceSunken: Color(0xFFF0DEC9),
+    selectedSurface: Color(0xFFF8E5D5),
+    highlightSurface: Color(0xFFFCECD4),
+    segmentSelected: Color(0xFFECD3AB),
+    outline: Color(0xFFDFCDB2),
     outlineStrong: Color(0xFF83715A),
     textPrimary: Color(0xFF2A211A),
     textSecondary: Color(0xFF574538),
     textMuted: Color(0xFF6B5849),
-    accent: Color(0xFF9A410C),
+    accent: Color(0xFF933D0E),
     accentPressed: Color(0xFF7C3305),
     onAccent: Color(0xFFFBF5EA),
     goodAccent: Color(0xFF3F5F2E),
@@ -101,6 +124,13 @@ class HearthColors extends ThemeExtension<HearthColors> {
     surface: Color(0xFF1C1815),
     surfaceElevated: Color(0xFF241F1B),
     surfaceSunken: Color(0xFF0F0D0C),
+    // The three new roles, adapted rather than sampled: the pictures
+    // specify a light appearance, and a cream band on near-black would be
+    // the brightest thing in a dark kitchen. Each is the dark ground
+    // lifted by about the same step its light counterpart is sunk.
+    selectedSurface: Color(0xFF33231B),
+    highlightSurface: Color(0xFF2B2119),
+    segmentSelected: Color(0xFF3A3028),
     outline: Color(0xFF3A322B),
     outlineStrong: Color(0xFF7A6B5C),
     textPrimary: Color(0xFFF6EFE4),
@@ -146,11 +176,16 @@ class HearthColors extends ThemeExtension<HearthColors> {
   /// is the dark theme's lifted amber, because terracotta on cocoa is not a
   /// colour anybody can read.
   factory HearthColors.ink() => const HearthColors(
-    background: Color(0xFF332A22),
-    surface: Color(0xFF3C322A),
-    surfaceElevated: Color(0xFF413730),
-    surfaceSunken: Color(0xFF261F19),
-    outline: Color(0xFF5A4C40),
+    // Measured off A2's summary card: a redder, deeper cocoa than the
+    // brown this was, which read as a dark grey beside the paper.
+    background: Color(0xFF352217),
+    surface: Color(0xFF3F2B1F),
+    surfaceElevated: Color(0xFF473225),
+    surfaceSunken: Color(0xFF281910),
+    selectedSurface: Color(0xFF4A3425),
+    highlightSurface: Color(0xFF422D20),
+    segmentSelected: Color(0xFF4A3425),
+    outline: Color(0xFF5C4535),
     outlineStrong: Color(0xFFA2907E),
     textPrimary: Color(0xFFF6EFE1),
     textSecondary: Color(0xFFDCCDBA),
@@ -178,6 +213,27 @@ class HearthColors extends ThemeExtension<HearthColors> {
   final Color surfaceSunken;
 
   /// Hairline dividers and card borders.
+  /// A row the pane is showing — the desktop library's chosen recipe.
+  ///
+  /// Clay-tinted rather than merely darker, because it is the one surface
+  /// in the app that means "this is the thing you are looking at" and the
+  /// accent bar down its edge should look like it belongs to the fill.
+  final Color selectedSurface;
+
+  /// Today, in a list of days.
+  ///
+  /// Quieter and yellower than [selectedSurface]: nobody chose today, it
+  /// simply is today, and a band as loud as a selection would read as one.
+  final Color highlightSurface;
+
+  /// The chosen half of a segmented control — Meals over Nutrition,
+  /// Remaining over All.
+  ///
+  /// A tan, not the accent. Filled clay is reserved for the actions that
+  /// are actually filled in the panels; a segment is a position, not a
+  /// thing to press next.
+  final Color segmentSelected;
+
   final Color outline;
 
   /// Borders that need to be seen: focused fields, selected chips.
@@ -238,6 +294,9 @@ class HearthColors extends ThemeExtension<HearthColors> {
     Color? outlineStrong,
     Color? textPrimary,
     Color? textSecondary,
+    Color? selectedSurface,
+    Color? highlightSurface,
+    Color? segmentSelected,
     Color? textMuted,
     Color? accent,
     Color? accentPressed,
@@ -256,6 +315,9 @@ class HearthColors extends ThemeExtension<HearthColors> {
     outlineStrong: outlineStrong ?? this.outlineStrong,
     textPrimary: textPrimary ?? this.textPrimary,
     textSecondary: textSecondary ?? this.textSecondary,
+    selectedSurface: selectedSurface ?? this.selectedSurface,
+    highlightSurface: highlightSurface ?? this.highlightSurface,
+    segmentSelected: segmentSelected ?? this.segmentSelected,
     textMuted: textMuted ?? this.textMuted,
     accent: accent ?? this.accent,
     accentPressed: accentPressed ?? this.accentPressed,
@@ -279,6 +341,13 @@ class HearthColors extends ThemeExtension<HearthColors> {
       outlineStrong: Color.lerp(outlineStrong, other.outlineStrong, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
+      highlightSurface: Color.lerp(
+        highlightSurface,
+        other.highlightSurface,
+        t,
+      )!,
+      segmentSelected: Color.lerp(segmentSelected, other.segmentSelected, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,

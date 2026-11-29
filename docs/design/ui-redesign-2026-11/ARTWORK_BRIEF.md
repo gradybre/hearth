@@ -126,7 +126,7 @@ catching on the paper, exactly as asked. Delivered at 1024 and halved to
 
 150 drawings.
 
-- `pot-pie` — pot pie, chicken pie, steak pie, shepherds pie, cottage pie
+- `pot-pie` — pot pie, pie, pies, chicken pie, steak pie, shepherds pie, cottage pie
 - `stew-pot` — stew, casserole, braise, braised, pot roast, hotpot, ragout
 - `chilli-bowl` — chilli, chili, con carne
 - `curry-bowl` — curry, korma, tikka masala, vindaloo, rogan josh, dhansak, dal, dahl
@@ -143,7 +143,7 @@ catching on the paper, exactly as asked. Delivered at 1024 and halved to
 - `soup-bowl` — soup, broth, bisque, chowder, consomme, minestrone, gazpacho
 - `salad-bowl` — salad, slaw, coleslaw, tabbouleh, caesar
 - `sandwich` — sandwich, sarnie, panini, toastie, club, blt, reuben
-- `burger` — burger, cheeseburger, patty, sliders
+- `burger` — burger, burgers, cheeseburger, hamburger, beefburger, steakburger, smashburger, patty, sliders
 - `hot-dog` — hot dog, hotdog, bratwurst in a bun
 - `wrap` — wrap, burrito, shawarma, gyro, kebab wrap, quesadilla
 - `taco` — taco, tacos, tostada, enchilada, fajita, fajitas

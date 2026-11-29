@@ -978,12 +978,14 @@ Future<HearthDatabase> _openMenu(
     await tester.tap(find.text('Plan').last);
     await pumpFrames(tester);
     await _tap(tester, find.byTooltip('Add to dinner').first);
+    // At the foot of the sheet now, as a row with the favorites —
+    // C1 draws both ways out of the recents the same way.
     await _tap(
       tester,
       find.text(
         calendarDaysBetween(DateTime.now(), mealDate) > 0
             ? 'Plan a restaurant meal'
-            : 'Ate out — build it from a menu',
+            : 'Restaurant meal',
       ),
     );
   }
@@ -998,12 +1000,37 @@ Future<void> _reveal(
   double scrollBy = 200,
 }) async {
   if (target.hitTestable().evaluate().isNotEmpty) return;
-  final Finder scrollable = find
-      .descendant(
-        of: find.byType(ListView).last,
-        matching: find.byType(Scrollable),
-      )
-      .first;
+  // The last Scrollable on screen, whatever kind it is.
+  //
+  // This used to ask for the last ListView and scroll inside that, which
+  // held only by luck: the recipe library is a CustomScrollView and has
+  // no ListView at all, and every step of this walk that crosses the
+  // library happened to have its target already on screen. A single point
+  // of extra heading on a 320pt phone at three times the text pushed
+  // "Add" below the fold, and the helper died on `No element` — in a
+  // library test, about a restaurant portion, with nothing in the message
+  // pointing at either.
+  // The last ListView where there is one — every sheet in this walk is
+  // one, and its Scrollable is the one that moves the sheet's content
+  // rather than the page behind it. Where there is none, the last
+  // Scrollable on screen.
+  final bool hasListView = find.byType(ListView).evaluate().isNotEmpty;
+  final Iterable<Element> scrollables = find.byType(Scrollable).evaluate();
+  expect(
+    hasListView || scrollables.isNotEmpty,
+    isTrue,
+    reason:
+        'Nothing to scroll, and the target is not on screen. The screen '
+        'under test is not the one this walk expects.',
+  );
+  final Finder scrollable = hasListView
+      ? find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first
+      : find.byType(Scrollable).at(scrollables.length - 1);
   await tester.scrollUntilVisible(
     target,
     scrollBy,

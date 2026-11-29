@@ -609,3 +609,75 @@ Future<void> scrollPastFold(WidgetTester tester, {double by = 300}) async {
   await tester.drag(scroller, Offset(0, -by));
   await pumpFrames(tester, frames: 6);
 }
+
+/// Open the recipe reader's nutrition disclosure.
+///
+/// The reader ends on "Nutrition per serving ›" and opens closed, which
+/// is what board B draws — so every test that wants the figures has to
+/// say so, the same way a person does. Nothing moved out of the summary;
+/// it is one tap further down than it used to be.
+///
+/// A no-op where the row is not on the screen, so a walk that does not
+/// reach the reader can call it without knowing.
+Future<void> openNutritionDetails(WidgetTester tester) async {
+  final Finder header = find.textContaining(
+    RegExp(r'^Nutrition (per serving|for the whole dish)$'),
+  );
+  // It is the last thing in the reader, so on a phone it is usually
+  // below the fold and not built at all — a finder would report it
+  // missing and a helper that gave up there would leave every caller
+  // hunting for figures that are one scroll away.
+  if (header.evaluate().isEmpty) {
+    // A vertical one. At three times the text the reader grows
+    // horizontally scrolling strips — the scale multipliers, for one —
+    // and the first Scrollable in the tree is not always the page.
+    final Finder scrollable = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    if (scrollable.evaluate().isEmpty) return;
+    try {
+      // The innermost one, which is the reader's own list rather than a
+      // page scrolling it — the same choice the large-text helpers in
+      // this repository already make.
+      await tester.scrollUntilVisible(
+        header,
+        300,
+        scrollable: scrollable.last,
+        maxScrolls: 60,
+      );
+    } on StateError {
+      // A recipe with no ingredients has no nutrition to disclose, and
+      // scrolling to the end of its reader looking for one is not a
+      // failure — it is this helper being called by a walk that does not
+      // know whether the row is there. Callers that need the figures
+      // assert on the figures.
+      return;
+    }
+    await pumpFrames(tester);
+  }
+  if (header.evaluate().isEmpty) return;
+  await tester.ensureVisible(header.first);
+  await pumpFrames(tester);
+  await tester.tap(header.first);
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Open the day summary's nutrition disclosure.
+///
+/// Board A2 collapsed the card to a headline, a bar, the totals line and
+/// a way to the rest — so the macros, the minor nutrients and where the
+/// targets came from are one tap down rather than spread under it. Every
+/// test that reads those figures opens the card the way a person does.
+///
+/// A no-op where the row is not on screen: the compact layout, which
+/// gives up the headline at small sizes and large text, still shows all
+/// of it inline and has no disclosure to open.
+Future<void> openDayNutrition(WidgetTester tester) async {
+  final Finder header = find.text('Nutrition details');
+  if (header.evaluate().isEmpty) return;
+  await tester.ensureVisible(header.first);
+  await pumpFrames(tester);
+  await tester.tap(header.first);
+  await pumpFrames(tester, frames: 12);
+}

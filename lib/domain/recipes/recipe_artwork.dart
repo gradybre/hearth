@@ -49,6 +49,29 @@ List<String> recipeWords(String text) => text
     .where((String w) => w.isNotEmpty)
     .toList(growable: false);
 
+/// The words before the dish stops being named and starts being described.
+///
+/// "Beefburger with onions" is a burger, not an onion — but both are one
+/// word in the title, so they tie on length and on score and registry
+/// order picks the winner. Which is how the onion was winning.
+///
+/// Only three markers, and deliberately not the obvious ones. "With",
+/// "served" and "topped" introduce an accompaniment in a dish name and
+/// almost nothing else does. **A comma and "and" do not**: "Chicken,
+/// leek and mushroom pie" is a pie, and cutting at either would make it
+/// a chicken. The head of that title is the whole of it, which is the
+/// right answer here even though the head noun is at the end.
+///
+/// So this is not a parser and does not pretend to be. It finds the
+/// point where a title hands over to its side dish, and leaves every
+/// title with no such point exactly as it was.
+const Set<String> _accompaniment = <String>{'with', 'served', 'topped'};
+
+List<String> _head(List<String> titleWords) {
+  final int cut = titleWords.indexWhere(_accompaniment.contains);
+  return cut <= 0 ? titleWords : titleWords.sublist(0, cut);
+}
+
 /// Which drawing a recipe should wear, or null when nothing fits.
 ///
 /// Null is a real answer and the common one early on: a household's first
@@ -62,7 +85,15 @@ List<String> recipeWords(String text) => text
 /// cooked; the title says what it is. So a drawing named in the title beats
 /// one named only in a tag or a cuisine, however long the phrase.
 ///
-/// **Then the longest phrase, and only then the most hits.** "Sweet potato
+/// **Then the head of the title, before any side dish.** "Beefburger
+/// with onions" names two drawings and means the first; see [_head] for
+/// why the rule is three words long and not a grammar.
+///
+/// **Then the longest phrase, then the one furthest along the head, and
+/// only then the most hits.** English noun phrases put the head last:
+/// "Chicken, leek and mushroom pie" is a pie, and the three things in
+/// it are what is in it. Length comes first all the same, because
+/// "Sweet potato mash" is a sweet potato and "mash" is further along. "Sweet potato
 /// mash" says potato twice over — "potato" and "mash" both point at the
 /// potato drawing — and says "sweet potato" once; counting hits gives the
 /// wrong one. A two-word phrase is a more specific claim than two one-word
@@ -81,6 +112,7 @@ String? pickRecipeArtwork({
   String? cuisine,
 }) {
   final List<String> titleWords = recipeWords(title);
+  final List<String> headWords = _head(titleWords);
   final List<String> otherWords = <String>[
     for (final String tag in tags) ...recipeWords(tag),
     if (cuisine != null) ...recipeWords(cuisine),
@@ -88,13 +120,17 @@ String? pickRecipeArtwork({
 
   String? best;
   bool bestTitled = false;
+  bool bestHeaded = false;
   int bestScore = 0;
   int bestLength = 0;
+  int bestLatest = 0;
 
   for (final RecipeArtwork art in kRecipeArtwork) {
     int score = 0;
     int longest = 0;
+    int latest = 0;
     bool titled = false;
+    bool headed = false;
     for (final String keyword in art.keywords) {
       final List<String> phrase = recipeWords(keyword);
       if (phrase.isEmpty) continue;
@@ -103,22 +139,52 @@ String? pickRecipeArtwork({
       if (!inTitle && !inOther) continue;
       score += inTitle ? 3 : 2;
       if (inTitle) titled = true;
+      final int end = _endsAt(headWords, phrase);
+      if (end >= 0) {
+        headed = true;
+        if (end > latest) latest = end;
+      }
       if (phrase.length > longest) longest = phrase.length;
     }
     if (score == 0) continue;
     final bool better =
         (titled && !bestTitled) ||
         (titled == bestTitled &&
-            (longest > bestLength ||
-                (longest == bestLength && score > bestScore)));
+            ((headed && !bestHeaded) ||
+                (headed == bestHeaded &&
+                    (longest > bestLength ||
+                        (longest == bestLength &&
+                            (latest > bestLatest ||
+                                (latest == bestLatest &&
+                                    score > bestScore)))))));
     if (better) {
       best = art.id;
       bestTitled = titled;
+      bestHeaded = headed;
       bestScore = score;
       bestLength = longest;
+      bestLatest = latest;
     }
   }
   return best;
+}
+
+/// Where [phrase] ends inside [words], or -1 when it is not there.
+///
+/// The last match, not the first: "pie" in "Chicken, leek and mushroom
+/// pie" is the thing, and how far along it sits is what says so.
+int _endsAt(List<String> words, List<String> phrase) {
+  for (int i = words.length - phrase.length; i >= 0; i--) {
+    bool all = true;
+    for (int j = 0; j < phrase.length; j++) {
+      if (!_sameWord(words[i + j], phrase[j])) {
+        all = false;
+        break;
+      }
+    }
+    if (all) return i + phrase.length;
+  }
+  return -1;
 }
 
 bool _contains(List<String> words, List<String> phrase) {
@@ -161,7 +227,17 @@ RecipeArtwork _a(String id, String keywords) => RecipeArtwork(
 /// the recipe's own sketch — so the list can run ahead of the artist.
 final List<RecipeArtwork> kRecipeArtwork = <RecipeArtwork>[
   // ---- Composed dishes, which are what most titles name -----------------
-  _a('pot-pie', 'pot pie, chicken pie, steak pie, shepherds pie, cottage pie'),
+  // Bare "pie" lands here, on the savoury one. It was in neither
+  // entry because it is ambiguous and whichever came first in the
+  // registry would have won it; now that the head of the title
+  // outranks what is in it, a specific sweet pie still goes to the
+  // slice on its two-word keyword and an unqualified one — which in
+  // a household's library is nearly always a dinner — comes here.
+  _a(
+    'pot-pie',
+    'pot pie, pie, pies, chicken pie, steak pie, shepherds pie, '
+        'cottage pie',
+  ),
   _a('stew-pot', 'stew, casserole, braise, braised, pot roast, hotpot, ragout'),
   _a('chilli-bowl', 'chilli, chili, con carne'),
   _a(
@@ -190,7 +266,15 @@ final List<RecipeArtwork> kRecipeArtwork = <RecipeArtwork>[
   ),
   _a('salad-bowl', 'salad, slaw, coleslaw, tabbouleh, caesar'),
   _a('sandwich', 'sandwich, sarnie, panini, toastie, club, blt, reuben'),
-  _a('burger', 'burger, cheeseburger, patty, sliders'),
+  // The compounds are spelled out because the match is on whole
+  // words, which is what stops "pear" being found inside "appear".
+  // Brendan's own "Double Steakburger" wore the fallback sketch for
+  // exactly this reason: the drawing exists and nothing asked for it.
+  _a(
+    'burger',
+    'burger, burgers, cheeseburger, hamburger, beefburger, '
+        'steakburger, smashburger, patty, sliders',
+  ),
   _a('hot-dog', 'hot dog, hotdog, bratwurst in a bun'),
   _a('wrap', 'wrap, burrito, shawarma, gyro, kebab wrap, quesadilla'),
   _a('taco', 'taco, tacos, tostada, enchilada, fajita, fajitas'),

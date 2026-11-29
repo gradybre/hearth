@@ -175,6 +175,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await openDinner(tester);
+    await openNutritionDetails(tester);
     expect(find.text('Nutrition not available yet'), findsOneWidget);
     expect(find.text('0'), findsNothing);
     expect(find.textContaining('not matched to a food'), findsOneWidget);

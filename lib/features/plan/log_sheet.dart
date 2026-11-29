@@ -10,6 +10,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/theme/hearth_typography.dart';
 import '../../data/local/preference_store.dart';
 import '../../domain/foods/eatable_foods.dart';
 import '../../domain/foods/usual_order_projection.dart';
@@ -104,6 +105,13 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       GlobalKey<_PortionStepperState>();
   PlanRefType? _scope;
   bool _allRecents = false;
+
+  /// The sheet showing every favorite instead of the recents.
+  ///
+  /// Board C1 puts "Favorites" at the foot of the sheet with a chevron,
+  /// not four of them inline above the recents — four was however many
+  /// fitted, and the rest were unreachable from here at all.
+  bool _favoritesOnly = false;
 
   /// What the user is about to log: a recipe, a food, or the entry they opened.
   Recipe? _recipe;
@@ -465,6 +473,17 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// "Today" and "Yesterday" rather than a date to work out; a weekday and a
   /// date for anything further off, because "Thursday" alone is two different
   /// Thursdays.
+  /// "lunches", "breakfasts" — the slot as a heading over several of them.
+  ///
+  /// Board C1 writes "Recent lunches". The slot labels are singular
+  /// nouns and every one of them takes a plain -s, which is why this is
+  /// four lines rather than a map: "Snacks" is already plural and is the
+  /// one the -s would spoil.
+  static String _pluralSlot(MealSlot slot) {
+    final String label = slot.label.toLowerCase();
+    return label.endsWith('s') ? label : '${label}s';
+  }
+
   String _when([int? delta]) => switch (delta ?? _daysFromToday) {
     0 => 'Today',
     -1 => 'Yesterday',
@@ -1601,17 +1620,21 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         : const <RecentLog>[];
     final Set<String> favorites =
         ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{};
-    final List<Recipe> favoriteRecipes =
-        needle.isEmpty && _scope != PlanRefType.food
+    // All of them when the sheet is showing favorites, because that is
+    // what the list is now. None of them otherwise: they are behind the
+    // link at the foot of the sheet.
+    final List<Recipe> favoriteRecipes = _favoritesOnly
         ? recipes.values
               .where((Recipe r) => favorites.contains(r.id))
-              .take(4)
               .toList(growable: false)
         : const <Recipe>[];
     final Set<String> shownFavorites = favoriteRecipes
         .map((Recipe r) => r.id)
         .toSet();
-    final List<Recipe> matchingRecipes = _scope == PlanRefType.food
+    // Nothing but the favorites while the sheet is showing them, and
+    // nothing at all behind the library's own headings otherwise.
+    final List<Recipe> matchingRecipes =
+        _favoritesOnly || _scope == PlanRefType.food
         ? const <Recipe>[]
         : recipes.values
               .where(
@@ -1620,7 +1643,8 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                     (needle.isEmpty || r.title.toLowerCase().contains(needle)),
               )
               .toList(growable: false);
-    final List<Food> matchingFoods = _scope == PlanRefType.recipe
+    final List<Food> matchingFoods =
+        _favoritesOnly || _scope == PlanRefType.recipe
         ? const <Food>[]
         : eatableFoods(foods.values)
               .where(
@@ -1628,7 +1652,10 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                     needle.isEmpty || f.name.toLowerCase().contains(needle),
               )
               .toList(growable: false);
+    // Favorites say their own emptiness in their own words, so the
+    // library's "nothing matches" must not say it again underneath.
     final bool nothingLocally =
+        !_favoritesOnly &&
         matchingRecipes.isEmpty &&
         matchingFoods.isEmpty &&
         favoriteRecipes.isEmpty;
@@ -1638,11 +1665,37 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         controller: controller,
         padding: const EdgeInsets.all(HearthSpacing.lg),
         children: <Widget>[
-          Text('Add to this meal', style: context.text.sectionHeader),
+          // The sheet's own close, and the handle above it. A modal
+          // bottom sheet can be dragged away and the system back
+          // closes it, but board C1 draws a cross and neither of those
+          // is visible to somebody looking for one.
+          _SheetHeader(onClose: () => Navigator.of(context).pop()),
+          // The meal is in the title, as C1 writes it — "Log lunch",
+          // not "Add to this meal" above a line saying which. The day
+          // moves to the line below, named in full: "Today" alone does
+          // not say which day it is when the sheet was opened from one
+          // that is not this one.
+          Text(
+            '${_defaultsToPlan ? 'Plan' : 'Log'} '
+            '${widget.slot.label.toLowerCase()}',
+            // C1's size at ordinary text, and the section header past
+            // the reflow threshold. 45 points is 135 at three times the
+            // setting, which wrapped "Log breakfast" over two lines and
+            // put the search field this sheet exists for off the bottom
+            // of a 320-point phone — the same trade the day's headline
+            // makes, for the same reason (§6.3).
+            style:
+                MediaQuery.textScalerOf(context).scale(16) > 20 ||
+                    MediaQuery.sizeOf(context).width < 372
+                ? context.text.sectionHeader
+                : context.text.screenTitle,
+          ),
           const SizedBox(height: HearthSpacing.xs),
           Text(
-            '${widget.slot.label} · ${_when()}',
-            style: context.text.metadata.copyWith(color: colors.textMuted),
+            _daysFromToday.abs() <= 1
+                ? '${_when()} · ${longDate(widget.date)}'
+                : longDate(widget.date),
+            style: context.text.body.copyWith(color: colors.textMuted),
           ),
           const SizedBox(height: HearthSpacing.md),
           TextField(
@@ -1659,83 +1712,68 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               prefixIcon: Icon(Icons.search, color: colors.textMuted),
             ),
           ),
-          const SizedBox(height: HearthSpacing.sm),
-          Wrap(
-            spacing: HearthSpacing.sm,
-            runSpacing: HearthSpacing.xs,
-            children: <Widget>[
-              for (final ({PlanRefType? type, String label}) scope
-                  in <({PlanRefType? type, String label})>[
-                    (type: null, label: 'All'),
-                    (type: PlanRefType.food, label: 'Foods'),
-                    (type: PlanRefType.recipe, label: 'Recipes'),
-                  ])
-                ChoiceChip(
-                  label: Text(scope.label),
-                  selected: _scope == scope.type,
-                  onSelected: (_) {
-                    setState(() => _scope = scope.type);
-                    if (_scope != PlanRefType.recipe) {
-                      ref
-                          .read(foodSearchProvider.notifier)
-                          .search(_search.text);
-                    }
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: HearthSpacing.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                context.push('/recipe/eat-out', extra: _openingIntent);
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: colors.textSecondary,
-              ),
-              icon: const Icon(Icons.storefront, size: 18),
-              label: Text(
-                _defaultsToPlan
-                    ? 'Plan a restaurant meal'
-                    : 'Ate out — build it from a menu',
-              ),
+          // Only once there is something to narrow. Board C1's sheet
+          // at rest is a search field and the recents under it; three
+          // chips above an untouched list are filtering nothing.
+          if (needle.isNotEmpty) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            Wrap(
+              spacing: HearthSpacing.sm,
+              runSpacing: HearthSpacing.xs,
+              children: <Widget>[
+                for (final ({PlanRefType? type, String label}) scope
+                    in <({PlanRefType? type, String label})>[
+                      (type: null, label: 'All'),
+                      (type: PlanRefType.food, label: 'Foods'),
+                      (type: PlanRefType.recipe, label: 'Recipes'),
+                    ])
+                  ChoiceChip(
+                    label: Text(scope.label),
+                    selected: _scope == scope.type,
+                    onSelected: (_) {
+                      setState(() => _scope = scope.type);
+                      if (_scope != PlanRefType.recipe) {
+                        ref
+                            .read(foodSearchProvider.notifier)
+                            .search(_search.text);
+                      }
+                    },
+                  ),
+              ],
             ),
-          ),
-          if (favoriteRecipes.isNotEmpty) ...<Widget>[
-            const _GroupLabel(text: 'Favorites'),
+          ],
+          if (_favoritesOnly) ...<Widget>[
+            _SheetSection(
+              title: 'Favorites',
+              onBack: () => setState(() => _favoritesOnly = false),
+            ),
+            if (favoriteRecipes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: HearthSpacing.md),
+                child: Text(
+                  'Nothing is a favorite yet. The heart on a recipe puts '
+                  'it here.',
+                  style: context.text.body.copyWith(color: colors.textMuted),
+                ),
+              ),
             for (final Recipe recipe in favoriteRecipes)
               _PickRow(
                 title: recipe.title,
                 subtitle: 'Review portion',
                 onTap: () => setState(() => _recipe = recipe),
               ),
-          ],
-          if (needle.isEmpty) ...<Widget>[
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                _GroupLabel(
-                  text: _allRecents ? 'Recent' : '${widget.slot.label} first',
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _allRecents = !_allRecents),
-                  child: Text(
-                    _allRecents ? '${widget.slot.label} first' : 'All recents',
-                  ),
-                ),
-              ],
+          ] else if (needle.isEmpty) ...<Widget>[
+            _SheetSection(
+              title: _allRecents
+                  ? 'Recent meals'
+                  : 'Recent ${_pluralSlot(widget.slot)}',
             ),
             if (recents.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: HearthSpacing.md),
                 child: Text(
                   'Your recent meals will appear here.',
-                  style: context.text.metadata.copyWith(
-                    color: colors.textMuted,
-                  ),
+                  style: context.text.body.copyWith(color: colors.textMuted),
                 ),
               ),
             for (final RecentLog recent in recents)
@@ -1755,6 +1793,40 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                     ? null
                     : () => _reviewRecent(recent, foods, recipes),
               ),
+            // Under the list rather than beside the heading. C1 draws
+            // the heading with nothing on its right, and this is a
+            // question you ask after reading what is there — "none of
+            // these, what else have I eaten?"
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _allRecents = !_allRecents),
+                child: Text(
+                  _allRecents
+                      ? 'Only recent ${_pluralSlot(widget.slot)}'
+                      : 'Recents from every meal',
+                ),
+              ),
+            ),
+            // The two ways out of the recents, at the foot of the
+            // sheet where C1 puts them: everything saved that is a
+            // favorite, and a meal that was not cooked here at all.
+            const SizedBox(height: HearthSpacing.sm),
+            _SheetLink(
+              icon: Icons.star_outline,
+              label: 'Favorites',
+              onTap: () => setState(() => _favoritesOnly = true),
+            ),
+            _SheetLink(
+              icon: Icons.restaurant_menu,
+              label: _defaultsToPlan
+                  ? 'Plan a restaurant meal'
+                  : 'Restaurant meal',
+              onTap: () {
+                Navigator.of(context).pop();
+                context.push('/recipe/eat-out', extra: _openingIntent);
+              },
+            ),
           ],
           if (matchingRecipes.isNotEmpty)
             const _GroupLabel(text: 'Your recipes'),
@@ -2072,6 +2144,143 @@ class _PortionStepperState extends State<_PortionStepper> {
   }
 }
 
+/// The grab handle and the close, above everything else on the sheet.
+///
+/// A modal bottom sheet already closes by dragging it down or by the
+/// system back gesture, and neither of those is visible to somebody
+/// looking for a way out. Board C1 draws both marks.
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Column(
+      children: <Widget>[
+        Center(
+          child: Container(
+            width: 44,
+            height: 5,
+            decoration: BoxDecoration(
+              color: colors.outline,
+              borderRadius: BorderRadius.circular(HearthRadius.sm),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: IconButton(
+            onPressed: onClose,
+            tooltip: 'Close',
+            icon: const Icon(Icons.close),
+            constraints: const BoxConstraints(
+              minWidth: HearthTouch.minTarget,
+              minHeight: HearthTouch.minTarget,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A heading over a group on the sheet, with the rule C1 draws under it.
+///
+/// Serif, and a size up from [_GroupLabel]: C1's "Recent lunches" leads
+/// the list the way a section heading leads a screen, where the library
+/// groups further down are labels on a pile.
+class _SheetSection extends StatelessWidget {
+  const _SheetSection({required this.title, this.onBack});
+
+  final String title;
+
+  /// Present when this group replaced the sheet's own list, so there is
+  /// something to come back to.
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: HearthSpacing.md,
+        bottom: HearthSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              if (onBack != null)
+                IconButton(
+                  onPressed: onBack,
+                  tooltip: 'Back to recent meals',
+                  icon: const Icon(Icons.chevron_left),
+                  constraints: const BoxConstraints(
+                    minWidth: HearthTouch.minTarget,
+                    minHeight: HearthTouch.minTarget,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+              Expanded(child: Text(title, style: context.text.dialogTitle)),
+            ],
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          Divider(height: 1, thickness: 1, color: colors.outline),
+        ],
+      ),
+    );
+  }
+}
+
+/// A way out of the recents, at the foot of the sheet (board C1).
+///
+/// An icon, a word and a chevron — the same row twice, so Favorites and
+/// a restaurant meal read as two of a kind rather than as a link and a
+/// button that happen to sit together.
+class _SheetLink extends StatelessWidget {
+  const _SheetLink({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.outline)),
+          ),
+          constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+          padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 22, color: colors.textSecondary),
+              const SizedBox(width: HearthSpacing.md),
+              Expanded(child: Text(label, style: context.text.body)),
+              Icon(Icons.chevron_right, size: 20, color: colors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GroupLabel extends StatelessWidget {
   const _GroupLabel({required this.text});
 
@@ -2144,11 +2353,17 @@ class _PickRow extends StatelessWidget {
   }
 }
 
-/// A one-tap repeat of something logged recently.
+/// A one-tap repeat of something logged recently (board C1).
 ///
-/// The whole point is that this is a single tap: no picker, no portion
-/// dialog, no confirmation. The portion comes from last time, and it is
-/// editable afterwards from the day view like any other entry.
+/// A row on the sheet rather than a card on it: the dish, what the
+/// portion was last time, a way to change it, and a filled button that
+/// does the thing. The tinted box with a replay glyph said the same
+/// four things in a shape.
+///
+/// **The button is the control, and the row is not.** Both were
+/// tappable before, which gave a screen reader two nodes for one
+/// action and gave anyone scrolling a list of hit targets the width of
+/// the sheet. "Log" is one tap either way, which is the whole promise.
 class _RecentRow extends StatelessWidget {
   const _RecentRow({
     required this.recent,
@@ -2167,69 +2382,86 @@ class _RecentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
+    final HearthTextStyles text = context.text;
     final String portion =
         '${writeAmount(recent.servings)} ${servingLabel == null ? (recent.servings == 1 ? 'serving' : 'servings') : '× $servingLabel'}';
-    final String action = planning ? 'add to plan' : 'log again';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-      child: Material(
-        color: colors.surfaceSunken,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(HearthRadius.md),
-          side: BorderSide(color: colors.outline),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: '${recent.label}. $action, $portion.',
-                onTap: onTap,
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.circular(HearthRadius.md),
-                  child: Padding(
-                    padding: const EdgeInsets.all(HearthSpacing.md),
-                    child: Row(
-                      children: <Widget>[
-                        Icon(
-                          planning ? Icons.event_outlined : Icons.replay,
-                          size: 18,
-                          color: colors.accent,
+    final String action = planning ? 'Plan' : 'Log';
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(recent.label, style: text.listTitle),
+                const SizedBox(height: HearthSpacing.xxs),
+                Text(
+                  // C1's words. "log again · 1 serving" named the
+                  // action twice over, once here and once on a button
+                  // beside it.
+                  '$portion · same as last time',
+                  style: text.body.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: HearthSpacing.xxs),
+                // Named with the dish, like every other control on this
+                // sheet: three rows of "Edit portion" say which portion
+                // only by where they sit, which is no answer at all to
+                // a pointer hovering over one of them.
+                Tooltip(
+                  message: 'Edit ${recent.label} portion',
+                  child: Semantics(
+                    button: true,
+                    label: 'Edit ${recent.label} portion',
+                    onTap: onReview,
+                    excludeSemantics: true,
+                    child: InkWell(
+                      onTap: onReview,
+                      excludeFromSemantics: true,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: HearthTouch.minTarget,
                         ),
-                        const SizedBox(width: HearthSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                recent.label,
-                                style: context.text.ingredient,
-                              ),
-                              const SizedBox(height: HearthSpacing.xxs),
-                              Text(
-                                '$action · $portion',
-                                style: context.text.metadata.copyWith(
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                            ],
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Edit portion',
+                            style: text.body.copyWith(
+                              color: colors.accent,
+                              decoration: TextDecoration.underline,
+                              decorationColor: colors.accent,
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.md),
+          Padding(
+            padding: const EdgeInsets.only(top: HearthSpacing.xs),
+            child: Tooltip(
+              message: '$action ${recent.label}',
+              child: FilledButton(
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, HearthTouch.androidTarget),
+                ),
+                child: Text(
+                  action,
+                  semanticsLabel: '$action ${recent.label}, $portion',
+                ),
               ),
             ),
-            IconButton(
-              tooltip: 'Review ${recent.label} portion',
-              onPressed: onReview,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

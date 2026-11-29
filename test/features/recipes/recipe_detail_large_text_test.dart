@@ -14,25 +14,29 @@ import '../../support/fixtures.dart';
 Future<void> _reach(WidgetTester tester, String text) async {
   final Finder matches = find.text(text);
   if (matches.evaluate().isEmpty) {
-    final ScrollableState scrollable = tester.state(
-      find
-          .byWidgetPredicate(
-            (Widget w) =>
-                w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last,
-    );
+    // The innermost vertical scrollable: when a sheet is up it is the
+    // sheet's own list, and scrolling the page behind it would move
+    // nothing. (`.first` is the page, and choosing it here broke
+    // reaching Cancel inside the shopping sheet.)
+    final Finder page = find
+        .byWidgetPredicate(
+          (Widget w) =>
+              w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .last;
+    final ScrollableState scrollable = tester.state(page);
     scrollable.position.jumpTo(0);
     await pumpFrames(tester);
+    // 400 a step, not 160. Nutrition is the last thing in the reader
+    // now rather than the second, and at three times the text on a 320pt
+    // phone the page above it is several thousand points long — fifty
+    // steps of 160 stopped short of the bottom and reported the control
+    // missing.
     await tester.scrollUntilVisible(
       matches,
-      160,
-      scrollable: find
-          .byWidgetPredicate(
-            (Widget w) =>
-                w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last,
+      400,
+      scrollable: page,
+      maxScrolls: 200,
     );
   }
   final Finder finder = matches.last;
@@ -99,17 +103,32 @@ void main() {
         await _reach(tester, 'Plan');
         await _press(tester, 'Shop');
         await _press(tester, 'Cancel');
-        await _press(tester, 'Whole dish');
-        await _reach(
-          tester,
-          '4 servings · 200 kcal each · 800 kcal whole dish',
-        );
-        await _press(tester, 'Per serving');
+        // Scale first, then read. The walk used to open nutrition, read
+        // both bases, scale, and read them again — which worked while
+        // the figures sat near the top of the reader. They are the last
+        // thing in it now, behind the disclosure board B ends on, and
+        // the stepper that scales them is a screen above: every scale
+        // sent the page back up to the Ingredients heading and left the
+        // figures unbuilt below. Scaling once and reading afterwards
+        // exercises the same two bases against the same scaled recipe.
         await _press(tester, '2×');
+        await _press(tester, 'Nutrition per serving');
         await _press(tester, 'Whole dish');
         await _reach(
           tester,
           '8 servings · 200 kcal each · 1600 kcal whole dish',
+        );
+        // And back, with the chip itself as the evidence rather than a
+        // figure: "200" is the per-serving calorie count and also a
+        // substring of the whole-dish line above it, so finding it says
+        // less than finding the control that chose it.
+        await _press(tester, 'Per serving');
+        expect(
+          tester
+              .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+              .where((ChoiceChip c) => c.selected)
+              .length,
+          1,
         );
         expect(tester.takeException(), isNull);
       },
@@ -145,6 +164,7 @@ void main() {
         await pumpFrames(tester);
         await _press(tester, stored.title);
         expect(find.text('Yield not set'), findsOneWidget);
+        await openNutritionDetails(tester);
         expect(
           find.text('Set a recipe yield to see nutrition per serving.'),
           findsOneWidget,

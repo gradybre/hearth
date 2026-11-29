@@ -1196,7 +1196,10 @@ List<MealPlanEntry> galleryEntries(DateTime day) => <MealPlanEntry>[
       macros: const Macros(kcal: 100, proteinG: 17, carbG: 6, fatG: 0),
       servings: 1.7,
       capturedAt: day,
-      label: '170 g',
+      // The name the food had when it was logged, which is what a
+      // snapshot label is. It held '170 g' — a portion — and every
+      // render of the day drew a weight where the dish should be.
+      label: 'Greek yogurt, 0%',
     ),
   ),
   const MealPlanEntry(
@@ -1260,7 +1263,7 @@ Map<DateTime, List<MealPlanEntry>> galleryWeek(DateTime today) {
       MealSlot.breakfast,
       'e-b',
       Macros(kcal: 420 * of, proteinG: 32 * of, carbG: 44 * of, fatG: 12 * of),
-      label: '170 g',
+      label: 'Greek yogurt, 0%',
     ),
     logged(
       day,
@@ -1484,7 +1487,7 @@ const List<Scene> scenes = <Scene>[
     name: 'today-without-targets-details',
     target: LaunchTarget.today,
     withTargets: false,
-    taps: <String>['Details'],
+    taps: <String>['Nutrition details'],
   ),
   Scene(
     name: 'log-picker-favorites',

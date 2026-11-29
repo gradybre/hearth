@@ -67,7 +67,7 @@ void main() {
       final SweepTools tools = SweepTools(tester);
       await tools.tab('Plan');
       await tools.reach(find.byTooltip('Add to dinner'));
-      await tools.reach(find.text('Ate out — build it from a menu'));
+      await tools.reach(find.text('Restaurant meal'));
       await tools.reach(find.text('Corner Kitchen'));
       await tools.reach(find.byKey(const Key('usual-customize-saved-usual')));
       await tools.reach(find.text('Lettuce wrap'));

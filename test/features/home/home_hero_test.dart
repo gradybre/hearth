@@ -137,25 +137,32 @@ void main() {
   ) async {
     await pumpHome(tester);
 
-    final Finder footer = find.textContaining('In development');
-    expect(footer, findsOneWidget);
-    final String line = tester.widget<Text>(footer).data!;
+    expect(find.textContaining('In development'), findsOneWidget);
+    final SemanticsHandle handle = tester.ensureSemantics();
     for (final AppSection section in appSections) {
+      // Named in the footer exactly when the room is empty — and named
+      // as a way in, not as a word. A footer that listed a room nobody
+      // could reach would have taken the room away rather than moved
+      // its door.
       expect(
-        line.contains(section.label),
-        !section.isFurnished,
+        find.bySemanticsLabel('${section.label}. In development.'),
+        section.isFurnished ? findsNothing : findsOneWidget,
         reason: section.isFurnished
             ? '${section.label} has something in it'
             : '${section.label} is empty and is not said to be',
       );
     }
+    handle.dispose();
     // Upright, although the templates draw it in italic: the app bundles
     // one roman face per family, so asking for italic asks for a synthesised
     // slant — and at twelve points in the muted tone that is thin enough to
     // fail the §6.3 contrast guideline, which reads the painted pixels
     // rather than the colour it was told to paint with.
     expect(
-      tester.widget<Text>(footer).style?.fontStyle,
+      tester
+          .widget<Text>(find.textContaining('In development'))
+          .style
+          ?.fontStyle,
       isNot(FontStyle.italic),
     );
   });
@@ -170,9 +177,14 @@ void main() {
     for (final AppSection section in appSections) {
       // The hero's link answers to the words printed on it and every row's
       // to the room and its sentence — see `wayIn` in home_screen_test.
+      // A room with nothing in it is a link in the footer now, not a
+      // row: board A1 draws House alone under the hero and names the
+      // other two below it. The way in moved; it did not go.
       final String label = section.id == builtSections.first.id
           ? section.openLabel
-          : section.semanticLabel;
+          : section.isFurnished
+          ? section.semanticLabel
+          : '${section.label}. In development.';
       expect(
         find.bySemanticsLabel(label),
         findsOneWidget,

@@ -22,11 +22,19 @@ Future<void> openStew(
   WidgetTester tester, {
   Recipe? recipe,
   double textScale = 1,
+  Size size = const Size(390, 844),
 }) async {
   final Recipe chosen = recipe ?? stew();
-  await pumpHearthApp(tester, textScale: textScale, recipes: <Recipe>[chosen]);
+  await pumpHearthApp(
+    tester,
+    size: size,
+    textScale: textScale,
+    recipes: <Recipe>[chosen],
+  );
   await pumpFrames(tester);
-  await tester.tap(find.text(chosen.title));
+  // The row, not the reader. On a wide window the pane has already
+  // opened this recipe, so its name is on screen twice.
+  await tester.tap(find.text(chosen.title).first);
   await pumpFrames(tester, frames: 12);
 }
 
@@ -54,7 +62,12 @@ void main() {
       // Three equal outlined buttons made three different jobs look like
       // one choice between three. Cooking is the thing; planning and
       // shopping are errands you run against it.
-      await openStew(tester);
+      //
+      // At board B's own size. Four actions need about 600 points
+      // between them: B's reader is 820 of its 1536 and has the room,
+      // a 1200pt window's reader is 585 after its gutters and does not,
+      // and a phone is nowhere near — see the stacking test below.
+      await openStew(tester, size: const Size(1536, 1024));
 
       expect(
         find.widgetWithText(FilledButton, 'Start cooking'),
@@ -71,9 +84,10 @@ void main() {
       WidgetTester tester,
     ) async {
       // A bare word across the full width of a phone does not read as
-      // something to press. The screen stacks on text size rather than on
-      // width: a three-row footer at 3x leaves almost no recipe to read,
-      // so the actions join the page and become buttons again.
+      // something to press, so where the row cannot fit, the actions are
+      // buttons again. A phone is already too narrow for four of them —
+      // this one turns the text up as well, which is the other way the
+      // row runs out of room.
       // A short name, so the library row it is opened from is still on
       // the screen at three times the text.
       await openStew(

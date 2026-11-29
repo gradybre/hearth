@@ -81,11 +81,16 @@ void main() {
               findsOneWidget,
             );
 
+            // The day's row is three things: an arrow, the date, an
+            // arrow. "Go to today" and "Copy this day to other days"
+            // moved into the date's own menu when board A2 collapsed
+            // the row — so they are measured where they live now, in
+            // the block below, rather than here.
             for (final String tooltip in <String>[
               view == PlanView.day ? 'Previous day' : 'Previous week',
-              view == PlanView.day ? 'Go to today' : 'Go to this week',
+              if (view != PlanView.day) 'Go to this week',
               view == PlanView.day ? 'Next day' : 'Next week',
-              view == PlanView.day ? 'Copy this day to other days' : 'More',
+              if (view != PlanView.day) 'More',
             ]) {
               final Finder button = find.byTooltip(tooltip);
               expect(button.hitTestable(), findsOneWidget);
@@ -95,7 +100,31 @@ void main() {
               expect(bounds.height, greaterThanOrEqualTo(48));
             }
             if (view == PlanView.day) {
-              await tester.tap(find.byTooltip('Copy this day to other days'));
+              // Through the date's menu, which is the way in now. The
+              // target the person actually presses is the date, and it
+              // is held to the same floor as the arrows beside it.
+              final Finder dateButton = find.byKey(
+                const ValueKey<String>('plan-date-label'),
+              );
+              expect(dateButton.hitTestable(), findsOneWidget);
+              _expectInside(tester.getRect(dateButton), viewport);
+
+              // Whichever way this layout offers. At ordinary text the
+              // row is an arrow, the date and an arrow, and the day's
+              // actions are in the date's menu; where the header has
+              // given way and stacked them, copy is a button of its
+              // own and a menu would be a step backwards.
+              final Finder copyButton = find.byTooltip(
+                'Copy this day to other days',
+              );
+              if (copyButton.evaluate().isEmpty) {
+                await tester.tap(dateButton);
+                await tester.pumpAndSettle();
+                await tester.tap(find.text('Copy this day to other days'));
+              } else {
+                await tester.tap(copyButton);
+              }
+              await tester.pumpAndSettle();
               expect(copied, <DateTime>[DateTime(2026, 9, 30)]);
             } else {
               await tester.tap(find.byTooltip('More'));
@@ -151,9 +180,24 @@ void main() {
           _expectInside(tester.getRect(find.text(heading)), viewport);
           _expectInside(tester.getRect(find.byKey(_navigationKey)), viewport);
           _expectInside(tester.getRect(find.byKey(_summaryKey)), viewport);
+          // The way to the day's own actions is on screen and can be
+          // pressed. At ordinary text that is the date itself, which
+          // carries the menu board A2's row leaves no room for; where
+          // the header has given way and stacked, the copy button is
+          // still a button of its own.
           expect(
-            find.byTooltip('Copy this day to other days').hitTestable(),
-            findsOneWidget,
+            find
+                    .byKey(const ValueKey<String>('plan-date-label'))
+                    .hitTestable()
+                    .evaluate()
+                    .isNotEmpty ||
+                find
+                    .byTooltip('Copy this day to other days')
+                    .hitTestable()
+                    .evaluate()
+                    .isNotEmpty,
+            isTrue,
+            reason: 'the day has no reachable actions',
           );
         }
         expect(tester.takeException(), isNull);

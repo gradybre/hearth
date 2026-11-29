@@ -72,9 +72,14 @@ void main() {
   testWidgets('the day and the Day/Week control share a line', (
     WidgetTester tester,
   ) async {
-    await pumpHeader(tester);
+    // Today, which is the heading board A2 draws beside the control and
+    // the one this claim is about. A weekday spelled out in full is
+    // twice as wide at the title size, and the pair reflows onto two
+    // lines rather than squeezing — which is the right answer there and
+    // a different test from this one.
+    await pumpHeader(tester, date: DateTime(2026, 10, 7));
 
-    final Rect heading = tester.getRect(find.text('Wednesday'));
+    final Rect heading = tester.getRect(find.text('Today'));
     final Rect control = tester.getRect(
       find.byKey(const ValueKey<String>('plan-view-control')),
     );
@@ -124,17 +129,17 @@ void main() {
     final Rect row = navigationRow(tester);
     final Rect previous = tester.getRect(find.byTooltip('Previous day'));
     final Rect next = tester.getRect(find.byTooltip('Next day'));
-    final Rect today = tester.getRect(find.byTooltip('Go to today'));
-    final Rect copy = tester.getRect(
-      find.byTooltip('Copy this day to other days'),
-    );
 
     expect(previous.left, row.left);
     expect(next.right, row.right);
-    for (final Rect between in <Rect>[today, copy, dateLabel(tester)]) {
-      expect(between.left, greaterThanOrEqualTo(previous.right));
-      expect(between.right, lessThanOrEqualTo(next.left));
-    }
+    // Nothing else on the row. "Go to today" and "Copy this day to
+    // other days" were two more glyphs on it and are in the date's own
+    // menu now — board A2 draws an arrow, the date and an arrow.
+    expect(find.byTooltip('Go to today'), findsNothing);
+    expect(find.byTooltip('Copy this day to other days'), findsNothing);
+    final Rect date = dateLabel(tester);
+    expect(date.left, greaterThanOrEqualTo(previous.right));
+    expect(date.right, lessThanOrEqualTo(next.left));
   });
 
   testWidgets('at three times the text the stepper gives way', (
@@ -181,12 +186,26 @@ void main() {
     await pumpFrames(tester, frames: 12);
     expect(find.byType(SegmentedButton<PlanView>), findsOneWidget);
 
-    await scrollPastFold(tester, by: 900);
+    final double before = tester
+        .getRect(find.byType(SegmentedButton<PlanView>))
+        .top;
+    await scrollPastFold(tester, by: 200);
 
-    expect(
-      find.byType(SegmentedButton<PlanView>),
-      findsNothing,
-      reason: 'the control stayed behind while the header scrolled away',
-    );
+    // Either it has gone off the top, or it is higher than it was.
+    // Both are the same fact; which one happens depends on how long
+    // the day under it is, and the day changes shape every time this
+    // screen is redrawn. What is ruled out is the thing that was
+    // wrong: a band pinned over the page, which after this scroll
+    // would still be here, at exactly the height it started.
+    final Finder segmented = find.byType(SegmentedButton<PlanView>);
+    if (segmented.evaluate().isEmpty) {
+      expect(find.byTooltip('Previous day'), findsNothing);
+    } else {
+      expect(
+        tester.getRect(segmented).top,
+        lessThan(before),
+        reason: 'the control stayed behind while the header scrolled away',
+      );
+    }
   });
 }

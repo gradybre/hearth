@@ -25,6 +25,7 @@ import 'collections_sheet.dart';
 import 'cook_along_screen.dart';
 import 'recipe_draft.dart';
 import 'recipe_icon.dart';
+import 'recipe_library_screen.dart';
 import 'recipe_nutrition_receipt.dart';
 import 'recipe_photo.dart';
 import 'recipe_plan_sheet.dart';
@@ -75,25 +76,31 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     final HearthColors colors = context.colors;
     final AsyncValue<Recipe?> recipe = ref.watch(recipeByIdProvider(recipeId));
     final Recipe? available = _availableFrom(recipe);
-    final bool isFavorite =
-        (ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{})
-            .contains(recipeId);
     final Map<String, Food> foods = <String, Food>{
       for (final Food food
           in ref.watch(foodLibraryProvider).value ?? const <Food>[])
         food.id: food,
     };
 
-    // Large controls belong to the scrolling page on a short phone. Keeping
-    // a three-row footer would leave almost no recipe to read at 3x text.
-    final bool actionsInBody = MediaQuery.textScalerOf(context).scale(14) > 21;
+    // In the page, always. Board B draws Start cooking, Plan and Edit
+    // recipe directly under the recipe's name, where they read as things
+    // to do with *this* recipe; a docked footer reads as the screen's
+    // chrome and sat below the fold of attention entirely. It used to be
+    // a footer except at large text, where a three-row bar would have
+    // left almost no recipe to read — that reasoning is now the rule for
+    // every size.
+    //
+    // What still depends on text size is the shape: a row of words with
+    // rules between them, or a stacked column of buttons.
+    final bool stackActions = MediaQuery.textScalerOf(context).scale(14) > 21;
     Widget actions(Recipe original) => _RecipeActions(
       busy: _actionBusy,
       eatenOut: original.isEatenOut,
       onCook: original.allSteps.isEmpty ? null : () => _cook(original),
       onPlan: () => _plan(original),
       onShop: () => _shop(original, foods),
-      stacked: actionsInBody,
+      stacked: stackActions,
+      onEdit: () => context.push('/recipe/$recipeId/edit'),
     );
 
     return Scaffold(
@@ -106,20 +113,12 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         automaticallyImplyLeading: !widget.embedded,
         title: const SizedBox.shrink(),
         actions: <Widget>[
+          // The heart and Edit are not here any more: board B draws the
+          // heart beside the recipe's name and Edit in the row of actions
+          // under it, and drawing either twice is worse than drawing it
+          // in the wrong place. Cookbooks and Duplicate stay — the board
+          // has no bar at all to put them in, so they inherit.
           if (available != null) ...<Widget>[
-            IconButton(
-              icon: Icon(
-                isFavorite ? Icons.favorite : Icons.favorite_border,
-                color: isFavorite ? colors.accent : colors.textMuted,
-              ),
-              tooltip: isFavorite
-                  ? 'Remove from favorites'
-                  : 'Add to favorites',
-              onPressed: () {
-                if (_currentRecipe == null) return;
-                ref.read(collectionRepositoryProvider).toggleFavorite(recipeId);
-              },
-            ),
             IconButton(
               icon: const Icon(Icons.menu_book_outlined),
               tooltip: 'Cookbooks',
@@ -143,14 +142,6 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 );
               },
             ),
-            TextButton(
-              onPressed: () {
-                if (_currentRecipe != null) {
-                  context.push('/recipe/$recipeId/edit');
-                }
-              },
-              child: const Text('Edit'),
-            ),
             const SizedBox(width: HearthSpacing.sm),
           ],
         ],
@@ -171,28 +162,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 foods: foods,
                 target: _target,
                 onScaled: (double? value) => setState(() => _target = value),
-                actions: actionsInBody ? actions(loaded) : null,
+                actions: actions(loaded),
               ),
       ),
       // The recipe screen is pushed above the shell, so it does not get the
       // shell's timer bar. Without this, opening a recipe mid-cook is the one
       // place a running timer would drop out of sight.
-      bottomNavigationBar: Column(
+      bottomNavigationBar: const Column(
         mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (!actionsInBody && available != null)
-            ColoredBox(
-              color: colors.surface,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(HearthSpacing.sm),
-                  child: actions(available),
-                ),
-              ),
-            ),
-          const CookTimerBar(),
-        ],
+        children: <Widget>[CookTimerBar()],
       ),
     );
   }
@@ -542,6 +520,7 @@ class _RecipeActions extends StatelessWidget {
     required this.onCook,
     required this.onPlan,
     required this.onShop,
+    required this.onEdit,
     required this.stacked,
   });
 
@@ -550,7 +529,18 @@ class _RecipeActions extends StatelessWidget {
   final VoidCallback? onCook;
   final VoidCallback onPlan;
   final VoidCallback onShop;
+
+  /// Board B's third action, which used to be a text button in the app
+  /// bar. Editing is a thing you do to this recipe, and it belongs beside
+  /// the other two.
+  final VoidCallback onEdit;
+
   final bool stacked;
+
+  /// Roughly what one action needs on a line of its own, label and mark
+  /// and the rule beside it. Below this times the number of actions the
+  /// row is squeezing rather than laying out.
+  static const double _rowNeeds = 150;
 
   @override
   Widget build(BuildContext context) {
@@ -581,12 +571,44 @@ class _RecipeActions extends StatelessWidget {
       label: 'Shop',
       onPressed: busy ? null : onShop,
     );
+    final Widget edit = _Errand(
+      icon: Icons.edit_outlined,
+      label: 'Edit',
+      onPressed: busy ? null : onEdit,
+    );
 
     final List<Widget> inRow = <Widget>[
       if (canCook) cook,
       plan,
       if (!eatenOut) shop,
+      edit,
     ];
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          _build(context, colors, constraints, cook, plan, shop, inRow),
+    );
+  }
+
+  Widget _build(
+    BuildContext context,
+    HearthColors colors,
+    BoxConstraints constraints,
+    Widget cook,
+    Widget plan,
+    Widget shop,
+    List<Widget> inRow,
+  ) {
+    // The row needs room, and four actions on a phone do not have it.
+    // Board B draws three across a 680pt reader; the same three plus
+    // Edit across 390 squeezed the filled button to the width of its
+    // own padding and set "Start cooking" as four stacked syllables.
+    //
+    // So the shape is chosen by what fits, not only by the text size:
+    // a row where there is width for one, a column of full-width
+    // buttons where there is not.
+    final bool stacked =
+        this.stacked || constraints.maxWidth < _rowNeeds * inRow.length;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -606,13 +628,25 @@ class _RecipeActions extends StatelessWidget {
                 ),
                 onPressed: busy
                     ? null
-                    : (identical(inRow[i], plan) ? onPlan : onShop),
+                    : identical(inRow[i], plan)
+                    ? onPlan
+                    : identical(inRow[i], shop)
+                    ? onShop
+                    : onEdit,
                 icon: Icon(
                   identical(inRow[i], plan)
                       ? Icons.event_outlined
-                      : Icons.shopping_basket_outlined,
+                      : identical(inRow[i], shop)
+                      ? Icons.shopping_basket_outlined
+                      : Icons.edit_outlined,
                 ),
-                label: Text(identical(inRow[i], plan) ? 'Plan' : 'Shop'),
+                label: Text(
+                  identical(inRow[i], plan)
+                      ? 'Plan'
+                      : identical(inRow[i], shop)
+                      ? 'Shop'
+                      : 'Edit',
+                ),
               ),
           ]
         else
@@ -628,7 +662,14 @@ class _RecipeActions extends StatelessWidget {
                     ),
                     color: colors.outline,
                   ),
-                Flexible(child: inRow[i]),
+                // The filled action at its natural width; only the
+                // errands beside it give way. Flexible on all four let
+                // the row take its space out of the one thing that
+                // should never shrink.
+                if (identical(inRow[i], cook))
+                  inRow[i]
+                else
+                  Flexible(child: inRow[i]),
               ],
             ],
           ),
@@ -759,12 +800,20 @@ class _RecipeBodyState extends State<_RecipeBody> {
                 const SizedBox(width: HearthSpacing.md),
               ],
               Expanded(child: Text(original.title, style: text.recipeTitle)),
+              // Beside the name, where board B draws it, rather than in
+              // the bar above. A heart in a row of bar icons is one of
+              // four grey glyphs; beside the thing it marks it is the
+              // one control the reader has.
+              FavoriteButton(recipeId: original.id),
             ],
           ),
           const SizedBox(height: HearthSpacing.sm),
+          // Body, not metadata. The boards set this line a short step
+          // below the name — about 19 points against a 29-point title —
+          // and at 12 it read as a caption under a headline.
           Text(
             _summary(recipe),
-            style: text.metadata.copyWith(color: colors.textMuted),
+            style: text.body.copyWith(color: colors.textSecondary),
           ),
           if (widget.actions != null) ...<Widget>[
             const SizedBox(height: HearthSpacing.lg),
@@ -775,17 +824,6 @@ class _RecipeBodyState extends State<_RecipeBody> {
             Text(
               original.notes!,
               style: text.body.copyWith(color: colors.textSecondary),
-            ),
-          ],
-          if (recipe.allIngredients.isNotEmpty) ...<Widget>[
-            const SizedBox(height: HearthSpacing.lg),
-            RecipeNutritionSummary(
-              recipe: recipe,
-              macros: macros,
-              wholeDish: _wholeDish,
-              authoredRecipe: original,
-              foods: widget.foods,
-              onChanged: (bool value) => setState(() => _wholeDish = value),
             ),
           ],
           const SizedBox(height: HearthSpacing.xl),
@@ -901,6 +939,39 @@ class _RecipeBodyState extends State<_RecipeBody> {
             const SizedBox(height: HearthSpacing.lg),
             ScalingNotes(warnings: scaled.warnings),
           ],
+          // Last, and closed, which is board B: the reader ends on
+          // "Nutrition per serving ›" under the ingredients rather than
+          // opening with a block of figures between the recipe's name
+          // and what is in it.
+          //
+          // Nothing is gone. Every nutrient, every contributor and both
+          // bases are behind the disclosure, one tap from where they
+          // were, and the row says which basis it is quoting before it
+          // is opened.
+          if (recipe.allIngredients.isNotEmpty) ...<Widget>[
+            const SizedBox(height: HearthSpacing.lg),
+            _NutritionDisclosure(
+              // Keyed, so scaling the recipe does not shut it.
+              //
+              // It is the last child of a ListView whose length changes:
+              // scaling to an awkward yield inserts ScalingNotes above
+              // it, every child after that point shifts by one, and
+              // without a key Flutter matches children by position and
+              // type — so the open disclosure was rebuilt as a new one,
+              // closed, with the figures somebody had just opened gone
+              // from under the control they had pressed.
+              key: const ValueKey<String>('recipe-nutrition-disclosure'),
+              wholeDish: _wholeDish,
+              child: RecipeNutritionSummary(
+                recipe: recipe,
+                macros: macros,
+                wholeDish: _wholeDish,
+                authoredRecipe: original,
+                foods: widget.foods,
+                onChanged: (bool value) => setState(() => _wholeDish = value),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -920,6 +991,89 @@ class _RecipeBodyState extends State<_RecipeBody> {
 }
 
 String _number(double value) => QuantityFormat.count(value);
+
+/// "Nutrition per serving ›", and everything behind it.
+///
+/// Board B ends the reader with this line rather than opening with a
+/// block of figures, and Brendan authorised the treatment. The rule is
+/// that nothing is lost: the whole summary — every nutrient, the
+/// contributors, both bases and the receipt — is one tap away and
+/// announced as a disclosure, not hidden.
+///
+/// The heading says which basis it is quoting before it is opened, so a
+/// closed row still answers "per serving or the whole dish?" — which is
+/// the one thing a person would have to open it to find out.
+class _NutritionDisclosure extends StatefulWidget {
+  const _NutritionDisclosure({
+    required this.wholeDish,
+    required this.child,
+    super.key,
+  });
+
+  final bool wholeDish;
+  final Widget child;
+
+  @override
+  State<_NutritionDisclosure> createState() => _NutritionDisclosureState();
+}
+
+class _NutritionDisclosureState extends State<_NutritionDisclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final String label = widget.wholeDish
+        ? 'Nutrition for the whole dish'
+        : 'Nutrition per serving';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Semantics(
+          button: true,
+          expanded: _open,
+          label: label,
+          onTap: () => setState(() => _open = !_open),
+          excludeSemantics: true,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: HearthTouch.minTarget,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: colors.outline)),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: HearthSpacing.sm),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(label, style: context.text.screenSection),
+                    ),
+                    // The shape turns, so the state is not carried by a
+                    // word alone for somebody skimming (spec §6.3).
+                    Icon(
+                      _open
+                          ? Icons.keyboard_arrow_down
+                          : Icons.keyboard_arrow_right,
+                      color: colors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_open) ...<Widget>[
+          const SizedBox(height: HearthSpacing.md),
+          widget.child,
+        ],
+      ],
+    );
+  }
+}
 
 /// How the ingredients are being read: as the recipe groups them, or summed.
 /// "Ingredients", and what the recipe makes, on one line.
