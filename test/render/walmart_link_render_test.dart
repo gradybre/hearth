@@ -45,7 +45,7 @@ void main() {
         labelReader: WalmartFixtureReader(),
         photoPicker: WalmartFixturePicker(),
       );
-      await t.tap(find.text('Foods').last);
+      await t.tap(tabFor('/foods'));
       await pumpFrames(t);
       await t.tap(find.text('Add food'));
       await pumpFrames(t);

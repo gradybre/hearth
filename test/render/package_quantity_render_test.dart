@@ -52,7 +52,7 @@ void main() {
         brightness: scene.brightness,
         foods: [packageCorn(approximate: true)],
       );
-      await tester.tap(find.text('Foods').last);
+      await tester.tap(tabFor('/foods'));
       await pumpFrames(tester);
       await tester.ensureVisible(find.text('Frozen corn'));
       await pumpFrames(tester);
@@ -91,7 +91,7 @@ void main() {
         labelReader: PackageFixtureReader(),
         photoPicker: _Photos(),
       );
-      await tester.tap(find.text('Foods').last);
+      await tester.tap(tabFor('/foods'));
       await pumpFrames(tester);
       await tester.tap(find.text('Add food'));
       await pumpFrames(tester);
@@ -137,7 +137,7 @@ void main() {
       recipes: [packageRecipe()],
       foods: [packageCorn()],
     );
-    await tester.tap(find.text('Recipes').last);
+    await tester.tap(tabFor('/recipes'));
     await pumpFrames(tester);
     await tester.tap(find.text('Three-pack corn soup'));
     await pumpFrames(tester);
@@ -166,7 +166,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Shopping').last);
+    await tester.tap(tabFor('/shopping'));
     await pumpFrames(tester);
     expect(tester.takeException(), isNull);
     await writeScene(tester, const Scene(name: 'package-shopping'));
@@ -181,7 +181,7 @@ void main() {
       labelReader: PackageFixtureReader(failFirst: true),
       photoPicker: _Photos(),
     );
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     await tester.tap(find.text('Add food'));
     await pumpFrames(tester);
@@ -215,7 +215,7 @@ void main() {
       labelReader: PackageFixtureReader(partial: true),
       photoPicker: _Photos(frontOnly: true),
     );
-    await tester.tap(find.text('Foods').last);
+    await tester.tap(tabFor('/foods'));
     await pumpFrames(tester);
     await tester.tap(find.text('Add food'));
     await pumpFrames(tester);

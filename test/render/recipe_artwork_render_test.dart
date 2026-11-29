@@ -69,7 +69,7 @@ void main() {
             aRecipe(id: dish.key, title: dish.value, servings: 4),
         ],
       );
-      await tester.tap(find.text('Recipes').last);
+      await tester.tap(tabFor('/recipes'));
       await pumpFrames(tester, frames: 12);
 
       // Scrolled, so the count is of what the list built rather than of
