@@ -16,6 +16,7 @@ import '../../data/auth/auth_gateway.dart';
 import '../../data/sync/sync_engine.dart';
 import 'export_review_screen.dart';
 import 'food_archive_screen.dart';
+import 'report_problem_screen.dart';
 import 'settings_kit.dart';
 
 /// Everything that is set rather than cooked, as an index (review §7.8).
@@ -142,6 +143,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: 'Your data',
               value: 'JSON or readable archive',
               onTap: () => context.push('/settings/data'),
+            ),
+            // Here rather than beside Sign out: it belongs with the two rows
+            // whose answers it quotes. No value beside it, because unlike
+            // the rest of the index it reports no state of its own — it is
+            // the one row that is a door rather than a reading.
+            //
+            // Pushed rather than routed. Everything else on this index has a
+            // `/settings/…` path; this one does not, and giving it one would
+            // mean editing the router. A page reached from one row and
+            // deep-linked from nowhere loses nothing by being a plain route
+            // — the archive screen two rows up is pushed the same way.
+            SettingsNavRow(
+              icon: Icons.bug_report_outlined,
+              title: 'Report a problem',
+              semanticLabel:
+                  'Report a problem. The version and sync details to send '
+                  'with a description of what went wrong.',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ReportProblemScreen(),
+                ),
+              ),
             ),
           ],
         ),
