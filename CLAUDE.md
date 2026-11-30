@@ -105,9 +105,12 @@ task seems to require breaking one.
     it reaches it wrongly. The phones' project holds the only copy of every
     meal either of them has logged, a migration is the likeliest single way
     to lose it, and a dump costs seconds against an evening of retyping.
-    Take the backup **before** `supabase db push` against prod and confirm
-    it exists before pushing, not after — one taken afterwards records the
-    damage rather than preventing it. The procedure lives in
+    Run `tool/backup_prod.sh` **before** `supabase db push` against prod and
+    confirm the dump exists before pushing, not after — one taken afterwards
+    records the damage rather than preventing it. The script refuses without
+    an explicit connection string and verifies the archive by reading it
+    back, so a file that exists is a file that restored once. The procedure
+    and the restore steps are in
     [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). And a backup nobody has
     restored is a hypothesis: rehearse the restore against the local stack
     before it is needed rather than during.
