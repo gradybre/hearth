@@ -1407,7 +1407,7 @@ These share the household model and slot into the pillar navigation without a da
 - Whether to add **water/weight/exercise** tracking later (currently out of scope — food only).
 - Auth: add social login later, or keep email/password.
 - **Partial-serving log UX** — portion stepper approach to be refined against a live draft (Brendan to guide).
-- **Distribution decisions (§13):** whether to pay for the Apple Developer Program (the share extension cannot be signed without it); crash and error reporting, or none for now; the backup mechanism for the prod project; and whether an unlisted App Store release is worth App Review later, in exchange for delivery that works away from home.
+- **Distribution decisions (§13):** crash and error reporting, or none for now; the backup mechanism for the prod project; and whether an unlisted App Store release is worth App Review later, in exchange for delivery that works away from home.
 - **Explicitly deferred (out of scope for v1):** micronutrients beyond the 4 macros and the three minor nutrients below; sugar tracking; water / weight / exercise logging; recipe ratings & reviews; shopping product discovery and live catalog matching (saved-package review is approved in §5.7); voice control in cook-along; "cook from what I have" generation; whole-week AI plan generation; goal presets from body stats; leftovers/batch draw-down tracking; sub-recipes (a recipe used as an ingredient in another); recipe step/gallery photos; starter/seed recipes.
 
 ---
@@ -1423,9 +1423,10 @@ decided.
 - **The Apple Developer Program is required, and not for delivery.**
   `ios/Runner/Runner.entitlements` and
   `ios/ShareExtension/ShareExtension.entitlements` both declare App Groups,
-  which free personal teams cannot sign. The membership buys a one-year
-  provisioning profile in place of a seven-day one. It is a prerequisite for
-  reaching the phones at all; whether to buy it is still open (§12).
+  which free personal teams cannot sign. Brendan is enrolled: the signed
+  build embeds a team provisioning profile valid to 2027-09-01 with that
+  entitlement. The membership therefore cannot lapse without the share
+  extension becoming unsignable and both phones losing the app.
 - **Two Supabase projects.** The existing project is **prod** — the phones'
   data. A second project is **dev**, which `config/local.json` points at and
   local work links to; `config/prod.json` is the phones'. Migrations
@@ -1448,9 +1449,9 @@ decided.
   has no staged rollout and nothing to revert to.
 
 **Accepted limits.** Updates require both phones and the Mac on the home
-network, so a bad build cannot be fixed remotely. The provisioning profile
-expires annually, and both apps stop launching until reinstalled — a calendar
-entry, not a surprise.
+network, so a bad build cannot be fixed remotely. The current provisioning
+profile expires 2027-09-01, and both apps stop launching until reinstalled
+— a calendar entry, not a surprise.
 
 ---
 

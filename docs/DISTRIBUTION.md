@@ -25,7 +25,7 @@ an App Store Connect API key — plus a 90-day expiry on every build, which
 means shipping at least quarterly for ever or the app stops launching.
 Delivery across the house needs none of that.
 
-## The paid membership is not optional, and TestFlight is not why
+## The membership is already held, and it is load-bearing
 
 `ios/Runner/Runner.entitlements` and
 `ios/ShareExtension/ShareExtension.entitlements` both declare
@@ -36,11 +36,17 @@ neither can the app, unless App Groups is stripped and the share extension
 abandoned.
 
 So the Apple Developer Program is required by the app's own capabilities,
-independent of how builds are delivered. What the fee buys us, concretely:
-a development provisioning profile that lasts **a year** instead of the
-**seven days** a free team gets. Seven days means both phones stop working
-mid-week, every week, and need the Mac to revive. That is the whole
-argument; TestFlight is not part of it.
+independent of how builds are delivered. Brendan is already enrolled, and
+the proof is in the build rather than in anyone's memory: the signed
+`Runner.app` embeds *iOS Team Provisioning Profile:
+com.brendangrady.hearth*, valid to **2027-09-01**, with the App Groups
+entitlement signed. A free personal team could not have produced it, and
+would have given a profile good for **seven days** — both phones dying
+mid-week, every week, needing the Mac to revive.
+
+The consequence worth writing down is the reverse one: the membership
+cannot lapse without the share extension becoming unsignable and both
+phones losing the app at the next reinstall.
 
 ## What each phone needs, once
 
@@ -146,9 +152,9 @@ standard version is Sentry or equivalent.
   awake. Away from home there are no updates, which also means a bad build
   cannot be fixed remotely. This is the real cost of not using TestFlight,
   and it is accepted with eyes open.
-- **The provisioning profile expires a year after it is issued.** When it
-  does, both apps stop launching until reinstalled. That belongs in a
-  calendar, not in a surprise.
+- **The current provisioning profile expires 2027-09-01.** When it does,
+  both apps stop launching until reinstalled. That belongs in a calendar,
+  not in a surprise.
 - **A lapsed membership has the same effect** as an expired profile.
 
 ## The release ritual
@@ -171,8 +177,6 @@ the App Store. Revisit only if delivery has to work away from home.
 
 ## Still open — Brendan's calls
 
-- **Whether to pay the $99.** Everything else waits on it, and the share
-  extension cannot be signed without it.
 - **Crash and error reporting**: Sentry, the cheap error table, or nothing
   for now.
 - **Backup mechanism**: point-in-time recovery, or a scheduled dump.
