@@ -64,7 +64,14 @@ void main() {
       );
     });
 
-    testWidgets('and stays inside a couple of screens at twice the text', (
+    // The name stays as it was written, and so does the claim it makes.
+    // The ceiling below moved from one viewport to 1.1 when somebody
+    // decided to move it; the name did not, because a guard renamed to
+    // match whatever it currently permits is a guard that has stopped
+    // saying anything. "Two screens" is the contract. If it goes, it goes
+    // by a decision somebody can point at, not by the words softening
+    // underneath it.
+    testWidgets('and stays inside two screens at twice the text', (
       WidgetTester tester,
     ) async {
       // The case that was hopeless: thirteen viewports, and the way out of
@@ -90,13 +97,16 @@ void main() {
       // anybody finds the diagnostics when something has gone wrong, and a
       // quarter of a screen on the smallest phone at twice the text is what
       // it costs. The number this guard exists to catch is thirteen.
+      const double ceiling = 1.1;
       expect(
         position.maxScrollExtent,
-        lessThan(position.viewportDimension * 1.1),
+        lessThan(position.viewportDimension * ceiling),
         reason:
             'the index is '
             '${(position.maxScrollExtent + position.viewportDimension) / position.viewportDimension}'
-            ' screens tall',
+            ' screens tall — ${position.maxScrollExtent} points of scroll '
+            'past a ${position.viewportDimension}-point screen, against a '
+            'ceiling of ${position.viewportDimension * ceiling}',
       );
     });
   });
