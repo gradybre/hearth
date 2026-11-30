@@ -161,6 +161,19 @@ void main() {
     // Unlike the sheet check above, an `isInline` surface counts here. There
     // the question is "does this file hide an unswept sheet behind an inline
     // one"; here it is only "does any sweep go to this file at all".
+    //
+    // What this does NOT catch, stated so nobody trusts it further than it
+    // goes: it keys on the file doing the pushing, not on the screen pushed.
+    // A new screen pushed from a file already named here passes, because the
+    // pusher is accounted for and the destination is never looked at. That
+    // is not hypothetical - "Report a problem" is pushed from
+    // settings_screen.dart, which is in notSweptYet for its confirmation
+    // dialogs, and this test stays green.
+    //
+    // Closing that needs the pushed widget's own name, and the pushes span
+    // several lines, so it needs real parsing rather than another regex. A
+    // regex that half-matches Dart would pass as loudly as one that works,
+    // which is the failure this file is supposed to be the answer to.
     final Set<String> declared = <String>{
       for (final SweptSurface surface in sweptSurfaces) surface.opensFrom,
       ...notSweptYet.keys,
