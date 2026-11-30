@@ -1308,6 +1308,7 @@ Future<void> _openIngredientReview(
 /// unknown — and so that adding a new sheet has to pass through a decision
 /// rather than through nobody noticing.
 const Map<String, String> notSweptYet = <String, String>{
+  'lib/features/house/ha_connect_route.dart': 'The Home Assistant setup screen, pushed from the House tab. Its whole content is a credential form whose states are driven by a live probe against an endpoint and a long-lived token, and the harness has neither. Sweeping it would mean asserting against the one state it can reach, which is the not-connected empty view the House tab already shows.',
   'lib/features/account/settings_screen.dart':
       'Confirmation dialogs for sign-out and delete. Reaching them needs a '
       'signed-in session the widget harness does not have.',
