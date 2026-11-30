@@ -1407,7 +1407,51 @@ These share the household model and slot into the pillar navigation without a da
 - Whether to add **water/weight/exercise** tracking later (currently out of scope — food only).
 - Auth: add social login later, or keep email/password.
 - **Partial-serving log UX** — portion stepper approach to be refined against a live draft (Brendan to guide).
+- **Distribution decisions (§13):** crash and error reporting, or none for now; the backup mechanism for the prod project; and whether an unlisted App Store release is worth App Review later, in exchange for delivery that works away from home.
 - **Explicitly deferred (out of scope for v1):** micronutrients beyond the 4 macros and the three minor nutrients below; sugar tracking; water / weight / exercise logging; recipe ratings & reviews; shopping product discovery and live catalog matching (saved-package review is approved in §5.7); voice control in cook-along; "cook from what I have" generation; whole-week AI plan generation; goal presets from body stats; leftovers/batch draw-down tracking; sub-recipes (a recipe used as an ingredient in another); recipe step/gallery photos; starter/seed recipes.
+
+---
+
+## 13. Distribution & Release (v1, two phones)
+
+**Settled.** v1 reaches its two phones by **direct wireless development
+install** from Brendan's Mac over the home network — no TestFlight, no App
+Store. The reasoning, the one-time per-phone setup and the release ritual are
+in [docs/DISTRIBUTION.md](DISTRIBUTION.md); this section holds only what is
+decided.
+
+- **The Apple Developer Program is required, and not for delivery.**
+  `ios/Runner/Runner.entitlements` and
+  `ios/ShareExtension/ShareExtension.entitlements` both declare App Groups,
+  which free personal teams cannot sign. Brendan is enrolled: the signed
+  build embeds a team provisioning profile valid to 2027-09-01 with that
+  entitlement. The membership therefore cannot lapse without the share
+  extension becoming unsignable and both phones losing the app.
+- **Two Supabase projects.** The existing project is **prod** — the phones'
+  data. A second project is **dev**, which `config/local.json` points at and
+  local work links to; `config/prod.json` is the phones'. Migrations
+  promote local → dev → prod; a feature branch never pushes to prod. Edge
+  Function secrets are set per project.
+- **Additive-only migrations while two builds are live.** The phones update at
+  different moments, so a column is dropped a release *after* the one that
+  stops using it, never in the same one. §7.2's outbox already treats a
+  function a migration has not yet created as *being offline* rather than a
+  refusal, so the skew window costs no writes — which is why it must stay that
+  way.
+- **The installed build identifies itself.** Without TestFlight there is no
+  server-side record of what is installed, so the app is the record. Settings
+  already shows app version, schema version and export format, held to
+  `pubspec.yaml` by `build_info_test.dart`. Two gaps close here:
+  `pubspec.yaml` advances per phone-facing release, and the short commit SHA
+  joins the diagnostics line, because version alone cannot tell two builds of
+  the same version apart.
+- **Rollback is the previous `.app`**, kept outside `build/`. Direct install
+  has no staged rollout and nothing to revert to.
+
+**Accepted limits.** Updates require both phones and the Mac on the home
+network, so a bad build cannot be fixed remotely. The current provisioning
+profile expires 2027-09-01, and both apps stop launching until reinstalled
+— a calendar entry, not a surprise.
 
 ---
 

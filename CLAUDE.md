@@ -87,6 +87,19 @@ task seems to require breaking one.
    applied". Finish a schema change with `supabase db push`, and confirm with
    `supabase migration list` that local and remote agree.
 
+9. **Prod is the phones.** There are two Supabase projects: **prod**, whose
+   database is Brendan's and his partner's daily logs, and **dev**, which
+   `config/local.json` points at and local work links to. Migrations promote
+   local → dev → prod, and a feature branch never pushes to prod. Edge
+   Function secrets are set per project. While two phones can be on different
+   builds, because they update at different moments, **migrations are additive
+   only** — a column is dropped a release *after* the one that stops using
+   it, never in the same one. §7.2's outbox treats a function a migration has
+   not yet created as *being offline* rather than as a refusal, which is what
+   makes that skew window cost no writes; do not simplify it away. The release
+   ritual, the one-time per-phone setup and what is deliberately not built are
+   in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) and spec §13.
+
 ## Working style
 
 - **Finish through a pull request.** A coherent piece of work goes out via the
@@ -131,7 +144,8 @@ Kitchen-first legibility in cook-along and logging. (§6.1)
 
 ## Secrets hygiene
 
-- The app's runtime config lives in `config/local.json` — **gitignored** — and is passed in
+- The app's runtime config lives in `config/local.json` (local work, the dev
+  project) and `config/prod.json` (the phones) — both **gitignored** — passed in
   with `--dart-define-from-file`. It holds only `SUPABASE_URL` and the
   `sb_publishable_…` key, which are public by design. `config/example.json` is the
   committed template: key names, empty values.
@@ -168,6 +182,8 @@ supabase db reset                     # re-apply all migrations from scratch
 supabase db diff -f <name>            # capture schema changes as a migration
 supabase migration list               # local vs hosted — they must agree
 supabase db push                      # apply migrations to the hosted project
+supabase link --project-ref <ref>     # which project db push/list talk to
+                                      # prod is the phones: see docs/DISTRIBUTION.md
 
 # Schema/RLS guards — run after any migration change
 docker exec -i supabase_db_hearth psql -U postgres -d postgres \
