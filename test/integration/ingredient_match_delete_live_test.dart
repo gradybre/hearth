@@ -109,10 +109,12 @@ void main() {
   }, skip: skip);
 }
 
-/// The local stack's publishable key, from the gitignored config the app
-/// itself runs with.
+/// The local stack's own publishable key, from gitignored config. Not
+/// `config/local.json` — that one is what the *app* runs with, and since the
+/// dev/prod split it names the dev project (CLAUDE.md rule 9), whose key this
+/// stack has never issued.
 String? _publishableKey() {
-  final File file = File('config/local.json');
+  final File file = File('config/localstack.json');
   if (!file.existsSync()) return null;
   final RegExp pattern = RegExp('"SUPABASE_PUBLISHABLE_KEY"\\s*:\\s*"([^"]+)"');
   return pattern.firstMatch(file.readAsStringSync())?.group(1);
