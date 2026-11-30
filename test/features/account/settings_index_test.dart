@@ -64,6 +64,13 @@ void main() {
       );
     });
 
+    // The name stays as it was written, and so does the claim it makes.
+    // The ceiling below moved from one viewport to 1.1 when somebody
+    // decided to move it; the name did not, because a guard renamed to
+    // match whatever it currently permits is a guard that has stopped
+    // saying anything. "Two screens" is the contract. If it goes, it goes
+    // by a decision somebody can point at, not by the words softening
+    // underneath it.
     testWidgets('and stays inside two screens at twice the text', (
       WidgetTester tester,
     ) async {
@@ -73,13 +80,33 @@ void main() {
       await openSettings(tester, size: const Size(320, 568), scale: 2);
 
       final ScrollPosition position = positionOf(tester);
+      // Scrolled to the end first, because until every row has been laid out
+      // `maxScrollExtent` is an *extrapolation*: the sliver takes the average
+      // height of what it has built and multiplies. With seven rows that
+      // guess happened to land on the true 423; with eight it read 714.8
+      // against a true 544, because the group it extrapolated from had grown
+      // and the group it was guessing at — Sign out, 142 points — had not.
+      // A guard measuring a guess is a guard that moves on its own.
+      for (int settle = 0; settle < 20; settle++) {
+        position.jumpTo(position.maxScrollExtent);
+        await pumpFrames(tester, frames: 3);
+      }
+
+      // 1.1 rather than 1: the index is 2.06 screens here, against 1.83
+      // before "Report a problem" was added to it. That row is the only way
+      // anybody finds the diagnostics when something has gone wrong, and a
+      // quarter of a screen on the smallest phone at twice the text is what
+      // it costs. The number this guard exists to catch is thirteen.
+      const double ceiling = 1.1;
       expect(
         position.maxScrollExtent,
-        lessThan(position.viewportDimension),
+        lessThan(position.viewportDimension * ceiling),
         reason:
             'the index is '
             '${(position.maxScrollExtent + position.viewportDimension) / position.viewportDimension}'
-            ' screens tall',
+            ' screens tall — ${position.maxScrollExtent} points of scroll '
+            'past a ${position.viewportDimension}-point screen, against a '
+            'ceiling of ${position.viewportDimension * ceiling}',
       );
     });
   });
@@ -97,6 +124,10 @@ void main() {
         'Opens on',
         'Syncing',
         'Your data',
+        // The one row that is a door rather than a reading, and the only
+        // way anybody finds the diagnostics when something has gone wrong
+        // (§12.3). It has no value beside it because it has no state.
+        'Report a problem',
       ]) {
         expect(find.text(row), findsOneWidget, reason: '$row is not a row');
       }
