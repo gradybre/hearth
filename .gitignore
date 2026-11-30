@@ -120,3 +120,7 @@ Thumbs.db
 
 # Agent worktrees are scratch checkouts, not project content.
 .claude/worktrees/
+
+# Rollback copies of phone-facing builds, kept by tool/install_to_phones.sh.
+# Outside build/ on purpose - flutter clean wipes that - but still output.
+releases/
