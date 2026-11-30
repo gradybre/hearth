@@ -125,46 +125,34 @@ abstract final class SeedVerifier {
     required PackCategory category,
     required double Function(double amount, Unit unit)? expectedKcal,
   }) {
-    final PackConvention convention = UsPackConventions.of(category);
     final List<LinkCase> cases = <LinkCase>[];
 
     for (final ({double amount, String unitId}) a in amounts) {
       final Unit? unit = Units.byId(a.unitId);
       if (unit == null) continue;
 
-      final bool container = unit.namesAPackage;
-      final bool hasContainer =
-          convention.containerUnit != null && food.activePackageCount != null;
-
-      // A container word on a food with no package relationship must be a
-      // gap. That is the "1 can chicken breast" rule, and it has to hold for
-      // every container word, not just the one the category uses.
-      if (container && !hasContainer) {
-        cases.add(
-          LinkCase(
-            line: '${_n(a.amount)} ${unit.label} ${food.name}',
-            amount: a.amount,
-            unit: unit,
-            expectation: Expectation.isAGap,
-            foodId: food.id,
-            why: 'no package relationship, so a container word cannot resolve',
-          ),
-        );
-        continue;
-      }
+      // Whether this amount can be answered is one decision, made in one
+      // place. It used to be made here for container words and again in
+      // [_canAnswer] for everything else, and the duplicate was invisible:
+      // breaking the copy inside [_canAnswer] changed no test, because that
+      // branch was only ever reached when it would already have said yes.
+      // Two homes for one rule is one rule nobody is keeping.
+      final bool answerable = _canAnswer(food, unit);
 
       cases.add(
         LinkCase(
           line: '${_n(a.amount)} ${unit.label} ${food.name}',
           amount: a.amount,
           unit: unit,
-          expectation: _canAnswer(food, unit)
+          expectation: answerable
               ? Expectation.takesTheFood
               : Expectation.isAGap,
           foodId: food.id,
-          expectedKcal: expectedKcal?.call(a.amount, unit),
-          why: _canAnswer(food, unit)
+          expectedKcal: answerable ? expectedKcal?.call(a.amount, unit) : null,
+          why: answerable
               ? 'the label supports this unit'
+              : unit.namesAPackage
+              ? 'no package relationship, so a container word cannot resolve'
               : 'nothing on the label or in the relationship reaches this '
                     'unit, so it must be a gap rather than a guess',
         ),
