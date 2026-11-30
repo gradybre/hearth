@@ -414,8 +414,11 @@ String _uuid(String tag) {
 /// Live tests run only when asked for: they need `supabase start`.
 bool get _live => Platform.environment['HEARTH_LIVE'] == '1';
 
+/// The local stack's own publishable key. Not `config/local.json`, which
+/// names the dev project (CLAUDE.md rule 9) and whose key this stack has
+/// never issued.
 String? _publishableKey() {
-  final File file = File('config/local.json');
+  final File file = File('config/localstack.json');
   if (!file.existsSync()) return null;
   final RegExp pattern = RegExp('"SUPABASE_PUBLISHABLE_KEY"\\s*:\\s*"([^"]+)"');
   return pattern.firstMatch(file.readAsStringSync())?.group(1);
