@@ -61,7 +61,18 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: flutter test
+        run: flutter test --file-reporter json:test-report.json
+
+      # A suite that did not run cannot fail. On 2026-11-30 `flutter test` in
+      # a macOS worktree printed "All tests passed" with +6286 while loading
+      # two of the eleven files in test/architecture; this job, on the same
+      # commit, loaded all 431. Nothing had slipped through, but only because
+      # CI happened to be the complete one - and "happened to be" is not a
+      # gate. The report above is the runner's own account of which suites it
+      # loaded; this compares it against what is on disk and names anything
+      # missing.
+      - name: Every suite actually ran
+        run: dart run tool/check_suite_coverage.dart test-report.json
 
       # The screen gallery, which is opt-in by environment because it writes
       # design artefacts rather than asserting anything — and which therefore
