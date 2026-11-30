@@ -165,6 +165,45 @@ void main() {
         );
       });
 
+      testWidgets('and the commit, when one was stamped in', (
+        WidgetTester tester,
+      ) async {
+        await pumpSettings(tester, page: const SyncSettingsScreen());
+        final Finder line = find.textContaining(
+          'Hearth ${BuildInfo.appVersion}',
+        );
+        await tester.scrollUntilVisible(
+          line,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        final String printed = tester.widget<Text>(line).data!;
+        final String? label = BuildInfo.buildLabel;
+
+        if (label == null) {
+          // A `flutter run` nobody stamped. The line must not invent one:
+          // "build unknown" is the panel guessing, and a diagnostic that
+          // guesses sends somebody looking in the wrong release.
+          expect(
+            printed,
+            isNot(contains('build ')),
+            reason:
+                'an unstamped build should say nothing about a commit, not '
+                'something vague about one',
+          );
+        } else {
+          expect(
+            printed,
+            contains(label),
+            reason:
+                'the commit is the only part of this line that can tell two '
+                'builds of the same version apart, which is what iterating '
+                'against two phones produces',
+          );
+        }
+      });
+
       testWidgets('but says nothing about it while it is still being read', (
         WidgetTester tester,
       ) async {

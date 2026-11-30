@@ -17,6 +17,34 @@ abstract final class BuildInfo {
   /// Exactly as `pubspec.yaml` spells it, `major.minor.patch+build`.
   static const String appVersion = '1.0.0+1';
 
+  /// The commit this build was made from, stamped in at build time.
+  ///
+  /// Empty on a `flutter run` nobody passed `--dart-define=GIT_SHA=...` to,
+  /// which is most of them, and the panel then says nothing rather than
+  /// guessing. The install script passes it for anything that reaches a
+  /// phone.
+  ///
+  /// Version alone cannot answer the question the phones actually raise.
+  /// Two builds of `1.0.0+1` are indistinguishable by version, and iterating
+  /// against two handsets produces exactly that: "has her phone got the fix?"
+  /// is unanswerable without the commit, and guessing at it is how somebody
+  /// spends an evening debugging a build that was never installed.
+  static const String commitSha = String.fromEnvironment('GIT_SHA');
+
+  /// `build abc1234`, or null when nothing was stamped.
+  ///
+  /// Takes the value rather than reading the constant so it can be tested:
+  /// `commitSha` is fixed at compile time, so a test cannot vary it, and
+  /// truncation that is never exercised is truncation that is wrong the
+  /// first time a full forty-character hash arrives.
+  static String? labelFor(String sha) {
+    if (sha.isEmpty) return null;
+    return 'build ${sha.length <= 7 ? sha : sha.substring(0, 7)}';
+  }
+
+  /// This build's label for the diagnostics panel, or null if unstamped.
+  static String? get buildLabel => labelFor(commitSha);
+
   /// The local database's schema version.
   ///
   /// Worth showing beside the app version rather than instead of it: the two

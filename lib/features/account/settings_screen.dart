@@ -776,6 +776,11 @@ class _SyncPanel extends ConsumerWidget {
               'Hearth ${BuildInfo.appVersion}',
               'data ${BuildInfo.schemaVersion}',
               'export ${BuildInfo.exportFormatVersion}',
+              // Null on a build nobody stamped a commit into, and then the
+              // line simply does not mention one. Printing "build unknown"
+              // would be the panel guessing, which is the habit the rest of
+              // it is written against.
+              ?BuildInfo.buildLabel,
             ].join(' · '),
             style: context.text.metadata.copyWith(color: colors.textMuted),
           ),
