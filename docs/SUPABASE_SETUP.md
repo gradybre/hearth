@@ -65,9 +65,13 @@ testing sign-up.
 
 ### 1. Two projects, not one
 
-Create **hearth** and **hearth-test**. The test project is what the
-integration suite runs against (spec §9.3) — pointing those tests at the real
-project would let a failing test wipe your actual recipes.
+Both exist already: **hearth** and **hearth-test**. Since the distribution
+decision they have names for their jobs — `hearth` is **prod**, the database
+on the phones, and `hearth-test` is **dev**, what local work links to and
+what the live integration suite runs against (spec §9.3). Pointing either
+the tests or a local `db reset` at prod would let a failing test or a bad
+migration reach the actual recipes and logs; that is what the split is for,
+and it is CLAUDE.md's rule 9.
 
 ### 2. Settings to change in the dashboard
 
@@ -116,6 +120,20 @@ Fill in those two values. Both are public by design and safe in the app
 bundle — RLS is what protects the data behind them (§8.1). A test asserts the
 compiled-in key is not a secret one and fails the build if it ever is.
 
+Which file points where — all gitignored except the template:
+
+| File | Project | Used by |
+|---|---|---|
+| `config/local.json` | `hearth-test` (dev) | day-to-day `flutter run`, `supabase link` |
+| `config/prod.json` | `hearth` (prod) | `tool/install_to_phones.sh prod` — the phones |
+| `config/hosted-test.json` | `hearth-test` (dev) | `test/support/live_config.dart`, the live suite |
+| `config/localstack.json` | `127.0.0.1:54321` | the Colima stack |
+| `config/example.json` | — | the committed template: key names, empty values |
+
+`config/hosted.json` is an older name for what `config/prod.json` now holds
+and nothing reads it. Deleting it is safe; leaving it is a build pointed at
+prod by a filename that does not say so.
+
 ### 5. What must never leave the dashboard
 
 The **secret** key (`sb_secret_…`) bypasses RLS entirely. It goes in Edge
@@ -136,10 +154,15 @@ The two projects, created 2026-08-29. These are identifiers, not secrets: the
 ref is the project's hostname and is embedded in every client request. The keys
 and the database password are not here and never will be.
 
-| Project | Ref | Used for |
+| Project | Ref | Role |
 |---|---|---|
-| `hearth` | `iizsdbvohyhwbukrwilf` | The real one |
-| `hearth-test` | `rhyomdiihpiigynzeshu` | The live integration suite (§9.3) |
+| `hearth` | `iizsdbvohyhwbukrwilf` | **prod** — the phones |
+| `hearth-test` | `rhyomdiihpiigynzeshu` | **dev** — local work, and the live suite (§9.3) |
+
+`hearth-test` was paused by the free plan's inactivity timer. Restoring it is
+a dashboard button and nothing else — `supabase projects` has `list`,
+`create`, `api-keys` and `delete`, and no way to un-pause — so it is the one
+step of this that cannot be scripted.
 
 Switching between them — and between either and the local stack — is one
 command:
@@ -149,35 +172,69 @@ supabase link --project-ref iizsdbvohyhwbukrwilf   # or the test ref
 supabase db push
 ```
 
-Both projects carry the full schema, and both have `usda-lookup` and
-`recipe-ai` deployed.
+Both projects carry the full schema and all four functions — as of
+2026-11-30, and not before. That sentence used to be here without the date
+and it was not true: restoring `hearth-test` showed **8 of 46 migrations**
+applied, the last in August, and only `recipe-ai` (v7) and `usda-lookup`
+(v5) deployed against prod's v29 and v11. Dev had been written down as
+equivalent and left behind for three months, which is the other half of why
+the live suite was quiet. `supabase db push` applied the missing 38 and
+`supabase functions deploy` brought all four up; `supabase migration list
+--linked` now reports 46 in both and nothing on either side alone.
+
+The lesson is the one rule 8 already states, pointed at the second project:
+a migration is not done until it is pushed, and "pushed" means pushed to
+each project that is supposed to have it.
 
 ### The live suite runs against `hearth-test`, not the real one
 
 `test/support/live_config.dart` reads `config/hosted-test.json`, so
-`HEARTH_LIVE=1 flutter test --tags live test/integration` never touches real
-recipes or logs. Its publishable key is already in that file.
+`HEARTH_LIVE=1 flutter test --tags live test/integration` never touches the
+phones' recipes or logs. Its publishable key is already in that file. Dev and
+the live suite are the same project, which is deliberate: a suite that may
+wipe what it runs against is what a dev database is for.
 
-**One thing still outstanding, and it is yours** — the Edge Functions on
-`hearth-test` have no secrets, so the two function suites will fail there with
-"…is not set on this project" until you run:
+**One thing still outstanding, and it is yours** — dev carries only the
+secrets Supabase provisions itself (`SUPABASE_URL`, `SUPABASE_DB_URL`,
+`SUPABASE_JWKS`, the key triples). Every secret Hearth adds is absent, so the
+function suites will fail there with "…is not set on this project" until you
+run, with the real values:
 
 ```bash
 supabase secrets set USDA_FDC_API_KEY=... --project-ref rhyomdiihpiigynzeshu
 supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --project-ref rhyomdiihpiigynzeshu
+supabase secrets set AI_MONTHLY_CEILING_USD=... --project-ref rhyomdiihpiigynzeshu
 ```
 
-The sync suites (`round_trip_live_test`, `library_sync_live_test`) use the
-local stack via `config/local.json` and need none of this.
+Prod also holds `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+`SDM_PROJECT_ID` and `NEST_CALLBACK_URL` for the thermostat. Those are the
+House pillar rather than v1, and `NEST_CALLBACK_URL` embeds a project ref, so
+dev's would have to be a different value and a second redirect URI on the
+Google side. Left unset deliberately — not forgotten.
+
+`supabase secrets list` prints names and digests, never values, which is why
+the gap above could be read off it without a key passing through anything.
+
+The sync suites (`round_trip_live_test`, `library_sync_live_test`,
+`ingredient_match_delete_live_test`) need none of this — they connect to the
+local stack at a hardcoded `http://127.0.0.1:54321`. They do read their
+publishable key out of `config/local.json`, which is a hosted project's key
+and not the local stack's; see the gaps below.
 
 ---
 
 ## Known gaps, recorded rather than forgotten
 
-- **The app does not connect to Supabase yet.** `supabase_flutter` is not
-  initialised anywhere in `lib/`; `Env` reads the config and guards it, and
-  that is all. Finishing this checklist today changes nothing visible in the
-  app until accounts land.
+- **The three sync live suites read the wrong file for their key.**
+  `round_trip_live_test`, `library_sync_live_test` and
+  `ingredient_match_delete_live_test` dial `http://127.0.0.1:54321` but take
+  `SUPABASE_PUBLISHABLE_KEY` from `config/local.json`, which names a hosted
+  project. The local stack issues its own key, in `config/localstack.json`,
+  so those three authenticate with a key the stack has never heard of. They
+  are `--tags live` and CI never runs them, which is why it went unnoticed;
+  the fix is one filename in each. Pre-existing — `config/local.json` has
+  pointed at a hosted project since August, so the comment calling it "the
+  local stack" has never been true.
 - **The email confirmation link does not come back to the app.** Supabase
   verifies the address and then redirects to the Site URL, so the last thing a
   new user sees is a web page rather than Hearth. The fix is a deep link — a

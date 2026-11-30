@@ -65,15 +65,34 @@ the same network.
 
 ## Two Supabase projects
 
-Today there is exactly one project, and it is the one the phones will use.
-`supabase db reset`, `supabase db push` and every local experiment point at
-the database that would hold the daily logs. Working locally without
-disturbing daily use is not possible in that arrangement — not as a matter
-of discipline, as a matter of architecture.
+Both projects already exist. They were created on the same day in August and
+the split has been written down since — `hearth` as "the real one",
+`hearth-test` as what the live integration suite runs against
+(`docs/SUPABASE_SETUP.md`). What was missing is that *local work* never
+pointed at the second one: `config/local.json` has named `hearth` since the
+day it was written, so `supabase db reset`, `supabase db push` and every
+local experiment have been aimed at the database that will hold the daily
+logs. Working locally without disturbing daily use was not possible in that
+arrangement — not as a matter of discipline, as a matter of architecture.
 
-- The **existing project becomes prod**. Nothing moves, nothing is
-  migrated, the phones keep their data.
-- A **new project becomes dev**. Local work links there.
+| Project | Ref | Role |
+|---|---|---|
+| `hearth` | `iizsdbvohyhwbukrwilf` | **prod** — the phones |
+| `hearth-test` | `rhyomdiihpiigynzeshu` | **dev** — local work, and the live suite |
+
+- **`hearth` becomes prod.** Nothing moves, nothing is migrated, the phones
+  keep their data. Every migration on disk already agrees with it
+  (`supabase migration list`, checked 2026-11-30).
+- **`hearth-test` becomes dev.** Local work links there. It had been paused
+  by the free plan's inactivity timer; restoring it is a dashboard button
+  and nothing else, since `supabase projects` has `list`, `create`,
+  `api-keys` and `delete` and no way to un-pause. Restored 2026-11-30, and
+  it turned out to be three months behind — 8 of 46 migrations, two stale
+  functions — rather than the equivalent copy the docs claimed.
+  `docs/SUPABASE_SETUP.md` carries the numbers.
+- **Dev and the live suite share that one project**, deliberately. A suite
+  that may wipe whatever it runs against is exactly what a dev project is
+  for, and the alternative is a third database to keep migrated.
 - `config/local.json` keeps its name and its job — the config local work
   uses, now pointing at dev. `config/prod.json` joins it for the phones.
   Both are already covered by `.gitignore`'s `config/*.json`, and
