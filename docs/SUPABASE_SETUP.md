@@ -172,8 +172,19 @@ supabase link --project-ref iizsdbvohyhwbukrwilf   # or the test ref
 supabase db push
 ```
 
-Both projects carry the full schema, and both have `usda-lookup` and
-`recipe-ai` deployed.
+Both projects carry the full schema and all four functions — as of
+2026-11-30, and not before. That sentence used to be here without the date
+and it was not true: restoring `hearth-test` showed **8 of 46 migrations**
+applied, the last in August, and only `recipe-ai` (v7) and `usda-lookup`
+(v5) deployed against prod's v29 and v11. Dev had been written down as
+equivalent and left behind for three months, which is the other half of why
+the live suite was quiet. `supabase db push` applied the missing 38 and
+`supabase functions deploy` brought all four up; `supabase migration list
+--linked` now reports 46 in both and nothing on either side alone.
+
+The lesson is the one rule 8 already states, pointed at the second project:
+a migration is not done until it is pushed, and "pushed" means pushed to
+each project that is supposed to have it.
 
 ### The live suite runs against `hearth-test`, not the real one
 
@@ -183,14 +194,26 @@ phones' recipes or logs. Its publishable key is already in that file. Dev and
 the live suite are the same project, which is deliberate: a suite that may
 wipe what it runs against is what a dev database is for.
 
-**One thing still outstanding, and it is yours** — the Edge Functions on
-`hearth-test` have no secrets, so the two function suites will fail there with
-"…is not set on this project" until you run:
+**One thing still outstanding, and it is yours** — dev carries only the
+secrets Supabase provisions itself (`SUPABASE_URL`, `SUPABASE_DB_URL`,
+`SUPABASE_JWKS`, the key triples). Every secret Hearth adds is absent, so the
+function suites will fail there with "…is not set on this project" until you
+run, with the real values:
 
 ```bash
 supabase secrets set USDA_FDC_API_KEY=... --project-ref rhyomdiihpiigynzeshu
 supabase secrets set ANTHROPIC_API_KEY=sk-ant-... --project-ref rhyomdiihpiigynzeshu
+supabase secrets set AI_MONTHLY_CEILING_USD=... --project-ref rhyomdiihpiigynzeshu
 ```
+
+Prod also holds `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+`SDM_PROJECT_ID` and `NEST_CALLBACK_URL` for the thermostat. Those are the
+House pillar rather than v1, and `NEST_CALLBACK_URL` embeds a project ref, so
+dev's would have to be a different value and a second redirect URI on the
+Google side. Left unset deliberately — not forgotten.
+
+`supabase secrets list` prints names and digests, never values, which is why
+the gap above could be read off it without a key passing through anything.
 
 The sync suites (`round_trip_live_test`, `library_sync_live_test`,
 `ingredient_match_delete_live_test`) need none of this — they connect to the

@@ -83,10 +83,13 @@ arrangement — not as a matter of discipline, as a matter of architecture.
 - **`hearth` becomes prod.** Nothing moves, nothing is migrated, the phones
   keep their data. Every migration on disk already agrees with it
   (`supabase migration list`, checked 2026-11-30).
-- **`hearth-test` becomes dev.** Local work links there. It is currently
-  paused by the free plan's inactivity timer and has to be restored once
-  from the dashboard — the CLI has `list`, `create`, `api-keys` and
-  `delete`, and no way to un-pause.
+- **`hearth-test` becomes dev.** Local work links there. It had been paused
+  by the free plan's inactivity timer; restoring it is a dashboard button
+  and nothing else, since `supabase projects` has `list`, `create`,
+  `api-keys` and `delete` and no way to un-pause. Restored 2026-11-30, and
+  it turned out to be three months behind — 8 of 46 migrations, two stale
+  functions — rather than the equivalent copy the docs claimed.
+  `docs/SUPABASE_SETUP.md` carries the numbers.
 - **Dev and the live suite share that one project**, deliberately. A suite
   that may wipe whatever it runs against is exactly what a dev project is
   for, and the alternative is a third database to keep migrated.
