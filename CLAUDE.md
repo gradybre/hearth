@@ -196,6 +196,10 @@ HEARTH_LIVE=1 flutter test --tags live test/integration   # against local Supaba
 flutter test --update-goldens         # re-baseline goldens (review the diff!)
 dart run build_runner build --delete-conflicting-outputs   # drift + riverpod codegen
 
+# Install to the household's phones over the home network (spec §13)
+tool/install_to_phones.sh prod        # every connected phone, prod config
+tool/install_to_phones.sh dev <udid>  # one phone, dev project
+
 # Run the app (config/local.json is gitignored; see Secrets hygiene)
 flutter run -d macos --dart-define-from-file=config/local.json
 flutter run -d ios   --dart-define-from-file=config/local.json

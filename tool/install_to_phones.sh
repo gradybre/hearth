@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+#
+# Build once, install to the household's phones over the home network.
+#
+# There is no TestFlight here (spec section 13, docs/DISTRIBUTION.md), so
+# this is the whole delivery mechanism. Two things it is careful about,
+# because both have a way of going wrong quietly:
+#
+#   1. The environment is never implicit. `dev` and `prod` are different
+#      Supabase projects, and prod's database is the daily logs. A script
+#      that defaulted to either would eventually point a phone at the wrong
+#      one on a tired evening, and the failure would not be visible until
+#      data was in the wrong place.
+#
+#   2. `flutter install` is deliberately not used. It has no --dart-define,
+#      so it would rebuild without the config and without the commit stamp,
+#      installing a differently-built app than the one just verified. The
+#      build happens once here and Apple's own installer places that exact
+#      bundle on each phone.
+#
+# Usage:
+#   tool/install_to_phones.sh prod                 # every connected phone
+#   tool/install_to_phones.sh dev  <udid> [<udid>] # only these
+#
+set -euo pipefail
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+[ $# -ge 1 ] || die "usage: tool/install_to_phones.sh <dev|prod> [device-udid ...]
+
+The environment is required and has no default: prod is the phones' own
+Supabase project, holding the daily logs."
+
+ENVIRONMENT="$1"; shift
+case "$ENVIRONMENT" in
+  dev)  CONFIG="config/local.json" ;;
+  prod) CONFIG="config/prod.json"  ;;
+  *)    die "unknown environment '$ENVIRONMENT' (expected dev or prod)" ;;
+esac
+
+[ -f "$CONFIG" ] || die "No $CONFIG. It is gitignored and per-machine; see
+the Secrets hygiene section of CLAUDE.md for what belongs in it."
+
+SHA="$(git rev-parse --short HEAD)"
+VERSION="$(sed -n 's/^version: *//p' pubspec.yaml)"
+
+# A stamped commit from a dirty tree is a lie, and this stamp exists so that
+# "has her phone got the fix?" can be answered by looking. Dev builds are
+# allowed to be dirty; that is what they are for.
+if [ "$ENVIRONMENT" = "prod" ] && [ -n "$(git status --porcelain)" ]; then
+  [ "${ALLOW_DIRTY:-0}" = "1" ] || die "The working tree has uncommitted changes, so $SHA does not describe
+what would be installed. Commit them, or re-run with ALLOW_DIRTY=1 if you
+genuinely mean to put an unidentifiable build on a phone."
+fi
+
+# Physical iOS devices only. A simulator reports emulator=true, and macOS is
+# not a phone; installing to either by accident wastes a build and, worse,
+# reads as success.
+if [ $# -gt 0 ]; then
+  DEVICES=("$@")
+else
+  # Not `mapfile`: macOS ships bash 3.2, which does not have it, and this
+  # is the auto-discovery path - the one that would break on the machine
+  # this script exists for.
+  DEVICES=()
+  while IFS= read -r line; do
+    [ -n "$line" ] && DEVICES+=("$line")
+  done < <(flutter devices --machine 2>/dev/null | python3 -c '
+import json, sys
+try:
+    devices = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for d in devices:
+    if d.get("targetPlatform") == "ios" and not d.get("emulator", True):
+        print(d["id"])
+')
+fi
+
+if [ "${#DEVICES[@]:-0}" -eq 0 ]; then
+  die "No physical iPhone is reachable.
+
+Each phone needs, once: Developer Mode on (Settings > Privacy & Security >
+Developer Mode, which reboots it), a cable session with this Mac to trust it
+and register it, and 'Connect via network' ticked in Xcode's Devices window.
+After that it needs only to be unlocked and on the same network as this Mac."
+fi
+
+printf 'Building %s from %s (%s) for %d phone(s)\n' \
+  "$VERSION" "$CONFIG" "$SHA" "${#DEVICES[@]}"
+
+flutter build ios --release \
+  --dart-define-from-file="$CONFIG" \
+  --dart-define=GIT_SHA="$SHA"
+
+APP="build/ios/iphoneos/Runner.app"
+[ -d "$APP" ] || die "The build reported success but $APP is not there."
+
+# Direct install has no staged rollout and nothing to revert to, so the only
+# rollback is a copy of the previous build. build/ is wiped by flutter clean
+# and by an iOS build of the other flavour, so the copy lives outside it.
+KEEP="releases/${VERSION}+${SHA}"
+mkdir -p "$KEEP"
+rm -rf "${KEEP:?}/Runner.app"
+cp -R "$APP" "$KEEP/Runner.app"
+
+FAILED=0
+for device in "${DEVICES[@]}"; do
+  printf '\nInstalling to %s\n' "$device"
+  if ! xcrun devicectl device install app --device "$device" "$APP"; then
+    printf 'FAILED to install to %s\n' "$device" >&2
+    FAILED=1
+  fi
+done
+
+[ "$FAILED" -eq 0 ] || die "
+At least one phone did not get this build. The ones that did are now on
+$SHA and the ones that did not are on whatever they had; they are no longer
+the same. Re-run for the phone that failed before assuming otherwise."
+
+cat <<DONE
+
+Installed $VERSION ($SHA) from $CONFIG to ${#DEVICES[@]} phone(s).
+Rollback copy kept at $KEEP/Runner.app
+
+Confirm on each phone: Settings > Syncing, where the diagnostics line should
+end with "build $SHA". If it does not, that phone is running something else.
+DONE

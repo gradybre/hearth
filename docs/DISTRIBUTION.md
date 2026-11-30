@@ -112,10 +112,10 @@ Two gaps remain:
 
 Direct install has no staged rollout and no previous version to revert to.
 The only rollback is installing the last good build over the top, which
-requires still having it. Keep the last known-good `.app` for each
-phone-facing release somewhere outside `build/`, which is gitignored and
-routinely wiped — an iOS build has already been observed deleting
-`build/native_assets/`.
+requires still having it. `tool/install_to_phones.sh` keeps each
+phone-facing build under `releases/<version>+<sha>/`, outside `build/`,
+which is gitignored and routinely wiped — an iOS build has already been
+observed deleting `build/native_assets/`.
 
 ## The data becomes irreplaceable
 
@@ -370,8 +370,12 @@ standard version is Sentry or equivalent.
    (`tool/backup_prod.sh`), then promote, then confirm `supabase migration
    list` agrees for prod. The dump costs a minute and this is the step that
    can lose the logs.
-4. Build once; install to both phones over the network.
-5. Keep the built `.app` as the rollback copy.
+4. `tool/install_to_phones.sh prod` - builds once with the prod config and
+   the commit stamped in, then installs that exact bundle to every phone it
+   finds. It refuses a dirty tree, because a stamped commit that does not
+   describe what was built is worse than no stamp.
+5. It keeps the `.app` under `releases/<version>+<sha>/` as the rollback
+   copy, outside `build/` because `flutter clean` wipes that.
 6. Open Settings on both phones and check the SHA is the one you shipped.
 
 ## What is deliberately not being built
