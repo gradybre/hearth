@@ -1,0 +1,93 @@
+{
+  "batch": "example",
+  "_README": [
+    "A template, not data. Every number here is ILLUSTRATIVE and every row is",
+    "pending, so running `write` against this file writes nothing.",
+    "",
+    "A real batch is produced by the gather step: Claude reads the panel",
+    "photos, looks the product up in Open Food Facts and USDA through the",
+    "usda-lookup function, cross-checks the two field by field, and records",
+    "where each value came from in `sources`. Fields the sources disagree on",
+    "go in `conflicts` and are never resolved silently.",
+    "",
+    "To approve a row, set its decision to \"approved\". To have it replace an",
+    "existing food, set \"replaces\" to that food's id as well - that wipes the",
+    "food's columns and all of its serving rows, and cannot be undone."
+  ],
+  "foods": [
+    {
+      "name": "Whole Kernel Corn, 50% Less Sodium",
+      "brand": "Del Monte",
+      "barcode": "EXAMPLE-NOT-A-REAL-BARCODE",
+      "pack_amount": 15.25,
+      "pack_unit": "oz",
+      "category": "cannedOrJarred",
+      "servings_per_package": 3.5,
+      "is_default": true,
+      "servings": [
+        {
+          "label": "1/2 cup",
+          "amount": 0.5,
+          "unit": "cup",
+          "kcal": 60,
+          "protein_g": 1,
+          "carb_g": 13,
+          "fat_g": 0.5,
+          "fiber_g": 2,
+          "sodium_mg": 180
+        }
+      ],
+      "sources": {
+        "name": "EXAMPLE - a real row cites the panel photo or the database",
+        "pack": "EXAMPLE",
+        "servings_per_package": "EXAMPLE"
+      },
+      "match_wordings": ["canned corn", "sweet corn"],
+      "decision": "pending"
+    },
+    {
+      "name": "Boneless Skinless Chicken Breast",
+      "pack_amount": 1.25,
+      "pack_unit": "lb",
+      "category": "freshMeat",
+      "is_default": true,
+      "servings": [
+        {
+          "label": "4 oz",
+          "amount": 4,
+          "unit": "oz",
+          "kcal": 120,
+          "protein_g": 26,
+          "carb_g": 0,
+          "fat_g": 1.5,
+          "cholesterol_mg": 65
+        }
+      ],
+      "sources": { "name": "EXAMPLE", "pack": "EXAMPLE" },
+      "decision": "pending"
+    },
+    {
+      "name": "Ground Beef, 80/20",
+      "pack_amount": 1,
+      "pack_unit": "lb",
+      "category": "freshMeat",
+      "is_default": true,
+      "servings": [
+        {
+          "label": "4 oz",
+          "amount": 4,
+          "unit": "oz",
+          "kcal": 280,
+          "protein_g": 19,
+          "carb_g": 0,
+          "fat_g": 22
+        }
+      ],
+      "sources": { "name": "EXAMPLE", "pack": "EXAMPLE" },
+      "flags": [
+        "EXAMPLE flag: raw vs cooked is unresolved, and the two differ by a lot"
+      ],
+      "decision": "pending"
+    }
+  ]
+}

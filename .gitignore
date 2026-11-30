@@ -128,3 +128,10 @@ test-report.json
 # Rollback copies of phone-facing builds, kept by tool/install_to_phones.sh.
 # Outside build/ on purpose - flutter clean wipes that - but still output.
 releases/
+
+# The seeder's local bookkeeping: which rows it wrote and which batches have
+# passed on dev. Ids and hashes only, but it is per-machine state, not source.
+.hearth-seed-ledger.json
+# Generated from the batch JSON by `seed_foods.dart review`; the JSON is the
+# source of truth and the only file worth reviewing in a diff.
+batches/*.review.md
