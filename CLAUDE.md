@@ -119,6 +119,15 @@ task seems to require breaking one.
 - **An agent's report is a hypothesis.** Re-run the gate yourself and read the
   diff rather than the summary — including your own work, and including a lane
   that reports green. Every time that has been skipped here it cost something.
+- **A local `flutter test` is not the whole suite.** On this machine it has
+  printed `All tests passed` with +6286 while loading two of the eleven files
+  in `test/architecture`; CI loaded all 431 on the same commit, and a full
+  `flutter clean` changed nothing. Run it as
+  `flutter test --file-reporter json:test-report.json` and follow with
+  `dart run tool/check_suite_coverage.dart test-report.json`, which names
+  anything the runner skipped. CI does both on every PR. Until that check has
+  run, a green local suite is evidence about part of the suite, and saying
+  otherwise is the claim that went unexamined for a whole session.
 - **Read the exit code, not the tail.** `flutter test | tail -3` reports the
   tail's status, so a failing suite can look like a passing one. It has already
   cost one commit here that had to be amended.
@@ -166,7 +175,8 @@ Kitchen-first legibility in cook-along and logging. (§6.1)
 flutter pub get                       # install dependencies
 flutter analyze                       # static analysis (must be clean)
 dart format .                         # format
-flutter test                          # unit + widget + golden tests
+flutter test --file-reporter json:test-report.json        # unit + widget + golden
+dart run tool/check_suite_coverage.dart test-report.json  # fails on a skipped suite
 HEARTH_LIVE=1 flutter test --tags live test/integration   # against local Supabase
 flutter test --update-goldens         # re-baseline goldens (review the diff!)
 dart run build_runner build --delete-conflicting-outputs   # drift + riverpod codegen
