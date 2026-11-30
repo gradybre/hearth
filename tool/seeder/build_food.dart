@@ -22,6 +22,15 @@ abstract final class SeedFoodBuilder {
   static ({Food? food, List<String> problems}) build(
     SeedFood row, {
     required String householdId,
+
+    /// Build under this id instead of the derived one.
+    ///
+    /// Used only for an approved one-for-one replacement, where the row has
+    /// to land on the existing food's id. Passing it here rather than
+    /// rewriting ids afterwards keeps the serving ids and the package
+    /// relationship consistent — a relationship naming a serving id that
+    /// moved stops answering "2 cans" and says nothing about why.
+    String? overrideId,
   }) {
     final List<String> problems = <String>[];
 
@@ -31,14 +40,16 @@ abstract final class SeedFoodBuilder {
     }
     final PackConvention convention = UsPackConventions.of(category);
 
-    final String id = SeedIds.food(
-      barcode: row.barcode,
-      brand: row.brand,
-      name: row.name,
-      pack: row.packAmount == null
-          ? null
-          : '${row.packAmount} ${row.packUnitId ?? ''}',
-    );
+    final String id =
+        overrideId ??
+        SeedIds.food(
+          barcode: row.barcode,
+          brand: row.brand,
+          name: row.name,
+          pack: row.packAmount == null
+              ? null
+              : '${row.packAmount} ${row.packUnitId ?? ''}',
+        );
 
     // Serving rows, ordered by the convention. Units the label did not state
     // are simply absent — the order is a preference, not a demand.
