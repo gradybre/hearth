@@ -9,28 +9,18 @@ import '../../domain/units/mass_display_mode.dart';
 import '../../domain/units/quantity.dart';
 import '../../domain/units/unit.dart';
 import '../local/hearth_database.dart';
+import 'food_payload.dart';
 import 'quantity_mapper.dart';
 
 /// Maps foods between the domain model and the two tables that store them.
 abstract final class FoodMapper {
-  static const Map<String, FoodSource> _sourceFromSql = <String, FoodSource>{
-    'open_food_facts': FoodSource.openFoodFacts,
-    'usda': FoodSource.usda,
-    'manual': FoodSource.manual,
-    'ai_estimate': FoodSource.aiEstimate,
-    'restaurant': FoodSource.restaurant,
-  };
-
-  static String sourceToSql(FoodSource source) => switch (source) {
-    FoodSource.openFoodFacts => 'open_food_facts',
-    FoodSource.usda => 'usda',
-    FoodSource.manual => 'manual',
-    FoodSource.aiEstimate => 'ai_estimate',
-    FoodSource.restaurant => 'restaurant',
-  };
+  /// The sync spelling of a source. Defined once in [FoodPayload], because
+  /// the seeder in `tool/` writes the same payload without a Flutter engine.
+  static String sourceToSql(FoodSource source) =>
+      FoodPayload.sourceToSql(source);
 
   static FoodSource sourceFromSql(String value) =>
-      _sourceFromSql[value] ?? FoodSource.manual;
+      FoodPayload.sourceFromSql(value);
 
   static Food toDomain({
     required FoodRow food,
@@ -148,67 +138,13 @@ abstract final class FoodMapper {
 
   /// The food as a sync payload, matching the shape the remote gateway writes
   /// across the two Supabase tables.
+  ///
+  /// Built by [FoodPayload] so that `tool/seed_foods.dart`, which cannot reach
+  /// this class without a Flutter engine, writes byte-identical JSON.
   static Map<String, Object?> toJson(
     Food food, {
     required DateTime updatedAt,
-  }) => <String, Object?>{
-    'id': food.id,
-    'household_id': food.householdId,
-    'name': food.name,
-    'brand': food.brand,
-    'store_tag': food.storeTag,
-    'walmart_item_id': food.walmartItemId,
-    'pack_canonical': food.packSize?.canonicalAmount,
-    'pack_kind': food.packSize?.kind.name,
-    'pack_unit': food.packSize?.preferredUnit?.id,
-    'barcode': food.barcode,
-    'menu_group': food.menuGroup,
-    'menu_order': food.menuOrder,
-    'grams_per_millilitre': food.gramsPerMillilitre,
-    'source': sourceToSql(food.source),
-    'macros_overridden': food.macrosOverridden,
-    'is_default': food.isDefault,
-    'is_zero_calorie': food.isZeroCalorie,
-    'is_modifier': food.isModifier,
-    'is_deleted': food.isDeleted,
-    // Both keys are always stated by this build, and the null matters: the
-    // upsert function tells an omitted key (an older client saying nothing,
-    // so leave the stored relationship alone) apart from an explicit null
-    // (the user having removed it). Writing the key is how this build says
-    // which of the two it means (spec R13).
-    'mass_display_mode': food.massDisplayMode.toStorage(),
-    // A record this build already knows the server would refuse is left out
-    // rather than pushed. An absent key means 'nothing to say about this', so
-    // the stored relationship is preserved server-side and the rest of the
-    // food -- its name, its macros, its servings -- still syncs instead of
-    // being retried to the attempt cap behind it. The malformed record stays
-    // in the local column, which is what the editor offers for correction
-    // (review B4, spec R10, R13).
-    if (food.packageNutrition == null || food.packageNutrition!.isSendable)
-      'package_nutrition': food.packageNutrition?.toJson(),
-    'updated_at': updatedAt.toUtc().toIso8601String(),
-    'serving_options': <Map<String, Object?>>[
-      for (int i = 0; i < food.servingOptions.length; i++)
-        <String, Object?>{
-          'id': food.servingOptions[i].id,
-          'food_id': food.id,
-          'label': food.servingOptions[i].label,
-          'amount_canonical': food.servingOptions[i].amount.canonicalAmount,
-          'amount_kind': QuantityMapper.kindToSql(
-            food.servingOptions[i].amount.kind,
-          ),
-          'amount_unit': food.servingOptions[i].amount.preferredUnit?.id,
-          'kcal': food.servingOptions[i].macros.kcal,
-          'protein_g': food.servingOptions[i].macros.proteinG,
-          'carb_g': food.servingOptions[i].macros.carbG,
-          'fat_g': food.servingOptions[i].macros.fatG,
-          'fiber_g': food.servingOptions[i].macros.fiberG,
-          'sodium_mg': food.servingOptions[i].macros.sodiumMg,
-          'cholesterol_mg': food.servingOptions[i].macros.cholesterolMg,
-          'sort_order': i,
-        },
-    ],
-  };
+  }) => FoodPayload.build(food, updatedAt: updatedAt);
 
   /// The pack size as stored, or null when the row carries none.
   ///
