@@ -16,6 +16,31 @@ import '../support/swept_surfaces.dart';
 /// omission itself the failure: anything in `lib/` that puts a sheet or a
 /// dialog on the screen must be named in [sweptSurfaces] or in [notSweptYet],
 /// and the second one costs you a sentence explaining why.
+/// What counts as putting a surface in front of somebody.
+///
+/// `MaterialPageRoute` joined the sheets and dialogs when a screen pushed
+/// imperatively turned out to be swept by neither guard: `screen_sweep_test`
+/// walks the registry of destinations and never sees an imperative push, and
+/// this file only looked for sheets and dialogs. A whole screen is the
+/// largest thing that can go unswept, which is exactly what made it easy to
+/// miss - the gap was found by reading a subagent's deviation note, not by
+/// anything failing.
+///
+/// Declared once rather than per test: two copies of the rule that must
+/// agree is the shape of bug this file exists to catch.
+final RegExp _opener = RegExp(r'\b(showModalBottomSheet|showDialog)\b');
+
+/// Pushing a whole screen, which is a separate contract from opening a sheet.
+///
+/// It needs its own list rather than joining [_opener] because the two ask
+/// different questions of the same file. A surface marked `isInline` is
+/// deliberately *not* counted as declaring an opener - that is what keeps a
+/// file from hiding an unswept sheet behind an inline one - but it does mean
+/// a sweep visits that file, which is the whole question here. Folding
+/// screens into [_opener] flagged five files whose screens are swept
+/// perfectly well.
+final RegExp _pusher = RegExp(r'\bMaterialPageRoute\b');
+
 void main() {
   test('every sheet and dialog is either swept or written down', () {
     final Directory lib = Directory('lib');
@@ -25,7 +50,6 @@ void main() {
       reason: 'lib/ should exist; is the test running from the repo root?',
     );
 
-    final RegExp opener = RegExp(r'\b(showModalBottomSheet|showDialog)\b');
     final Set<String> declared = <String>{
       for (final SweptSurface surface in sweptSurfaces)
         if (!surface.isInline) surface.opensFrom,
@@ -36,7 +60,7 @@ void main() {
     for (final FileSystemEntity entity in lib.listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       if (entity.path.endsWith('.g.dart')) continue;
-      if (!opener.hasMatch(entity.readAsStringSync())) continue;
+      if (!_opener.hasMatch(entity.readAsStringSync())) continue;
       if (declared.contains(entity.path)) continue;
       unaccounted.add(entity.path);
     }
@@ -56,16 +80,25 @@ void main() {
     // The other direction. An entry left behind after its sheet is gone reads
     // as coverage that does not exist, and an excuse for a file that no
     // longer needs one is worse than no excuse at all.
-    final RegExp opener = RegExp(r'\b(showModalBottomSheet|showDialog)\b');
+    //
+    // "Still opens something" now means a sheet, a dialog *or* a pushed
+    // screen. A notSweptYet entry written for a pushed screen opens neither
+    // of the first two, and reading it as stale would delete the excuse and
+    // then immediately demand it back.
+    bool stillOpensSomething(String source) =>
+        _opener.hasMatch(source) || _pusher.hasMatch(source);
+
     final List<String> stale = <String>[
       for (final SweptSurface surface in sweptSurfaces)
         if (!File(surface.opensFrom).existsSync() ||
             (!surface.isInline &&
-                !opener.hasMatch(File(surface.opensFrom).readAsStringSync())))
+                !stillOpensSomething(
+                  File(surface.opensFrom).readAsStringSync(),
+                )))
           surface.opensFrom,
       for (final String path in notSweptYet.keys)
         if (!File(path).existsSync() ||
-            !opener.hasMatch(File(path).readAsStringSync()))
+            !stillOpensSomething(File(path).readAsStringSync()))
           path,
     ];
 
@@ -116,5 +149,57 @@ void main() {
         reason: '${surface.name} has no way to tell it got there',
       );
     }
+  });
+
+  test('every pushed screen is either swept or written down', () {
+    // The gap this closes: a screen pushed with MaterialPageRoute is visited
+    // by neither guard. `screen_sweep_test.dart` walks the registry of
+    // destinations, so it only ever sees what the shell declares; this file
+    // looked for sheets and dialogs. A whole screen fell between them, which
+    // is the largest thing that could go unswept and so the easiest to miss.
+    //
+    // Unlike the sheet check above, an `isInline` surface counts here. There
+    // the question is "does this file hide an unswept sheet behind an inline
+    // one"; here it is only "does any sweep go to this file at all".
+    //
+    // What this does NOT catch, stated so nobody trusts it further than it
+    // goes: it keys on the file doing the pushing, not on the screen pushed.
+    // A new screen pushed from a file already named here passes, because the
+    // pusher is accounted for and the destination is never looked at. That
+    // is not hypothetical - "Report a problem" is pushed from
+    // settings_screen.dart, which is in notSweptYet for its confirmation
+    // dialogs, and this test stays green.
+    //
+    // Closing that needs the pushed widget's own name, and the pushes span
+    // several lines, so it needs real parsing rather than another regex. A
+    // regex that half-matches Dart would pass as loudly as one that works,
+    // which is the failure this file is supposed to be the answer to.
+    final Set<String> declared = <String>{
+      for (final SweptSurface surface in sweptSurfaces) surface.opensFrom,
+      ...notSweptYet.keys,
+    };
+
+    final List<String> unaccounted = <String>[];
+    for (final FileSystemEntity entity in Directory(
+      'lib',
+    ).listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (entity.path.endsWith('.g.dart')) continue;
+      if (!_pusher.hasMatch(entity.readAsStringSync())) continue;
+      if (declared.contains(entity.path)) continue;
+      unaccounted.add(entity.path);
+    }
+
+    expect(
+      unaccounted,
+      isEmpty,
+      reason:
+          'These push a whole screen that no sweep visits. A screen pushed '
+          'this way is not in the shell registry, so screen_sweep_test does '
+          'not see it either, and it would reach a phone having been walked '
+          'by nothing. Add a SweptSurface in test/support/swept_surfaces.dart '
+          'or an entry in notSweptYet saying why not:\n'
+          '${unaccounted.join('\n')}',
+    );
   });
 }
