@@ -12,6 +12,25 @@ the plan put to Brendan before writing code, per CLAUDE.md.
 
 ## 1. What the survey found
 
+> **SUPERSEDED, 29 November 2026.** The two claims below are the central
+> finding of this survey and both are wrong. They were arrived at by reading
+> the token file and looking at the boards, rather than by measuring the
+> boards — which is exactly why the handoff opens by demanding the palette,
+> the type and the spacing be measured again from the pixels, and says in so
+> many words that a prose design proposal does not complete the assignment.
+>
+> The palette was **not** the mock-ups' palette. `#ECE2D0` is close to board
+> B's desktop *sidebar*, not to its page; the page is `#FAF1E5`, the palest
+> thing in the picture. Three type roles were off their measurements and
+> moved. And it **was** partly a re-skin: seven colour roles were re-aimed or
+> added, and several existing ones changed value, the ground and the accent
+> among them.
+>
+> What survived: Fraunces and Source Sans 3, the 4pt grid, and dark mode as a
+> first-class concern. See `reference_measure_test.dart`, which now holds
+> every shipped role against the pixel it came from, and `REACHABILITY.md`
+> beside this file.
+
 **The token layer is already right, and that is the good news.** The palette in
 `hearth_colors.dart` (`#ECE2D0` ground, `#2A211A` cocoa text, `#9A410C`
 terracotta) is the mock-ups' palette. `hearth_typography.dart` already runs

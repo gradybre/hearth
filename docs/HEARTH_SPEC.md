@@ -355,9 +355,19 @@ belongs to the Nutrition section.
 ### 5.6 Daily / Weekly Planner + Logging
 - **Combined plan + track in one view.** Each day/slot supports a *planned* state and a *logged* (actually eaten) state.
 - **Week can show meals or nutrition.** First use opens **Meals**, with seven
-  dated cards, dinner names first and expandable breakfast/lunch/snack rows.
-  Every date offers Add dinner, with other Add actions beside their expanded
-  slot. Each action captures that card's date and slot for the existing
+  dated rows, dinner names first. *(Amended November 2026, against board C2.)*
+  It was seven bordered cards with an expandable breakfast/lunch/snack
+  disclosure on each, which is seven taps to answer one question about the
+  week, on the one screen whose job is to be read down a column. It is now a
+  date in its own gutter beside that day's dinner, separated by rules, with
+  **one** "View other meals (n)" link at the foot of the week. Opening it
+  exposes every slot and brings back each slot's Add action, so adding a
+  second dinner is one tap behind the link rather than a row of buttons under
+  every dinner. An empty day carries the outlined "+ Plan dinner" the board
+  draws. Nothing was removed; the relocations and the tests that exercise
+  them are in `docs/design/ui-redesign-2026-11/REACHABILITY.md`.
+
+  Each Add action captures its own row's date and slot for the existing
   portion review; it does not log anything by opening. Tapping the date opens
   that exact Day. Planned/logged labels and saved historical names stay
   visible. This is the current person's plan, not a shared household diary.
@@ -848,12 +858,33 @@ belongs to the Nutrition section.
 ### 6.1 Design language (warm / rustic / cozy)
 Hearth should feel like a home, not a calorie cop — deliberately counter to the clinical white-and-neon-green look of typical nutrition apps. This direction is also on-trend: earthy, warm palettes are a recognized 2026 direction for wellbeing/lifestyle products, valued for reducing visual fatigue and reading as elevated/premium.
 
-- **Palette discipline (60/30/10, 2–4 colors total):** one primary surface tone, one or two neutrals, one accent.
+- **Palette discipline (60/30/10):** one primary surface tone, one or two neutrals, one accent.
   - Primary/background: warm off-white / "paper" cream.
   - Neutrals: dark wood browns / cocoa for text and structure.
   - Accent: a single hearth-glow tone (terracotta / warm amber) for actions and highlights.
+  - **The numbers come from the boards, not from this paragraph.**
+    *(Amended November 2026.)* Every shipped colour role is the median of a
+    flat patch of an acceptance target, and `reference_measure_test.dart`
+    holds each one against the pixel it came from. Two things that paragraph
+    used to imply are wrong: the page is the *palest, warmest* cream in the
+    picture and the tans are what sink — the old ramp had it the other way,
+    with the page at its darkest tone and cards lifted off it — and a raised
+    surface is **the same cream as the page**, because the boards draw one
+    raised paper and a card is told from the page by its edge.
+  - **"2–4 colors total" is about hues, not about named roles.** The palette
+    is still two neutrals and one accent to look at, and it now carries more
+    *roles* than it did: a selected row, today's band, a chosen segment, the
+    tab you are in, and the room you are in. Each was measured off a board
+    and each is a ground that carries text, so each is held to AA. Adding one
+    is Brendan's call, not a quiet addition.
 - **Typography:** a serif for recipe titles and headers (editorial, warm); a clean humanist sans for body and data.
 - **Texture & depth:** soft shadows, gentle rounding, subtle warmth — tactile rather than flat-clinical.
+  *(Qualified November 2026.)* On the boards the depth is mostly an **edge and
+  a rule**, not a shadow and a card. A raised surface is 1.03:1 from the page,
+  so the hairline is what separates them, and the screens that are lists —
+  the week, the shopping list, the meal rows — are ruled rows rather than
+  bordered cards. Shadows survive where something genuinely floats over
+  something else, such as a menu.
 - **Dark mode:** theming built in from **day one** (design tokens / theme system), ship light first, dark available at/near launch.
 - **Which one you get is the user's to say** — Settings offers follow-the-device, light, or dark. **Device-local**, stored in the local preference table and never synced: the phone at 11pm and the Mac on the desk are allowed to disagree, and pushing a theme to a partner would recolour their app for a reason they could not see. Read at launch, before the first frame, so a stored choice never flashes the other way on the way in.
 - **Kitchen-first legibility:** high contrast and large type in cook-along and logging, where the app is used at arm's length with messy hands.
