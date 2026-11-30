@@ -217,24 +217,28 @@ the gap above could be read off it without a key passing through anything.
 
 The sync suites (`round_trip_live_test`, `library_sync_live_test`,
 `ingredient_match_delete_live_test`) need none of this — they connect to the
-local stack at a hardcoded `http://127.0.0.1:54321`. They do read their
-publishable key out of `config/local.json`, which is a hosted project's key
-and not the local stack's; see the gaps below.
+local stack at a hardcoded `http://127.0.0.1:54321` and read its own
+publishable key from `config/localstack.json`. They read
+`config/local.json` until #167; that file names a hosted project, so they
+were presenting a key the stack had never issued.
+`test/architecture/live_suites_read_the_right_config_test.dart` holds the
+line now — statically, because these suites are `--tags live` and CI does
+not run them.
 
 ---
 
 ## Known gaps, recorded rather than forgotten
 
-- **The three sync live suites read the wrong file for their key.**
-  `round_trip_live_test`, `library_sync_live_test` and
-  `ingredient_match_delete_live_test` dial `http://127.0.0.1:54321` but take
-  `SUPABASE_PUBLISHABLE_KEY` from `config/local.json`, which names a hosted
-  project. The local stack issues its own key, in `config/localstack.json`,
-  so those three authenticate with a key the stack has never heard of. They
-  are `--tags live` and CI never runs them, which is why it went unnoticed;
-  the fix is one filename in each. Pre-existing — `config/local.json` has
-  pointed at a hosted project since August, so the comment calling it "the
-  local stack" has never been true.
+- **Dev's dashboard settings have never been applied.** §2 and §3 above are
+  a per-project checklist, and `hearth-test` has had neither: no
+  confirm-email, no 12-character minimum, no leaked-password protection, no
+  `recipe-photos` bucket. Signing up against dev will therefore behave
+  differently from signing up against prod, which makes dev a weak rehearsal
+  for exactly the flow it is most useful for. `supabase config push` would
+  carry the password rules across, but `config.toml` has
+  `site_url = "http://127.0.0.1:3000"`, so pushing it as it stands would set
+  dev's Site URL to a dead address — the failure §2 warns about. Edit that
+  line first or do it in the dashboard.
 - **The email confirmation link does not come back to the app.** Supabase
   verifies the address and then redirects to the Site URL, so the last thing a
   new user sees is a web page rather than Hearth. The fix is a deep link — a
