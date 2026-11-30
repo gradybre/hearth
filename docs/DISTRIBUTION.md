@@ -121,8 +121,9 @@ observed deleting `build/native_assets/`.
 
 Once the trial starts, the logs *are* the product.
 
-- **Backups.** Point-in-time recovery on the prod project, or a scheduled
-  `pg_dump` stored somewhere that is not that project.
+- **Backups.** There were none at all until `tool/backup_prod.sh`. See
+  §Backups below for how to run it, where the dumps go, and — the half that
+  makes it a backup rather than a hope — how to restore one.
 - **Additive-only migrations while two builds are live.** The phones update
   at different moments. A column dropped in the same release that stops
   using it breaks whichever phone has not updated yet. Drop it a release
@@ -136,6 +137,210 @@ Once the trial starts, the logs *are* the product.
   move together, and the replay tests hold it from both ends. A bad local
   migration eats the logs on the phone, where there is no point-in-time
   recovery to fall back on.
+
+## Backups
+
+A backup nobody has restored is a hypothesis. So this section is mostly the
+restore, and the rehearsal that makes the restore something you have already
+done once rather than something you are reading for the first time at the
+worst possible moment.
+
+### Taking one
+
+```bash
+export HEARTH_PROD_DB_URL='postgresql://postgres:…@db.….supabase.co:5432/postgres'
+tool/backup_prod.sh ~/Hearth\ Backups
+```
+
+The URI comes from the dashboard — Project Settings → Database → Connection
+string → URI, **direct connection**, not the pooler. The role has to be
+`postgres`: a pooler or application role cannot read `auth.users`, and the
+script stops with that sentence if it cannot.
+
+It is a password, so it lives in the shell and nowhere else. Not in
+`config/`, not in this repo, not in a commit. The script has no default
+target on purpose — a backup script with a fallback eventually dumps the
+wrong database — and refuses with exit 3 when the variable is absent rather
+than connecting to anything.
+
+`pg_dump` is not on this Mac by default. `brew install libpq` provides it;
+it is keg-only, so either put `/opt/homebrew/opt/libpq/bin` on PATH or set
+`HEARTH_PG_DUMP` to the `pg_dump` inside it. It must be major version 17 or
+later, because that is what `supabase/config.toml` pins the server at, and
+an older client refuses a newer server with an error about catalog versions
+that tells you nothing about the actual problem.
+
+Each run writes three files stamped with the UTC time:
+
+- `hearth-prod-<stamp>.dump` — custom-format dump of `public`, `private` and
+  `supabase_migrations`, schema *and* data.
+- `hearth-prod-<stamp>-auth.sql` — data-only dump of `auth.users` and
+  `auth.identities`.
+- `hearth-prod-<stamp>.sha256` — checksums of both.
+
+Three deliberate choices in there:
+
+- **`supabase_migrations` is included.** It is what `supabase migration list`
+  reads. Leave it out and you get a restored database whose contents are
+  right and whose migration history claims nothing has ever been applied,
+  which is how the next `db push` replays forty-seven migrations over live
+  data.
+- **The auth rows are a separate file.** Every household-scoped row
+  references `auth.users`, so a dump of `public` alone restores into a fresh
+  project as a pile of foreign-key violations. Two tables rather than the
+  whole `auth` schema: the rest is sessions, refresh tokens and GoTrue's own
+  bookkeeping, which a restore should not be putting back.
+- **Grants are kept.** No `--no-privileges`. The grants to `anon` and
+  `authenticated` are what let the app read anything at all; a dump without
+  them restores into a database that looks complete and answers every query
+  with a permission error.
+
+Nothing is written until the dump has succeeded: everything lands on a
+`.partial` name, is read back with `pg_restore --list`, and is renamed only
+if that list contains table data. A half-written file that sorts newest is
+worse than no file, because it is the one you would reach for.
+
+### What is *not* in it
+
+Said here rather than discovered during a restore.
+
+- **Recipe photos.** The bytes live in the `recipe-photos` Storage bucket,
+  which is object storage; `pg_dump` cannot reach it, and the script does not
+  pretend to. The partial mitigation is real but is not a backup: a photo
+  that saved locally always uploaded, so the device that took it still has
+  it. Copying the bucket needs its own trip through the dashboard or an S3
+  client, and has not been automated.
+- **The `on_auth_user_created` trigger.** It sits on `auth.users`, which is
+  not one of the dumped schemas, so `pg_dump` does not carry it even though
+  it carries the `public.handle_new_user()` function it calls. A restore has
+  to put it back by hand — step 5 below. Miss it and everything looks fine
+  until the next person signs up and gets no household.
+- **Edge Function secrets.** Per project, set with `supabase secrets set`,
+  and not in the database at all.
+
+### Where they live, and how often
+
+Dumps go **outside this repository and outside `~/Developer`** — the working
+tree is the one place a stray `git add -f` could publish them. `~/Hearth
+Backups/` is the convention.
+
+They are as sensitive as the database: every meal either of them has ever
+logged, plus the password hashes in `auth.users`. iCloud Drive is acceptable
+for a two-person household and gets them off this Mac, which is the property
+that matters most; an encrypted external disk is better. What is not
+acceptable is leaving the only copy on the same Mac that runs the builds.
+
+Cadence is the question "how many days of logging am I willing to retype":
+
+- **Daily during the two-week trial**, while the data is new and the habit is
+  what is being proved.
+- **Weekly after that.**
+- **Always immediately before promoting a migration to prod.** That is the
+  moment the risk concentrates, and it is now step 3 of the release ritual.
+
+Pruning is by hand — keep the last fourteen and one per month. The script
+deletes nothing, deliberately: a backup tool that removes files is a backup
+tool that one day removes the wrong ones.
+
+### Restoring
+
+**Rehearse this before you need it.** The whole procedure runs against the
+local stack with no prod involved, and an hour spent on it now is the
+difference between a restore and a first attempt at one.
+
+```bash
+colima start && supabase start
+docker exec -i supabase_db_hearth psql -U postgres -d postgres \
+  -c 'create database restore_rehearsal;'
+pg_restore --no-owner \
+  --dbname='postgresql://postgres:postgres@127.0.0.1:54322/restore_rehearsal' \
+  ~/Hearth\ Backups/hearth-prod-<stamp>.dump
+docker exec -i supabase_db_hearth psql -U postgres -d restore_rehearsal \
+  -c 'select count(*) from public.meal_plan_entries;'
+```
+
+Those counts, against what prod actually holds, are the only evidence the
+dump is a backup.
+
+One expected wrinkle, so it is not mistaken for a failed backup: a bare
+`create database` produces a database with no `auth` schema, so the foreign
+keys to `auth.users` cannot be added and `pg_restore` ends non-zero
+complaining about them. Those are post-data constraints — the tables and
+every row still land, which is what the counts are checking. A real restore,
+into a Supabase project that has an `auth` schema, does not hit this.
+
+**The likely emergency is not total loss.** It is a bad migration or a bad
+bulk write that garbles one table. For that, restore into a scratch database
+as above, then copy the rows back — never restore over prod to fix one table.
+
+**Total loss, into a fresh project**, in order, because the order is the part
+that bites:
+
+1. **Create the new project** and get its direct-connection URI. Do nothing
+   else to it — in particular, do not sign anyone up.
+2. **Restore the accounts first**, while `public` is still empty:
+   `psql "$TARGET" -f hearth-prod-<stamp>-auth.sql`. This has to happen
+   before the schema exists. `on_auth_user_created` fires on every insert
+   into `auth.users` and manufactures a household and a profile; if the
+   schema is already in place when these rows land, every user gets a second
+   empty household that then collides with the real one from the dump.
+3. **Restore the database**: `pg_restore --no-owner --dbname="$TARGET"
+   hearth-prod-<stamp>.dump`. Schema and data together, with the foreign
+   keys added after the data, which is exactly why the dump is schema+data
+   and custom-format rather than data-only.
+4. **Check the counts** against what you expect — `meal_plan_entries`,
+   `recipes`, `foods`, `profiles` — and check `supabase migration list`
+   agrees for the new project. If it reports nothing applied,
+   `supabase_migrations` did not come across and step 3 needs looking at
+   before anything else happens.
+5. **Re-create the trigger the dump could not carry**, from
+   `supabase/migrations/20260827190000_identity.sql`:
+
+   ```sql
+   drop trigger if exists on_auth_user_created on auth.users;
+   create trigger on_auth_user_created
+     after insert on auth.users
+     for each row execute function public.handle_new_user();
+   ```
+
+6. **Re-set the Edge Function secrets** for the new project — they are per
+   project and are not in any dump.
+7. **Re-upload recipe photos** if the bucket is gone, or accept their loss.
+   The devices still have the ones they took.
+8. **Point `config/prod.json` at the new project** and reinstall on both
+   phones. The URL and publishable key both change.
+
+Verify the checksum before trusting a copy that has travelled:
+`shasum -a 256 -c hearth-prod-<stamp>.sha256` from inside the directory.
+
+### Point-in-time recovery — the stronger option, and Brendan's call
+
+PITR is a Supabase setting, not code. It streams WAL continuously and lets
+the project be rewound to a chosen moment rather than to the last time
+somebody ran a script. It is strictly better than this script on the two
+axes that matter most:
+
+- **Window.** A daily dump means up to a day of logging gone. PITR's
+  granularity is minutes.
+- **Nothing to remember.** No laptop that has to be awake, no command anyone
+  has to run, no silent gap because the trip away from home lasted ten days.
+
+It is **not** strictly better on one axis, which is why this script still
+earns its place: PITR lives inside the same Supabase project and the same
+account. It is recovery from a mistake, not from the project being gone, the
+account being locked, or a billing lapse. A dump on another disk is.
+
+The cost is money and a plan change. Supabase's scheduled backups and PITR
+are paid-plan features — the free tier has none, which is the state prod is
+in today — and PITR is an add-on above that. The tiers move, so read the
+current matrix in the dashboard rather than any number written here, and
+enable it under Project Settings → Database → Backups.
+
+**The recommendation, stated so it can be disagreed with:** turn PITR on for
+prod the day daily logging starts, and keep the weekly dump as the
+off-provider copy. The two protect against different failures and neither
+substitutes for the other. Whether the monthly cost is worth it for two
+people's meal logs is Brendan's call, and nothing here has been enabled.
 
 ## Visibility
 
@@ -161,8 +366,10 @@ standard version is Sentry or equivalent.
 
 1. Work lands on `main` through a PR, CI green.
 2. Bump `pubspec.yaml` — name and build number both.
-3. Promote any migration dev → prod, and confirm `supabase migration list`
-   agrees for prod.
+3. If a migration is being promoted dev → prod: take a backup first
+   (`tool/backup_prod.sh`), then promote, then confirm `supabase migration
+   list` agrees for prod. The dump costs a minute and this is the step that
+   can lose the logs.
 4. `tool/install_to_phones.sh prod` - builds once with the prod config and
    the commit stamped in, then installs that exact bundle to every phone it
    finds. It refuses a dirty tree, because a stamped commit that does not
@@ -183,6 +390,10 @@ the App Store. Revisit only if delivery has to work away from home.
 
 - **Crash and error reporting**: Sentry, the cheap error table, or nothing
   for now.
-- **Backup mechanism**: point-in-time recovery, or a scheduled dump.
+- **Point-in-time recovery**: whether to pay for it. The dump half is built
+  (`tool/backup_prod.sh`, §Backups) and covers the failure PITR does not —
+  the project or the account going away. PITR covers the window between
+  dumps, which the dump cannot. The recommendation is both; nothing has been
+  enabled.
 - **Whether an unlisted App Store release** is worth App Review later, in
   exchange for a permanent install and delivery that works away from home.
