@@ -112,9 +112,13 @@ dest=$1
 if [ -z "${HEARTH_PROD_DB_URL:-}" ]; then
   die "$E_NO_URL" \
     'HEARTH_PROD_DB_URL is not set, so there is nothing to connect to.' \
-    'Get the URI from the Supabase dashboard (Project Settings -> Database' \
-    '-> Connection string -> URI, direct connection) and export it in this' \
-    'shell:' \
+    'The URI, direct connection rather than the pooler:' \
+    '' \
+    '    postgresql://postgres:<pw>@db.<ref>.supabase.co:5432/postgres' \
+    '' \
+    '`supabase projects list` gives the host, so the password is the only' \
+    'part to look up; the dashboard resets it under Database ->' \
+    'Configuration. Export it in this shell:' \
     '' \
     "    export HEARTH_PROD_DB_URL='postgresql://postgres:…@db.…:5432/postgres'" \
     '' \
