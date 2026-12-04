@@ -135,3 +135,13 @@ releases/
 # Generated from the batch JSON by `seed_foods.dart review`; the JSON is the
 # source of truth and the only file worth reviewing in a diff.
 batches/*.review.md
+
+# Scratch output from image generation runs - 185MB of exec-<uuid>.png at the
+# last count, and none of it is the app's. The artwork that ships lives in
+# assets/art/ (declared in pubspec.yaml); this is the floor it was swept off.
+generated_images/
+
+# Reference illustrations the templates were drawn from, kept to hand rather
+# than bundled. NOTE: assets/art/ is the shipping path - if an illustration
+# ever needs to reach the app, it goes there, not here, or this line hides it.
+assets/illustrations/
