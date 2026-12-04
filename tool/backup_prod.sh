@@ -68,10 +68,10 @@ Writes three files into <output-dir>, stamped with the UTC time of the run:
                                  that ends up on another disk
 
 Environment:
-  HEARTH_PROD_DB_URL   required. The prod connection string, from the
-                       Supabase dashboard: Project Settings -> Database ->
-                       Connection string -> URI (direct connection). Export
-                       it in your shell; never put it in a file in this repo.
+  HEARTH_PROD_DB_URL   required. The prod connection string (direct
+                       connection, not the pooler). Keep it in the Keychain
+                       and export it from there; never type it inline, and
+                       never put it in a file in this repo.
   HEARTH_PG_DUMP       optional. Path to pg_dump if it is not on PATH, e.g.
                        /opt/homebrew/opt/libpq/bin/pg_dump
 
@@ -118,13 +118,18 @@ if [ -z "${HEARTH_PROD_DB_URL:-}" ]; then
     '' \
     '`supabase projects list` gives the host, so the password is the only' \
     'part to look up; the dashboard resets it under Database ->' \
-    'Configuration. Export it in this shell:' \
+    'Configuration. Store it once, then export it from there:' \
     '' \
-    "    export HEARTH_PROD_DB_URL='postgresql://postgres:…@db.…:5432/postgres'" \
+    '    security add-generic-password -U -a "$USER" -s hearth-prod-db-url -w' \
+    '    export HEARTH_PROD_DB_URL="$(security find-generic-password \' \
+    '      -a "$USER" -s hearth-prod-db-url -w)"' \
     '' \
-    'It is a password. It does not go in config/, in this repo, or in a' \
-    'commit — CLAUDE.md, secrets hygiene. There is deliberately no default:' \
-    'a backup script with a fallback target eventually dumps the wrong one.'
+    'The first prompts for the value rather than taking it as an argument,' \
+    'so the password reaches neither ~/.zsh_history nor the process table.' \
+    'Typing the URI inline is the mistake that looks careful. It also does' \
+    'not go in config/, in this repo, or in a commit — CLAUDE.md, secrets' \
+    'hygiene. There is deliberately no default: a backup script with a' \
+    'fallback target eventually dumps the wrong one.'
 fi
 
 case "$HEARTH_PROD_DB_URL" in
