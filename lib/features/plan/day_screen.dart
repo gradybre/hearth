@@ -446,7 +446,17 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                 // disclosure when they are not, because a collapsed card
                 // that still explains its targets is explaining numbers
                 // it is not displaying.
-                if (expanded || compact)
+                //
+                // **Unless there are none**, and then it says so whatever
+                // state the card is in. With no targets the headline is a
+                // bare "400 kcal" and the bar is gone, and that is the same
+                // card a day with targets draws minus two things — so a
+                // household whose targets stopped resolving got no bar, no
+                // comparison and nothing saying why, on the one screen the
+                // app is judged on. The rule above is about not explaining
+                // numbers that are not on screen; "Set targets" explains
+                // nothing, it is the missing door.
+                if (expanded || compact || targets == null)
                   TargetSourceAction(
                     resolution: rendered.targetResolution,
                     hasTargets: targets != null,
@@ -1493,58 +1503,107 @@ class _EntryRow extends ConsumerWidget {
                                   // The dish in the serif, as A2 draws
                                   // it: on this screen the meal is the
                                   // subject of its row.
-                                  Text(_label, style: text.listTitle),
-                                  const SizedBox(height: HearthSpacing.xs),
-                                  // What state the meal is in, in a
-                                  // word. Board A2 prints "Logged" with
-                                  // a check and "Planned" plain, under
-                                  // the dish — the circle this replaced
-                                  // was a 60pt target on the left of
-                                  // every row saying the same thing in
-                                  // a shape.
+                                  // Two lines of the dish, and an
+                                  // ellipsis after that. A packaged
+                                  // food's full name — "Kirkland
+                                  // Signature Organic Roasted Chicken
+                                  // Breast Strips" — runs to three
+                                  // lines of serif at 390 points, which
+                                  // made its row 173 points against a
+                                  // short name's 121, and four of those
+                                  // in one slot is more than a screen
+                                  // for one meal.
                                   //
-                                  // Logged is pressable, and that is
-                                  // not decoration: unlogging has no
-                                  // other door. A2 draws it as text
-                                  // because nothing in its picture has
-                                  // to be undone.
-                                  if (logged)
-                                    _LoggedMark(
-                                      buttonKey: ValueKey<String>(
-                                        'meal-log-${entry.entry.id}',
-                                      ),
-                                      label: _label,
-                                      onPressed: () => feedback.run(
-                                        () => _toggleLogged(feedback),
-                                      ),
-                                    )
-                                  else
-                                    Text(
-                                      'Planned',
-                                      // Italic, as A2 draws it: the one
-                                      // word on this screen describing a
-                                      // meal that has not happened yet.
-                                      style: text.label.copyWith(
-                                        color: colors.textMuted,
-                                        fontStyle: FontStyle.italic,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  const SizedBox(height: HearthSpacing.xxs),
-                                  // The calories, and not the portion.
-                                  // A2 draws neither, but a slot holds
-                                  // more than one thing — oatmeal and a
-                                  // banana, each logged on its own row —
-                                  // and the figure that decides whether
-                                  // this app replaces MacrosFirst has to
-                                  // be readable per row, not only summed
-                                  // at the top. The portion is in the
-                                  // row's spoken label and behind Open.
+                                  // Nothing is actually lost: the whole
+                                  // name is in this row's spoken label
+                                  // a few lines above, and behind Open.
+                                  // And the cap grows with the text
+                                  // rather than staying put, because
+                                  // §6.3 asks for dynamic type honoured
+                                  // — at the reflow size the name gets
+                                  // four lines, not the same two.
                                   Text(
-                                    calories,
-                                    style: text.metadata.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
+                                    _label,
+                                    style: text.listTitle,
+                                    maxLines: reflow ? 4 : 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: HearthSpacing.xs),
+                                  // The state and the calories on one
+                                  // line — "Logged · 240 kcal".
+                                  //
+                                  // They had a line each, which cost
+                                  // every row a line whether or not its
+                                  // name was long. A `Wrap` and not a
+                                  // `Row`: at enlarged text the figure
+                                  // drops under the word instead of
+                                  // overflowing, so the line back is
+                                  // paid only where the width genuinely
+                                  // demands it.
+                                  Wrap(
+                                    spacing: HearthSpacing.sm,
+                                    runSpacing: HearthSpacing.xxs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: <Widget>[
+                                      // What state the meal is in, in a
+                                      // word. Board A2 prints "Logged"
+                                      // with a check and "Planned"
+                                      // plain, under the dish — the
+                                      // circle this replaced was a 60pt
+                                      // target on the left of every row
+                                      // saying the same thing in a
+                                      // shape.
+                                      //
+                                      // Logged is pressable, and that
+                                      // is not decoration: unlogging
+                                      // has no other door. It keeps its
+                                      // own button node and its own
+                                      // target here; sharing a line
+                                      // changes where it sits and
+                                      // nothing else about it.
+                                      if (logged)
+                                        _LoggedMark(
+                                          buttonKey: ValueKey<String>(
+                                            'meal-log-${entry.entry.id}',
+                                          ),
+                                          label: _label,
+                                          onPressed: () => feedback.run(
+                                            () => _toggleLogged(feedback),
+                                          ),
+                                        )
+                                      else
+                                        Text(
+                                          'Planned',
+                                          // Italic, as A2 draws it: the
+                                          // one word on this screen
+                                          // describing a meal that has
+                                          // not happened yet.
+                                          style: text.label.copyWith(
+                                            color: colors.textMuted,
+                                            fontStyle: FontStyle.italic,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                      // The calories, and not the
+                                      // portion. A2 draws neither, but
+                                      // a slot holds more than one
+                                      // thing — oatmeal and a banana,
+                                      // each logged on its own row —
+                                      // and the figure that decides
+                                      // whether this app replaces
+                                      // MacrosFirst has to be readable
+                                      // per row, not only summed at the
+                                      // top. The portion is in the
+                                      // row's spoken label and behind
+                                      // Open.
+                                      Text(
+                                        calories,
+                                        style: text.metadata.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   // What the portion line used to carry
                                   // besides the portion. A2 has no line

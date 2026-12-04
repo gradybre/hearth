@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
 import 'package:hearth/app/theme/hearth_theme.dart';
+import 'package:hearth/domain/planning/day_format.dart';
+import 'package:hearth/domain/planning/week.dart';
 import 'package:hearth/features/plan/plan_date_header.dart';
 import 'package:hearth/features/plan/plan_view_control.dart';
 
@@ -72,11 +75,8 @@ void main() {
   testWidgets('the day and the Day/Week control share a line', (
     WidgetTester tester,
   ) async {
-    // Today, which is the heading board A2 draws beside the control and
-    // the one this claim is about. A weekday spelled out in full is
-    // twice as wide at the title size, and the pair reflows onto two
-    // lines rather than squeezing — which is the right answer there and
-    // a different test from this one.
+    // Today, the shortest heading there is. The long ones are the case
+    // that used to break and have a test of their own below.
     await pumpHeader(tester, date: DateTime(2026, 10, 7));
 
     final Rect heading = tester.getRect(find.text('Today'));
@@ -97,6 +97,92 @@ void main() {
       greaterThan(heading.right),
       reason: 'the control should be at the far end of the heading row',
     );
+  });
+
+  testWidgets('and keeps that end on every heading the day view can show', (
+    WidgetTester tester,
+  ) async {
+    // The bug this is here for: "Wednesday" is 246 points at the 45pt title
+    // and the control is 128, which is wider than a 390 or 402 point phone
+    // has. The pair used to live in a `Wrap`, and a `Wrap` that breaks puts
+    // a lone child in its new run at the *start* — so the control sat top
+    // right on Tuesday and bottom left on Wednesday, one swipe apart, on
+    // her phone but not on the 430pt Pro Max. The heading steps down a role
+    // now instead, and the control does not move.
+    //
+    // Every heading the view can produce, not just the longest: the claim is
+    // that the row keeps one shape as you scroll, which a test of Wednesday
+    // alone could not tell from a row that moves on every other day instead.
+    final DateTime today = DateTime(2026, 10, 7);
+    final List<DateTime> days = <DateTime>[
+      ...weekOf(DateTime(2026, 9, 30)), // the seven weekdays, spelled out
+      DateTime(2026, 10, 6), // Yesterday — as long as Wednesday, near enough
+      today, // Today
+      DateTime(2026, 10, 8), // Tomorrow
+    ];
+
+    for (final Size size in <Size>[
+      const Size(375, 812),
+      const Size(390, 844),
+      const Size(402, 874), // the simulator this was reproduced on
+      const Size(430, 932), // his phone, where it already fitted
+    ]) {
+      for (final DateTime day in days) {
+        await pumpHeader(tester, size: size, date: day);
+        final String expected =
+            relativeDay(day, today: today) ?? weekdayName(day);
+        final Finder heading = find.text(expected);
+        expect(
+          heading,
+          findsOneWidget,
+          reason: 'no heading for $expected at $size',
+        );
+
+        final Rect title = tester.getRect(heading);
+        final Rect control = tester.getRect(
+          find.byKey(const ValueKey<String>('plan-view-control')),
+        );
+
+        expect(
+          title.top < control.bottom && control.top < title.bottom,
+          isTrue,
+          reason:
+              '$expected at $size put the control on its own line: '
+              '$title vs $control',
+        );
+        expect(
+          control.left,
+          greaterThan(title.right),
+          reason:
+              '$expected at $size moved the control to the left of the '
+              'heading: $title vs $control',
+        );
+        // And at the far end of the row, not merely somewhere after the
+        // heading — the stepper beneath it ends there too.
+        expect(
+          (control.right - navigationRow(tester).right).abs(),
+          lessThan(1),
+          reason:
+              '$expected at $size left the control adrift of the row end: '
+              '$control vs ${navigationRow(tester)}',
+        );
+        // One line, never broken inside the word.
+        expect(
+          tester
+              .renderObject<RenderParagraph>(
+                find.descendant(of: heading, matching: find.byType(RichText)),
+              )
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: expected.length),
+              )
+              .map((TextBox box) => box.top)
+              .toSet()
+              .length,
+          1,
+          reason: '$expected at $size broke across lines',
+        );
+      }
+    }
   });
 
   testWidgets('and the date is in the middle of its own row', (
