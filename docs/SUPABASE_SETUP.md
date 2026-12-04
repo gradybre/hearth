@@ -247,6 +247,10 @@ not run them.
   `supabase_flutter`, which listens for auth callbacks already. Belongs with
   **§10 phase 5 (household sharing polish)**, and should land *before* a second
   person is invited: the first-run experience is the whole of what they see.
+  The recovery half of this is now done and verified — see *Password
+  recovery* below — so the remaining work is a second host on the same
+  scheme, `hearth://confirm` alongside `hearth://recovery`, plus the
+  dashboard entry for it.
 
 - **A share code cannot be rotated.** `households.share_code` is generated once
   and there is no way to issue a new one, so a code that leaks — read aloud,
@@ -299,7 +303,8 @@ Two changes that must happen together. Either one alone is worse than neither.
 1. **In the Supabase dashboard** — Authentication → URL Configuration → 
    Redirect URLs — add `hearth://recovery`. This is Brendan's to do: it is a
    change to a live project, and the destination is a decision about what the
-   household owns, not something to invent here.
+   household owns, not something to invent here. It is **per project**: doing
+   it for prod says nothing about dev.
 
 2. **In the app's config**, pass the same value:
 
@@ -307,14 +312,78 @@ Two changes that must happen together. Either one alone is worse than neither.
    --dart-define=SUPABASE_RECOVERY_REDIRECT=hearth://recovery
    ```
 
-   Add it to `config/local.json` alongside `SUPABASE_URL` and the publishable
+   It belongs in whichever config file points at a project whose dashboard
+   has been told to allow it, alongside `SUPABASE_URL` and the publishable
    key. It is not a secret — it is a scheme name that ships in the bundle
-   anyway.
+   anyway. **Set in `config/prod.json`; deliberately not in
+   `config/local.json`**, because dev's dashboard has not been told about it
+   and a `redirectTo` the project does not allow produces a link that looks
+   right and goes nowhere.
 
 Once both are set, a recovery link opens the app, `passwordRecovery` fires,
 and the app shows the new-password screen and **nothing else** until the
 password is set — a recovery session is signed in, so without that gate the
 app would open on the meal plan holding a session minted by an email.
+
+**Delivery is verified**, on the simulator and on macOS, 2026-12-04. Method,
+so it can be repeated without a real email: run the app, fire
+`hearth://recovery?code=not-a-real-code` at it, and watch the log for
+
+```
+INFO: handle deeplink uri
+WARNING: AuthException(message: Code verifier could not be found in local storage.)
+```
+
+Both lines together are the pass. The exception is the *expected* answer to a
+fabricated code — it proves the link arrived, `supabase_flutter` recognised it
+as an auth callback, and the exchange got as far as looking for the PKCE
+verifier. Silence is the failure.
+
+**On iOS the first such link raises a system dialog, `Open in "Hearth"?`, and
+nothing is delivered until someone taps Open.** That is ordinary iOS behaviour
+for a custom scheme, not a fault, but it costs a tap that no one warns you
+about, and an undismissed one looks exactly like a dead link — it is what made
+this flow appear broken for an afternoon. Worth knowing before concluding
+anything from a link that "did nothing".
+
+### A trap for whoever reads `ios/Runner/AppDelegate.swift` next
+
+That override claims the whole `hearth://` scheme for the share extension and
+returns `true` without calling `super`, which looks exactly like a bug that
+would eat recovery links — `super` is what hands a URL to the registered
+plugins, `app_links` among them, and `app_links` is what `supabase_flutter`
+listens to.
+
+It is not one, and the narrowing was written, tested and then reverted here
+rather than left in. `ios/Runner/Info.plist` declares a
+`UIApplicationSceneManifest` with `SceneDelegate: FlutterSceneDelegate`, so
+iOS delivers URL opens to the **scene** delegate and never calls
+`application(_:open:options:)` at all. Measured both ways on the simulator:
+with the scheme-only match and with a host check added, the link arrives
+identically. Narrowing it changes nothing today.
+
+Which cuts the other way too — the share extension's own `hearth://shared`
+handling runs through that same dead path, so whether its bring-forward still
+works is an open question this did not answer.
+
+### Why the link dead-ends until then
+
+Worth stating plainly, because it looks like two separate faults and is one.
+With no `redirectTo` configured, Supabase sends the link to the project's
+**Site URL** — `http://localhost:3000` out of the box, per §2 — so the last
+thing you see is a connection error. Pointing the Site URL at a page that
+loads does **not** fix it: the SDK is on PKCE (gotrue's default, not
+overridden in `lib/app/bootstrap.dart`), and `resetPasswordForEmail` mints a
+code challenge whose verifier is stored on the device that asked. The link
+carries a `code` that only that device's Hearth can exchange, so no web page
+can complete a reset, ever. The deep link is not a nicety on top of a working
+web flow; it is the only flow there is.
+
+If this is discovered the hard way — locked out, with no build carrying the
+redirect — the way back in is the Admin API against the project, which can
+set a password directly. It needs the project's secret key, which goes in the
+Keychain and not the shell, for the reasons in
+[DISTRIBUTION.md](DISTRIBUTION.md#taking-one).
 
 ### Where the scheme is registered
 
@@ -333,11 +402,16 @@ redirect is opt-in rather than assumed.
 Honestly, because the release gate in the handoff asks for exactly this and
 none of it can be done from a development machine without the hosted project:
 
-- A real reset email received, and its link completing the flow.
+- A real reset email received, and its link completing the flow end to end.
+  What *is* verified is the half that needed a device: a `hearth://recovery`
+  link reaches the app and gets as far as the PKCE exchange, on iOS and
+  macOS. What is still untested is Supabase actually minting such a link and
+  mailing it, which needs the dashboard entry in place.
 - Whether a link opened on a **different device** from the one that asked can
-  complete it. Same-device recovery working says nothing about this — it
-  depends on the SDK's PKCE behaviour, and assuming it is the failure the
-  handoff calls out by name.
+  complete it. Same-device delivery working says nothing about this — the
+  PKCE verifier is written by the device that called
+  `resetPasswordForEmail`, so the honest expectation is that it cannot, and
+  the test is to ask from the phone and open on that same phone.
 - The project's own password policy, which the app deliberately does not
   duplicate: it shows what the server says rather than guessing the rule.
 - Old-password behaviour after a reset, and signing in fresh with the new one.
