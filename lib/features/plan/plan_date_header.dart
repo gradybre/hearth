@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/week.dart';
 
 /// The planner's title, its date stepper and its actions (spec §5.6, and the
 /// November 2026 templates).
@@ -150,30 +151,71 @@ class PlanDateHeader extends StatelessWidget {
       // times the text the title and the view control together are more
       // than a 320-point phone has, and the stepper below says which
       // dates these are either way.
-      final Widget? title = compact
+      final String? titleText = compact
           ? null
-          : Text(
-              _isWeek
-                  ? 'Week plan'
-                  : relativeDay(_firstDay, today: currentDay) ??
-                        weekdayName(_firstDay),
-              style: context.text.screenTitle,
-            );
+          : _isWeek
+          ? 'Week plan'
+          : relativeDay(_firstDay, today: currentDay) ?? weekdayName(_firstDay);
 
-      final Widget? titleRow = title == null && viewControl == null
-          ? null
-          : Wrap(
-              // With a title, the pair sits at the two ends of the row as
-              // the templates draw it. Without one — the week — there is
-              // nothing to push against, so the control keeps the right-hand
-              // side rather than sliding over to the left.
-              alignment: title == null
-                  ? WrapAlignment.end
-                  : WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: HearthSpacing.sm,
-              runSpacing: HearthSpacing.xs,
-              children: <Widget>[?title, ?viewControl],
+      // Every word this title could be, not merely today's.
+      //
+      // The role below is chosen against the *widest* of them, because the
+      // alternative is a header that changes shape as you scroll: "Tuesday"
+      // is 180 points at the title size and "Wednesday" is 246, so deciding
+      // per day gives two days of the same week two different headings on
+      // the same phone, one swipe apart.
+      final List<String> titleCandidates = _isWeek
+          ? const <String>['Week plan']
+          : <String>[
+              'Today',
+              'Yesterday',
+              'Tomorrow',
+              for (final DateTime day in weekOf(_firstDay)) weekdayName(day),
+            ];
+
+      final Widget? titleRow = titleText == null
+          // Nothing to push against, so the control keeps the place it has
+          // always had on a header with no heading.
+          ? viewControl
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                // The control takes the width it needs and the heading takes
+                // what is left — which is the whole of the fix. In a `Wrap`
+                // the pair reflowed when they would not fit, and
+                // `spaceBetween` puts a lone child in a run at the *start*:
+                // on a 390pt phone "Wednesday" sent the control down a line
+                // and across to the left, while Tuesday kept it top right.
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints slot) {
+                      final TextStyle? style = _titleStyleThatFits(
+                        context,
+                        titleCandidates,
+                        slot.maxWidth,
+                      );
+                      // No role fits, so no heading — the rule this header
+                      // already applies when the words outgrow the row. The
+                      // stepper underneath names the date either way.
+                      if (style == null) return const SizedBox.shrink();
+                      return Text(
+                        titleText,
+                        style: style,
+                        maxLines: 1,
+                        softWrap: false,
+                        // Belt and braces: the measurement above has already
+                        // said this fits, and an ellipsis is a better failure
+                        // than a painted overflow if a font ever disagrees.
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  ),
+                ),
+                if (viewControl case final Widget control) ...<Widget>[
+                  const SizedBox(width: HearthSpacing.sm),
+                  control,
+                ],
+              ],
             );
 
       final Widget previous = _button(
@@ -275,6 +317,46 @@ class PlanDateHeader extends StatelessWidget {
       );
     },
   );
+
+  /// The largest title role whose widest word fits in [available], or null
+  /// when none of them does.
+  ///
+  /// A step between roles and never a scaled-down one: §6.3 asks for dynamic
+  /// type *honoured*, so both candidates grow with the setting and the answer
+  /// when neither fits is to drop the heading rather than to shrink it under
+  /// the size somebody chose. That last case is what three times the text
+  /// lands on, and it is the rule this header already followed by width.
+  static TextStyle? _titleStyleThatFits(
+    BuildContext context,
+    Iterable<String> candidates,
+    double available,
+  ) {
+    if (available <= 0 || !available.isFinite) return null;
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextDirection direction = Directionality.of(context);
+    for (final TextStyle style in <TextStyle>[
+      context.text.screenTitle,
+      context.text.screenSection,
+    ]) {
+      bool fits = true;
+      for (final String word in candidates) {
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final double width = painter.width;
+        painter.dispose();
+        if (width > available) {
+          fits = false;
+          break;
+        }
+      }
+      if (fits) return style;
+    }
+    return null;
+  }
 
   static Widget _button({
     required String tooltip,
