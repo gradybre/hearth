@@ -1,0 +1,99 @@
+{
+  "batch": "first",
+  "_README": [
+    "The first real batch, gathered 2026-11-30. Every row is PENDING and every",
+    "row is flagged. Nothing here is ready to write, and the reasons are on the",
+    "rows rather than in a message somebody has to remember.",
+    "",
+    "Two limits shaped this gather, both worth knowing:",
+    "",
+    "1. USDA was unreachable. The FoodData Central key lives in Edge Function",
+    "   secrets by design (spec 8.1), so the only way to it is the usda-lookup",
+    "   function, and that needs a signed-in session. Claude does not handle",
+    "   the password, so no USDA cross-check was possible. Every value below",
+    "   is single-sourced, which is exactly the condition the review step",
+    "   exists to make visible.",
+    "",
+    "2. Open Food Facts search started returning 503 after the first query.",
+    "   Per the brief, a site that blocks automated fetching is not worked",
+    "   around, so the gather used the per-barcode endpoint on the codes the",
+    "   one successful search returned, and stopped there.",
+    "",
+    "The fix for all three rows is the same and is the one the brief already",
+    "prefers: photograph the panel and the package front. A photo you took",
+    "outranks a database, and for the two fresh-meat rows there is no database",
+    "answer to outrank."
+  ],
+  "foods": [
+    {
+      "name": "Whole Kernel Corn, 50% Less Sodium",
+      "brand": "Del Monte",
+      "barcode": null,
+      "pack_amount": null,
+      "pack_unit": "oz",
+      "category": "cannedOrJarred",
+      "servings_per_package": null,
+      "is_default": true,
+      "servings": [
+        {
+          "label": "1/2 cup",
+          "amount": 0.5,
+          "unit": "cup",
+          "kcal": 60,
+          "protein_g": 1,
+          "carb_g": 13,
+          "fat_g": 1,
+          "fiber_g": 2,
+          "sodium_mg": 5,
+          "cholesterol_mg": 0
+        }
+      ],
+      "sources": {
+        "name": "NOT CONFIRMED - no Open Food Facts entry found whose name says 50% Less Sodium",
+        "serving": "Open Food Facts 0024000163053, serving_size '0.5 cup (125 g)'",
+        "kcal": "Open Food Facts 0024000163053 (energy-kcal_serving 60)",
+        "sodium_mg": "Open Food Facts 0024000163053 (sodium_serving 0.005 g = 5 mg)",
+        "pack": "NOT FOUND - that entry records no quantity at all",
+        "servings_per_package": "NOT FOUND - needs the can's own 'about N servings' line"
+      },
+      "conflicts": [
+        "sodium_mg: 5 mg per 1/2 cup is a No Salt Added reading. A 50%-less-sodium can is around 180 mg and a regular can around 360 mg, so this is very likely a different variant of the same product line - the exact look-alike trap the brief names. OFF's own salt figure agrees with its sodium figure, so the entry is internally consistent and still probably the wrong can."
+      ],
+      "flags": [
+        "The candidate barcode 0024000163053 is titled plainly 'Whole Kernel Corn' with no sodium claim, so nothing ties it to the can you named.",
+        "A second Del Monte entry, 0024000014409, is an 8.75 oz can whose whole contents are one serving at 260 kcal - 105 kcal per 100 g, which is too high for canned corn and disagrees with the other entry's 48. Recorded here so it is not silently preferred later; it is not the 15.25 oz can either.",
+        "No pack amount and no servings-per-package, so even if the macros were right this row could not answer '2 cans'. That needs the package weight and the 'about N servings per container' line, both on the back of the can."
+      ],
+      "match_wordings": ["canned corn", "sweet corn", "whole kernel corn"],
+      "decision": "pending"
+    },
+    {
+      "name": "Boneless Skinless Chicken Breast",
+      "category": "freshMeat",
+      "is_default": true,
+      "servings": [],
+      "sources": {
+        "everything": "NONE. Fresh meat carries no barcode, so Open Food Facts is the wrong source for it, and the right one - USDA SR Legacy / Foundation - needs the key that lives server-side."
+      },
+      "flags": [
+        "No nutrition gathered, and none invented. Chicken breast figures are easy to recall approximately and that is exactly the danger: a plausible wrong number is never reported as a bug.",
+        "Needs either the package panel photographed, or a USDA lookup run from a signed-in session."
+      ],
+      "decision": "pending"
+    },
+    {
+      "name": "Ground Beef, 80/20",
+      "category": "freshMeat",
+      "is_default": true,
+      "servings": [],
+      "sources": {
+        "everything": "NONE, for the same reason as the chicken."
+      },
+      "flags": [
+        "No nutrition gathered, and none invented.",
+        "Raw versus cooked is unresolved and the two differ by a great deal - 80/20 loses roughly a quarter of its weight and most of the difference is fat. Whichever the package states has to be the one recorded, and the serving label should say which."
+      ],
+      "decision": "pending"
+    }
+  ]
+}

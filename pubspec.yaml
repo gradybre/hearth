@@ -40,6 +40,11 @@ dependencies:
   drift: ^2.34.3
   drift_flutter: ^0.3.1
   supabase_flutter: ^2.17.2
+  # The same client supabase_flutter wraps, named directly so a plain
+  # `dart run` entry point can reach it: tool/seed_foods.dart has no Flutter
+  # engine, and `package:supabase_flutter` needs one. Relying on somebody
+  # else's transitive dependency means a bump elsewhere can remove it.
+  supabase: ^2.16.1
   flutter_secure_storage: ^11.0.0
   intl: ^0.20.3
   collection: ^1.19.1

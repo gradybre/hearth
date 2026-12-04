@@ -1,4 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase/supabase.dart';
 
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
