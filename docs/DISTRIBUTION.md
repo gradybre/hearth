@@ -140,9 +140,13 @@ observed deleting `build/native_assets/`.
 
 Once the trial starts, the logs *are* the product.
 
-- **Backups.** There were none at all until `tool/backup_prod.sh`. See
-  §Backups below for how to run it, where the dumps go, and — the half that
-  makes it a backup rather than a hope — how to restore one.
+- **Backups.** Prod's organization is on Supabase's Pro plan, so the
+  provider has been taking scheduled backups all along. What there was none
+  of until `tool/backup_prod.sh` is a copy that outlives the project, the
+  account or the billing relationship — which is a different failure, not a
+  smaller one. See §Backups below for how to run it, where the dumps go,
+  and — the half that makes it a backup rather than a hope — how to restore
+  one.
 - **Additive-only migrations while two builds are live.** The phones update
   at different moments. A column dropped in the same release that stops
   using it breaks whichever phone has not updated yet. Drop it a release
@@ -171,10 +175,19 @@ export HEARTH_PROD_DB_URL='postgresql://postgres:…@db.….supabase.co:5432/pos
 tool/backup_prod.sh ~/Hearth\ Backups
 ```
 
-The URI comes from the dashboard — Project Settings → Database → Connection
-string → URI, **direct connection**, not the pooler. The role has to be
-`postgres`: a pooler or application role cannot read `auth.users`, and the
-script stops with that sentence if it cannot.
+The URI is `postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres`
+— **direct connection**, not the pooler. Only the password is ever unknown:
+`supabase projects list` reports the host, and the dashboard's Connect button
+shows the whole string. If the password itself is lost, Database →
+Configuration resets it — Supabase moved that page out of Project Settings
+in 2025 and the old URL still redirects, which is why the path is written
+here as the destination rather than as a sequence of clicks.
+
+Resetting it is safe for the phones. The app reaches Postgres through
+PostgREST with the publishable key and never with this password, and no Edge
+Function reads it; a reset drops open psql connections and nothing else. The
+role has to be `postgres`: a pooler or application role cannot read
+`auth.users`, and the script stops with that sentence if it cannot.
 
 It is a password, so it lives in the shell and nowhere else. Not in
 `config/`, not in this repo, not in a commit. The script has no default
@@ -349,11 +362,14 @@ earns its place: PITR lives inside the same Supabase project and the same
 account. It is recovery from a mistake, not from the project being gone, the
 account being locked, or a billing lapse. A dump on another disk is.
 
-The cost is money and a plan change. Supabase's scheduled backups and PITR
-are paid-plan features — the free tier has none, which is the state prod is
-in today — and PITR is an add-on above that. The tiers move, so read the
-current matrix in the dashboard rather than any number written here, and
-enable it under Project Settings → Database → Backups.
+The cost is money, but not a plan change: prod's organization is already on
+Pro, so scheduled backups are running today and PITR is an add-on on top of
+something already being paid for rather than a jump from nothing. That makes
+this a narrower decision than it first reads — the question is only whether
+the window between scheduled backups is worth closing, not whether prod has
+any provider-side protection at all. The tiers and the retention windows
+move, so read the current matrix in the dashboard rather than any number
+written here, and enable it under Database → Configuration → Backups.
 
 **The recommendation, stated so it can be disagreed with:** turn PITR on for
 prod the day daily logging starts, and keep the weekly dump as the
