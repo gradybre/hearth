@@ -39,10 +39,17 @@ So the Apple Developer Program is required by the app's own capabilities,
 independent of how builds are delivered. Brendan is already enrolled, and
 the proof is in the build rather than in anyone's memory: the signed
 `Runner.app` embeds *iOS Team Provisioning Profile:
-com.brendangrady.hearth*, valid to **2027-09-01**, with the App Groups
+com.brendangrady.hearth*, valid to **2027-12-04**, with the App Groups
 entitlement signed. A free personal team could not have produced it, and
 would have given a profile good for **seven days** — both phones dying
 mid-week, every week, needing the Mac to revive.
+
+That date is not a constant, and this doc had it wrong for a day. It was
+2027-09-01 until registering the second phone on 2026-12-04 reissued the
+profile and pushed the expiry a year out from the reissue. So read it from
+the build — `security cms -D -i <Runner.app>/embedded.mobileprovision` —
+and treat any date written in a doc, this one included, as the day somebody
+last looked.
 
 The consequence worth writing down is the reverse one: the membership
 cannot lapse without the share extension becoming unsignable and both
@@ -51,14 +58,55 @@ phones losing the app at the next reinstall.
 ## What each phone needs, once
 
 - **Developer Mode** on — Settings → Privacy & Security → Developer Mode.
-  It reboots the phone.
+  It reboots the phone and asks again after the reboot. Until it is on, the
+  phone reports `connected (no DDI)` and nothing can mount the developer
+  disk image on it.
 - **One cable session with the Mac**: trust the computer, register the
   device against the team, and tick *Connect via network* in Xcode's
   Devices window.
+- **A signed-in Xcode and a current Program License Agreement** — on the
+  Mac, not the phone. Registration is the only step here that has to reach
+  Apple, which makes it the only one that can fail for reasons the phone
+  cannot show you. Both were missing on 2026-12-04 and cost three rounds,
+  each with a message pointing somewhere other than the cause:
+  - `0xe8008012 … This provisioning profile cannot be installed on this
+    device` / `ApplicationVerificationFailed`, on install. That is an
+    unregistered UDID and not a Developer Mode problem — the phone said
+    `connected`, Developer Mode was on, and the install still refused,
+    because the profile embedded in the bundle lists devices and hers was
+    not among them.
+  - `error: No Accounts: Add a new account in Accounts settings`. Xcode had
+    no Apple ID signed in at all. Builds for the already-registered phone
+    kept working off the cached profiles in
+    `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`, so nothing
+    looked wrong until a *new* device needed one issued. A signed-out Xcode
+    is an expired profile with a delay on it: the cache works right up to an
+    expiry that nothing can then renew.
+  - `PLA Update available: You currently don't have access to this
+    membership resource`. An unaccepted Program License Agreement gates the
+    membership API while leaving every already-issued profile working.
+    Accepted at developer.apple.com/account — it is a legal agreement, so it
+    is Brendan's to accept and nobody else's, and it cannot be done from the
+    command line.
 
-Brendan's phone is already paired — `xcrun devicectl list devices` knows it
-by name and UDID — so it needs Developer Mode and the network tick, not a
-fresh pairing. His partner's phone needs the full one-time trip.
+With both in place, registering a phone is one command. It adds the
+connected device and reissues **both** profiles — the app's and the share
+extension's, which needs its own because of App Groups:
+
+```bash
+xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+  -configuration Release -destination 'id=<udid>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+```
+
+Then rebuild before installing. **A bundle that was already built cannot be
+installed on a newly registered phone**: the profile is embedded at build
+time, so the `.app` the other phone accepted lists the old device set and
+the new phone rejects it. `tool/install_to_phones.sh prod` rebuilds and
+installs to every phone it finds, which is also what keeps them on one SHA.
+
+Both phones have now been through this — Brendan's in November, his
+partner's on 2026-12-04 — and the reissued profiles carry three devices.
 
 After that, installs are wireless whenever the phones and the Mac are on
 the same network.
@@ -392,10 +440,14 @@ standard version is Sentry or equivalent.
   awake. Away from home there are no updates, which also means a bad build
   cannot be fixed remotely. This is the real cost of not using TestFlight,
   and it is accepted with eyes open.
-- **The current provisioning profile expires 2027-09-01.** When it does,
+- **The current provisioning profile expires 2027-12-04.** When it does,
   both apps stop launching until reinstalled. That belongs in a calendar,
-  not in a surprise.
-- **A lapsed membership has the same effect** as an expired profile.
+  not in a surprise — but check the calendar entry against the build rather
+  than trusting it, because registering a device reissues the profile and
+  moves the date.
+- **A lapsed membership has the same effect** as an expired profile, and so
+  does an Xcode with no Apple ID signed in: the cached profiles keep
+  working, and nothing can renew them.
 
 ## The release ritual
 
