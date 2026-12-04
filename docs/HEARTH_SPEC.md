@@ -1429,8 +1429,9 @@ decided.
   `ios/Runner/Runner.entitlements` and
   `ios/ShareExtension/ShareExtension.entitlements` both declare App Groups,
   which free personal teams cannot sign. Brendan is enrolled: the signed
-  build embeds a team provisioning profile valid to 2027-09-01 with that
-  entitlement. The membership therefore cannot lapse without the share
+  build embeds a team provisioning profile valid to 2027-12-04 with that
+  entitlement — a date that moves each time registering a device reissues
+  the profile. The membership therefore cannot lapse without the share
   extension becoming unsignable and both phones losing the app.
 - **Two Supabase projects.** The existing project is **prod** — the phones'
   data. A second project is **dev**, which `config/local.json` points at and
@@ -1455,7 +1456,7 @@ decided.
 
 **Accepted limits.** Updates require both phones and the Mac on the home
 network, so a bad build cannot be fixed remotely. The current provisioning
-profile expires 2027-09-01, and both apps stop launching until reinstalled
+profile expires 2027-12-04, and both apps stop launching until reinstalled
 — a calendar entry, not a surprise.
 
 ---
