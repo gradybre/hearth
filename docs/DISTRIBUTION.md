@@ -425,6 +425,28 @@ off-provider copy. The two protect against different failures and neither
 substitutes for the other. Whether the monthly cost is worth it for two
 people's meal logs is Brendan's call, and nothing here has been enabled.
 
+**It was disagreed with. Decided 2026-12-07: no PITR.** The paragraph above
+was written without a price next to it, and the price is the whole of what
+settled it — $100/month for seven days of retention, charged per project and
+explicitly outside the spend cap, with a Small compute add-on required
+underneath. That is around $1,200 a year to narrow the exposure from hours
+to minutes on two people's meal logs. The framing at the top of this section
+— an add-on on something already being paid for, so a narrower decision than
+it reads — was true and still misleading, because it invited the question
+without the figure that answers it. These numbers are the day somebody last
+looked, like the profile expiry further up: read the live matrix under
+Database → Configuration → Backups before revisiting.
+
+What stands in its place is `tool/backup_prod.sh` on a schedule, which
+closes most of the same window for nothing and, unlike PITR, also covers the
+failure PITR cannot — the project, the account or the billing relationship
+going away. Two things follow that are worth saying plainly rather than
+leaving implied. The exposure is now the hours since the last run, not
+minutes. And that schedule does not exist yet: until it does, the window is
+a day of provider snapshots plus whatever anyone last remembered to run by
+hand, which on 2026-12-07 was nothing — the first prod schema change of this
+release leaned on the provider's 11:37Z daily backup, not on a dump.
+
 ## Visibility
 
 Giving up TestFlight gives up its crash reports and its feedback button,
@@ -477,10 +499,15 @@ the App Store. Revisit only if delivery has to work away from home.
 
 - **Crash and error reporting**: Sentry, the cheap error table, or nothing
   for now.
-- **Point-in-time recovery**: whether to pay for it. The dump half is built
-  (`tool/backup_prod.sh`, §Backups) and covers the failure PITR does not —
-  the project or the account going away. PITR covers the window between
-  dumps, which the dump cannot. The recommendation is both; nothing has been
-  enabled.
+- **Point-in-time recovery** — **closed 2026-12-07: no.** Kept in this list
+  rather than deleted from it, because an absent entry reads as an entry
+  nobody ever raised. $100/month per project settled it; see §Backups.
+- **Scheduling `tool/backup_prod.sh`** — open, and now load-bearing. With
+  PITR declined, a dump nobody has run is the only off-provider copy there
+  is, and the script is still something a person has to remember. It needs
+  `HEARTH_PROD_DB_URL` reachable without a human present, which is the part
+  that makes this a decision rather than a chore: a stored prod password is
+  a new thing to protect. Until this exists, §Backups overstates what is
+  protecting the logs.
 - **Whether an unlisted App Store release** is worth App Review later, in
   exchange for a permanent install and delivery that works away from home.
