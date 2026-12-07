@@ -41,8 +41,50 @@ esac
 [ -f "$CONFIG" ] || die "No $CONFIG. It is gitignored and per-machine; see
 the Secrets hygiene section of CLAUDE.md for what belongs in it."
 
+# The filename decides which config is *read*; it decides nothing about which
+# database the phones will then talk to. `config/*.json` is gitignored, so its
+# contents are whatever is on this machine, and `config/hosted.json` sits in
+# this tree today pointing at production under a name that does not say so.
+# `tool/seeder/target.dart` was written after the same near miss one step
+# earlier -- "a seeder that trusted the filename would have written a bulk
+# batch straight into the phones' database" -- and this is that check, for the
+# script that installs to the phones themselves.
+RESOLVED="$(dart run tool/resolve_target.dart "$CONFIG" 2>/dev/null \
+  | sed -n 's/.*HEARTH_PROJECT=//p')" || true
+[ -n "$RESOLVED" ] || die "Could not tell which Supabase project $CONFIG points at:
+
+$(dart run tool/resolve_target.dart "$CONFIG" 2>&1 >/dev/null | tail -5)"
+[ "$RESOLVED" = "$ENVIRONMENT" ] || die "$CONFIG points at the $RESOLVED project, but '$ENVIRONMENT' was asked for.
+
+Installing this would point a phone at the wrong database, and nothing would
+look wrong until data was in the wrong place. Fix the config, or name the
+environment it actually holds."
+
 SHA="$(git rev-parse --short HEAD)"
 VERSION="$(sed -n 's/^version: *//p' pubspec.yaml)"
+
+# A prod build must be a commit that is on `main`. This is the guard that
+# `c4e99a2` needed and did not have: a version bump made on `release/1.0.1`
+# reached the phones, then the rebase onto main dropped it, and the phones
+# were left running a build number main had never held. Nothing noticed,
+# because `build_info_test` checks that pubspec and `BuildInfo` *agree* and
+# never that either went up -- and against what the phones have, there was
+# nothing in the repository to compare with at all.
+#
+# Keeping the phones at or behind main makes that whole class impossible
+# rather than merely detectable: a shipped commit is always one main can
+# account for.
+if [ "$ENVIRONMENT" = "prod" ]; then
+  git fetch --quiet origin main 2>/dev/null || true
+  if ! git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+    [ "${ALLOW_OFF_MAIN:-0}" = "1" ] || die "$SHA is not on origin/main, so this build is not a commit main can account for.
+
+That is how c4e99a2 happened: the phones went ahead of main, the commit that
+put them there was later dropped in a rebase, and no check could see it.
+Merge first, or re-run with ALLOW_OFF_MAIN=1 and accept that the phones will
+be running something main does not contain."
+  fi
+fi
 
 # A stamped commit from a dirty tree is a lie, and this stamp exists so that
 # "has her phone got the fix?" can be answered by looking. Dev builds are
