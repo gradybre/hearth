@@ -295,6 +295,40 @@ across all 445. Against that, the a11y contrast scans measure real glyphs, so
 a suite rendering text outside the harness would silently change what it
 proves. Three seconds is not a reason to touch it.
 
+**Measured in CI, on the first run of the sharded structure** (#182, run
+47891437342 — all nine checks green):
+
+| job | time |
+|---|---|
+| Test suite 0 | 10m29s |
+| Test suite 1 | 9m59s |
+| Test suite 2 | 9m16s |
+| Test suite 3 | 10m23s |
+| Render gallery | 2m58s |
+| Every suite actually ran | 32s |
+| Guards | 1m45s |
+| Migrations and guards | 1m28s |
+| Edge functions | 15s |
+
+Critical path **11m01s** — the slowest shard at 629s plus the 32s coverage job
+that waits on it — against 21m50s for the single `Test suite` job on #181.
+**1.98x.**
+
+The prediction above said "expect the CI test step around 600s rather than
+250s, and check that against the next run rather than trusting this
+paragraph". The slowest shard was 629s. The local model transferred, which is
+worth knowing for the next time someone wants to size a change here from a
+laptop: the fixed-plus-divisible fit held, the plan's 4x estimate did not.
+
+Two smaller things the run settled. The shards balance in CI as well as
+locally — 9m16s to 10m29s, a 13% spread — so no shard is carrying the a11y
+sweeps alone. And the gallery costs *more* as its own job (2m58s against 149s
+as a step), because it pays its own checkout and toolchain setup; it is still
+the right call, since those 149s were previously 149s of critical path.
+
+Add roughly 20-30s for the `changes` job, which gates the heavy jobs and did
+not exist on this run.
+
 **And the 529s row should now be read with suspicion.** It is 445 × a 1.19s
 *average*, and those 93 domain suites measured about 0.33s of wall each — well
 below it. The average is dominated by the widget suites, which pay their load

@@ -41,6 +41,91 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs this change can possibly affect.
+  #
+  # Asked for directly: "do we need a 16 minute suite for #180 which is just
+  # recording a document decision?" The answer was no, and the reason it took
+  # until now is that the obvious way to do this is the wrong way. §6 of
+  # docs/ORCHESTRATION.md: "a check that runs only when a path filter thinks
+  # it should is a check somebody has to remember."
+  #
+  # So this is built to be wrong in the safe direction. It does not list what
+  # is risky; it lists the five places that provably cannot affect a test, and
+  # treats **everything else** as code. A new top-level directory nobody
+  # anticipated runs the whole suite. `.github/` is deliberately code: a change
+  # to CI should have to prove the new CI works, which is exactly the pull
+  # request this job arrived in.
+  #
+  # The claim being relied on was checked rather than assumed. Only two tests
+  # read a documentation file at run time --
+  # `artwork_brief_matches_the_registry_test` and
+  # `reachability_cites_real_tests_test` -- and both are in
+  # `test/architecture/`, which the `guards` job runs on every change without
+  # consulting this one. Nothing in `test/` reads `.claude/`, `.agents/`,
+  # `loop/` or `.github/` at all. A documentation change is therefore still
+  # covered by the only suites that could notice it.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.what.outputs.code }}
+      supabase: ${{ steps.what.outputs.supabase }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so there is a merge base to diff against.
+          fetch-depth: 0
+
+      - id: what
+        run: |
+          set -euo pipefail
+
+          # A scheduled or hand-started run has no base to compare with, and is
+          # the run whose whole purpose is to prove everything. It never skips.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "Not a pull request — running everything."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "supabase=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE="${{ github.base_ref }}"
+          git fetch --quiet origin "$BASE:refs/remotes/origin/$BASE"
+          FILES="$(git diff --name-only "refs/remotes/origin/$BASE...HEAD")"
+
+          echo "Changed files:"
+          printf '%s\n' "$FILES" | sed 's/^/  /'
+
+          # No list means no proof of inertness, so it is treated as code.
+          if [ -z "$FILES" ]; then
+            echo "Empty diff — cannot prove anything is unaffected, so running everything."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "supabase=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CODE=false
+          SUPA=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              supabase/*) SUPA=true ;;
+            esac
+            case "$f" in
+              # The inert five. Everything else is code, including .github.
+              docs/*|loop/*|.claude/*|.agents/*|*.md) ;;
+              *) CODE=true ;;
+            esac
+          done <<EOF
+          $FILES
+          EOF
+
+          echo "code=$CODE"
+          echo "supabase=$SUPA"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "supabase=$SUPA" >> "$GITHUB_OUTPUT"
+
   # Everything cheap, reported in about ninety seconds.
   #
   # This job is the answer to a measurement. `test/architecture/` is fourteen
@@ -90,19 +175,28 @@ jobs:
       # `release/1.0.1` that "the rebase onto main dropped when it collided
       # with #170's own bump".
       #
-      # Be exact about what this does and does not catch, because a guard
-      # credited with more than it does is worse than no guard. It compares
-      # this branch against main, so it catches a rebase that left the branch
-      # *below* main. It would NOT have caught `c4e99a2`: there, main never
-      # regressed at all -- the bump simply never reached it, and it was the
-      # phones that ended up ahead. That half is closed in
-      # `install_to_phones.sh`, which now refuses a prod build whose HEAD is
-      # not an ancestor of `origin/main`. Two guards, two different failures,
-      # and neither covers the other.
+      # Be exact about what this compares, because a guard credited with more
+      # than it does is worse than no guard — and the first version of this
+      # comment was wrong twice over, which review caught.
+      #
+      # `actions/checkout` on a pull request checks out `refs/pull/N/merge`,
+      # not the branch tip, so `pubspec.yaml` here is already merged with
+      # main. What this compares is therefore **the merge result against
+      # main**, which is the property actually worth holding: whatever lands,
+      # main's build number never goes down. A branch that simply does not
+      # bump reads back main's own version and passes, which is correct —
+      # most PRs do not bump.
+      #
+      # What it does NOT catch is `c4e99a2`, where main never regressed at
+      # all: the bump never reached main and the *phones* went ahead of it.
+      # That is invisible from here, and is closed instead by
+      # `install_to_phones.sh` refusing a prod build whose HEAD is not an
+      # ancestor of `origin/main`. Two guards, two different failures, neither
+      # covering the other.
       #
       # The build number is the one iOS itself enforces, so that is what this
       # compares; a marketing name that moved oddly is untidy rather than
-      # dangerous. Equal passes, because most PRs do not bump at all.
+      # dangerous.
       - name: Version does not go backwards
         run: |
           set -euo pipefail
@@ -113,8 +207,29 @@ jobs:
           git fetch --depth=1 origin main:refs/remotes/origin/main
           HERE="$(sed -n 's/^version: *//p' pubspec.yaml)"
           MAIN="$(git show origin/main:pubspec.yaml | sed -n 's/^version: *//p')"
-          echo "this branch: $HERE"
-          echo "origin/main: $MAIN"
+          echo "merge result: $HERE"
+          echo "origin/main:  $MAIN"
+
+          # Shape before comparison, and this is not defensive padding: the
+          # guard was committed without it and failed OPEN on exactly the
+          # input it is for. `${V##*+}` yields the whole string when there is
+          # no `+`, and `[ "1.0.3" -lt 12 ]` is not false but an *error* —
+          # status 2, which an `if` condition swallows and `set -e` never
+          # sees. The step then exited 0 with "integer expression expected"
+          # printed inside a green check. Run before it was fixed, to be sure.
+          for pair in "merge result:$HERE" "origin/main:$MAIN"; do
+            label="${pair%%:*}"; v="${pair#*:}"
+            case "$v" in
+              *+*) ;;
+              *) echo "::error::$label version '$v' has no +<build> part."; exit 1 ;;
+            esac
+            case "${v##*+}" in
+              ''|*[!0-9]*)
+                echo "::error::$label build number '${v##*+}' is not a number."
+                exit 1 ;;
+            esac
+          done
+
           if [ "${HERE##*+}" -lt "${MAIN##*+}" ]; then
             echo "::error::Build number ${HERE##*+} is below main's ${MAIN##*+}."
             echo "A rebase that drops a bump is how c4e99a2 put the phones on a"
@@ -140,7 +255,8 @@ jobs:
   # suite's 1,677 seconds of CPU, and a shard that inherited all three would
   # have set the critical path on its own. And `flutter test` shards at the
   # *test* level, not the file level — every shard loads all 411 suites and
-  # runs a quarter of what is in them. So each shard re-pays the whole
+  # runs a quarter of what is in them — 412 suites as of this change. So
+  # each shard re-pays the whole
   # suite-load cost, which fits 175 = 84 fixed + 91 divisible and means
   # sharding asymptotes at about 2x however many shards are added. Four gets
   # 1.6x of a possible 2.08x; eight would buy 0.2x more for twice the jobs.
@@ -154,6 +270,11 @@ jobs:
   dart:
     name: Test suite ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    needs: changes
+    # Skipped, not faked green. There are no required status checks on this
+    # repository, so a skipped job reads as skipped rather than as a check
+    # nothing will ever report.
+    if: needs.changes.outputs.code == 'true'
     # A shard is a quarter of the tests and all of the loading, so roughly
     # eleven minutes rather than twenty. Twenty-five is a ceiling on a hang.
     timeout-minutes: 25
@@ -217,6 +338,8 @@ jobs:
     name: Render gallery
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -254,6 +377,15 @@ jobs:
   # a guard that reads part of the evidence, which is the failure it exists to
   # catch.
   #
+  # One thing it cannot do: tell that a shard went missing. Every shard's
+  # report names every suite, so the union of any three is complete — the
+  # arrival check below exists for that. And the union works at all only
+  # while all five jobs run on `ubuntu-latest` with the same
+  # `GITHUB_WORKSPACE`, because reports record absolute paths and the tool
+  # strips the prefix of whichever job reads them. Move one job to macOS or a
+  # container and this goes red for a reason that has nothing to do with
+  # coverage: fail-closed, but worth knowing before anyone moves a runner.
+  #
   # `--not-run=test/integration` excuses the live suites, which CI cannot run
   # at all: they need a hosted project, credentials and permission to wipe
   # what they find. They were previously *loaded and skipped*, which let this
@@ -264,11 +396,20 @@ jobs:
     name: Every suite actually ran
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [dart, gallery]
+    needs: [changes, dart, gallery]
     # Runs even when a shard failed. A red shard and a shard that never
     # reported are different problems, and the second one is the one this
     # job is for.
-    if: always()
+    #
+    # `!cancelled()` rather than `always()`. The intent is "run even when a
+    # shard went red", and `always()` also runs when the whole workflow was
+    # *cancelled* — which, with `cancel-in-progress` above, is every second
+    # push to a branch. That spawned a doomed job per push: it downloaded a
+    # partial artifact set and went red on a run its author had replaced.
+    #
+    # Gated on `code` as well: with the suite legitimately skipped there are
+    # no artifacts at all, and this would read that as every suite missing.
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -289,8 +430,27 @@ jobs:
       # Named uniquely per shard upstream, so merge-multiple cannot have one
       # report quietly overwrite another and leave this reading four copies of
       # the same quarter.
-      - name: List what arrived
-        run: ls -l reports/
+      #
+      # This step asserts rather than prints, and it has to exist, because the
+      # coverage check below *cannot* notice a missing shard: sharding is at
+      # the test level, so every shard's report names all 412 suites and the
+      # union of any three is already complete. Measured — dropping a whole
+      # shard report left the union byte-identical. The job comment used to
+      # claim otherwise while the upload step two hundred lines above conceded
+      # it; this is the check that makes the claim true.
+      - name: Every report arrived
+        run: |
+          set -euo pipefail
+          missing=0
+          for r in test-report-0 test-report-1 test-report-2 test-report-3 render-report; do
+            if [ -f "reports/$r.json" ]; then
+              echo "  ok       reports/$r.json"
+            else
+              echo "::error::reports/$r.json never arrived — a job produced no report."
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
 
       - name: Every suite actually ran
         run: |
@@ -308,6 +468,8 @@ jobs:
     name: Edge functions
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: changes
+    if: needs.changes.outputs.supabase == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -340,6 +502,8 @@ jobs:
     name: Migrations and guards
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.supabase == 'true'
     steps:
       - uses: actions/checkout@v4
 
