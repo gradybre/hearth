@@ -34,6 +34,7 @@ Future<void> _pumpDay(
   double scale = 1,
   Size size = const Size(390, 844),
   bool logged = true,
+  bool secondPlanned = false,
 }) async {
   await pumpHearthApp(
     tester,
@@ -51,7 +52,7 @@ Future<void> _pumpDay(
     ],
     entries: <MealPlanEntry>[
       for (final (int i, String name) in <String>[_short, _long].indexed)
-        if (logged)
+        if (logged && !(secondPlanned && i == 1))
           MealPlanEntry(
             id: 'e$i',
             dayId: 'day-1',
@@ -95,6 +96,206 @@ int _lineCount(WidgetTester tester, String name) => tester
     .length;
 
 void main() {
+  testWidgets('meal columns sum its entries while the day counts logged food', (
+    tester,
+  ) async {
+    await _pumpDay(tester, secondPlanned: true);
+    final meal = find.byKey(const ValueKey('meal-totals-breakfast'));
+    expect(
+      find.descendant(of: meal, matching: find.text('480')),
+      findsOneWidget,
+    );
+    final protein = find.descendant(of: meal, matching: find.text('24 g'));
+    expect(protein, findsOneWidget);
+    final header = find.text('Protein').last;
+    expect(
+      tester.getBottomRight(protein).dx,
+      closeTo(tester.getBottomRight(header).dx, .01),
+    );
+    expect(find.text('Logged + planned'), findsOneWidget);
+    final daily = tester.widget<Semantics>(
+      find.byKey(const ValueKey('macro-total-protein')),
+    );
+    expect(daily.properties.label, contains('12'));
+  });
+
+  testWidgets('large type keeps nutrient names beside wrapped meal values', (
+    tester,
+  ) async {
+    await _pumpDay(tester, size: const Size(320, 780), scale: 2);
+    final meal = find.byKey(const ValueKey('meal-totals-breakfast'));
+    await tester.scrollUntilVisible(
+      meal,
+      220,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.descendant(of: meal, matching: find.text('Protein 24 g')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: meal, matching: find.byTooltip('Add to breakfast')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'planned recipe shows unknown or partial totals when ingredients are missing',
+    (tester) async {
+      await pumpHearthApp(
+        tester,
+        foods: [aFoodPer100g('Milk', id: 'milk', kcal: 240, protein: 12)],
+        recipes: [
+          for (final partial in [false, true])
+            aRecipe(
+              id: 'recipe-$partial',
+              servings: 1,
+              ingredients: [
+                anIngredient('Unmatched beans', amount: 100, unit: Units.gram),
+                if (partial)
+                  anIngredient(
+                    'Milk',
+                    foodId: 'milk',
+                    amount: 100,
+                    unit: Units.gram,
+                  ),
+              ],
+            ),
+        ],
+        entries: [
+          for (final partial in [false, true])
+            MealPlanEntry(
+              id: 'entry-$partial',
+              dayId: 'day-1',
+              slot: partial ? MealSlot.lunch : MealSlot.breakfast,
+              refType: PlanRefType.recipe,
+              refId: 'recipe-$partial',
+              servings: 1,
+            ),
+        ],
+      );
+      await tester.tap(tabFor('/plan'));
+      await pumpFrames(tester, frames: 12);
+      final breakfast = find.byKey(const ValueKey('meal-totals-breakfast'));
+      expect(
+        find.descendant(of: breakfast, matching: find.text('—')),
+        findsNWidgets(4),
+      );
+      expect(find.text('Nutrition unavailable'), findsOneWidget);
+      final lunch = find.byKey(const ValueKey('meal-totals-lunch'));
+      await tester.scrollUntilVisible(
+        lunch,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.descendant(of: lunch, matching: find.text('12 g')),
+        findsOneWidget,
+      );
+      expect(find.text('Known meal subtotal · incomplete'), findsOneWidget);
+      expect(find.text('240 kcal known'), findsOneWidget);
+      expect(
+        find.descendant(of: lunch, matching: find.text('Protein')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  // A meal total is null only when *nothing* in it is known, and the column
+  // renders that as a dash. Zero is a different answer: a packet of seasoning
+  // really does carry no macros, and a day that hides it behind a dash looks
+  // like a day that failed to read the food. The two collapse the moment
+  // somebody writes `total.isZero ? null : total` — which every other test in
+  // this file would still pass — so the distinction gets one of its own.
+  testWidgets('a meal whose food is genuinely zero shows zero, not a dash', (
+    WidgetTester tester,
+  ) async {
+    await pumpHearthApp(
+      tester,
+      foods: <Food>[
+        aFood(
+          'Steakburger seasoning',
+          id: 'seasoning',
+          servingOptions: <ServingOption>[
+            aServing(amount: 1, unit: Units.item, macros: Macros.zero),
+          ],
+        ),
+      ],
+      entries: <MealPlanEntry>[
+        const MealPlanEntry(
+          id: 'entry-zero',
+          dayId: 'day-1',
+          slot: MealSlot.breakfast,
+          refType: PlanRefType.food,
+          refId: 'seasoning',
+          servings: 1,
+        ).log(
+          liveMacros: Macros.zero,
+          at: DateTime.utc(2026, 9, 7, 8),
+          label: 'Steakburger seasoning',
+          coverage: NutrientCoverage.ofOne(Macros.zero),
+        ),
+      ],
+    );
+    await tester.tap(tabFor('/plan'));
+    await pumpFrames(tester, frames: 12);
+
+    final Finder meal = find.byKey(const ValueKey('meal-totals-breakfast'));
+    expect(find.descendant(of: meal, matching: find.text('0')), findsOneWidget);
+    expect(
+      find.descendant(of: meal, matching: find.text('0 g')),
+      findsNWidgets(3),
+    );
+    expect(find.descendant(of: meal, matching: find.text('—')), findsNothing);
+    // And no qualifier line: nothing here is unknown or outstanding.
+    expect(find.text('Meal totals unavailable'), findsNothing);
+    expect(find.text('Known meal subtotal · incomplete'), findsNothing);
+  });
+
+  // The same distinction one level up, where it is easier to get wrong.
+  // "No ingredient resolved" is not the same as "nothing is known": a recipe
+  // of water and ice has every line deliberately marked no-match-needed, so
+  // nothing resolved and nothing is a gap either. `isIncomplete` is false —
+  // the app is not missing anything — and the honest total is zero. Reading
+  // only `any(isResolved)` reports that as unavailable, which is the app
+  // claiming ignorance about a recipe it fully understands.
+  testWidgets('a recipe with nothing to count is zero, not unavailable', (
+    WidgetTester tester,
+  ) async {
+    await pumpHearthApp(
+      tester,
+      recipes: [
+        aRecipe(
+          id: 'water',
+          servings: 1,
+          ingredients: [
+            anIngredient('Water', needsNoMatch: true),
+            anIngredient('Ice', needsNoMatch: true),
+          ],
+        ),
+      ],
+      entries: <MealPlanEntry>[
+        const MealPlanEntry(
+          id: 'entry-water',
+          dayId: 'day-1',
+          slot: MealSlot.breakfast,
+          refType: PlanRefType.recipe,
+          refId: 'water',
+          servings: 1,
+        ),
+      ],
+    );
+    await tester.tap(tabFor('/plan'));
+    await pumpFrames(tester, frames: 12);
+
+    final Finder meal = find.byKey(const ValueKey('meal-totals-breakfast'));
+    expect(find.descendant(of: meal, matching: find.text('—')), findsNothing);
+    expect(find.descendant(of: meal, matching: find.text('0')), findsOneWidget);
+    expect(find.text('Meal totals unavailable'), findsNothing);
+    expect(find.text('Nutrition unavailable'), findsNothing);
+  });
+
   testWidgets('a long dish name stops at two lines', (
     WidgetTester tester,
   ) async {

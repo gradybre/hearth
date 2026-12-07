@@ -357,6 +357,8 @@ belongs to the Nutrition section.
 - **US pack conventions.** How a product is bought decides how its amounts read, and that is a rule per category rather than a judgement per food: fresh meat runs the pound-and-ounce ladder, cans and jars are pinned to **ounces** so a 15.25 oz can is never promoted to pounds, liquids lead with fl oz and cups, produce with the piece. The category also decides the order serving options are written in — the first is the food's default — and whether a container serving exists, which is what lets "2 cans" resolve through the package relationship. It decides **nothing numeric**: no density, no factor crossing volume and mass. §4's rule stands, and missing data still never creates a universal cup-to-ounce factor. A product whose US convention is genuinely unclear is flagged for a decision rather than guessed.
 
 ### 5.6 Daily / Weekly Planner + Logging
+- **Day macro columns.** Show logged protein, carbs and fat against the day's targets in the collapsed summary. Each occupied meal shows its combined kcal, protein, carbs and fat above its entries. Include planned portions in the meal only, identify mixed meals, and qualify totals when saved or planned nutrition is unavailable. Reflow the labels alongside their values at larger text sizes.
+
 - **Combined plan + track in one view.** Each day/slot supports a *planned* state and a *logged* (actually eaten) state.
 - **Week can show meals or nutrition.** First use opens **Meals**, with seven
   dated rows, dinner names first. *(Amended November 2026, against board C2.)*
