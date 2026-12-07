@@ -14,6 +14,7 @@ class ResolvedEntry {
     required this.entry,
     required this.label,
     required this.perServing,
+    this.recipeNutrition,
     this.liveCoverage = const NutrientCoverage.notRecorded(),
     required this.isResolvable,
     this.servingLabel,
@@ -60,6 +61,21 @@ class ResolvedEntry {
 
   bool get isSavedNutritionMissing =>
       entry.isLogged && entry.macroSnapshot == null;
+
+  /// Recipe-line evidence for a live estimate. Logged entries always use
+  /// the snapshot, even if the recipe has changed since it was logged.
+  final RecipeMacros? recipeNutrition;
+
+  bool get hasKnownNutrition {
+    if (entry.isLogged) return !isSavedNutritionMissing;
+    if (!isResolvable) return false;
+    final recipe = recipeNutrition;
+    return recipe == null || recipe.ingredients.any((line) => line.isResolved);
+  }
+
+  bool get hasNutritionGap =>
+      !hasKnownNutrition ||
+      (isPending && (recipeNutrition?.isIncomplete ?? false));
 
   /// True when this is on the plan but not yet eaten.
   bool get isPending => !entry.isLogged;
@@ -111,6 +127,7 @@ abstract final class EntryResolver {
           entry: entry,
           label: recipe.title,
           perServing: macros.perServing,
+          recipeNutrition: macros,
           liveCoverage: macros.coverage,
           isResolvable: true,
         );
