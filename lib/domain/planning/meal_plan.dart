@@ -5,8 +5,15 @@ import '../models/macros.dart';
 import 'logged_portion.dart';
 import 'nutrient_coverage.dart';
 
-/// The four meal slots a day is divided into (spec §5.6).
-enum MealSlot { breakfast, lunch, dinner, snack }
+/// The meal slots a day is divided into, in the order they are eaten
+/// (spec §5.6).
+///
+/// Declaration order *is* the display order. Every picker and the day screen
+/// iterate `values`, and a saved week orders by `index` — so a slot earlier in
+/// the day goes earlier in this list and nothing else needs to know. The
+/// ordinal is never stored: both the column and the saved-week JSON hold
+/// `name`, which is what lets this list be reordered at all.
+enum MealSlot { preworkout, breakfast, lunch, dinner, snack }
 
 /// What a slot is called on screen.
 ///
@@ -16,6 +23,7 @@ enum MealSlot { breakfast, lunch, dinner, snack }
 /// Display strings already live in this layer — see `day_format.dart`.
 extension MealSlotLabel on MealSlot {
   String get label => switch (this) {
+    MealSlot.preworkout => 'Preworkout',
     MealSlot.breakfast => 'Breakfast',
     MealSlot.lunch => 'Lunch',
     MealSlot.dinner => 'Dinner',
@@ -152,6 +160,7 @@ class MealPlanEntry {
     required this.refType,
     required this.refId,
     required this.servings,
+    this.rawSlot,
     this.servingOptionId,
     this.isPlanned = true,
     this.isLogged = false,
@@ -162,6 +171,22 @@ class MealPlanEntry {
   final String id;
   final String dayId;
   final MealSlot slot;
+
+  /// The stored slot name when this build could not read it (non-negotiable 9).
+  ///
+  /// Null is the ordinary state and means [slot] is the whole truth. A value
+  /// means the row named a slot this build has never heard of — a newer one
+  /// added it — so [slot] is a *display* fallback and this is what the record
+  /// actually says. Writes emit this in preference to [slot], because the two
+  /// phones update at different moments and an older build re-filing the meal
+  /// under its own guess would destroy the real slot for both people, on the
+  /// server, for good. The same reasoning as `MacroSnapshot.unreadFields`,
+  /// applied to a column instead of to JSON.
+  ///
+  /// An explicit move — [copyWith] with a slot, or [filedUnder] — clears it.
+  /// Someone dragging the meal into lunch means it; this is a record of
+  /// something unread, not a lock.
+  final String? rawSlot;
   final PlanRefType refType;
   final String refId;
 
@@ -247,6 +272,9 @@ class MealPlanEntry {
       id: id,
       dayId: dayId,
       slot: slot,
+      // Logging a meal does not move it, so an unread slot survives being
+      // eaten — on the very build that cannot read it.
+      rawSlot: rawSlot,
       refType: refType,
       refId: refId,
       servings: logged,
@@ -303,6 +331,7 @@ class MealPlanEntry {
     id: id,
     dayId: dayId,
     slot: slot,
+    rawSlot: rawSlot,
     refType: refType,
     refId: refId,
     servings: servings,
@@ -342,6 +371,9 @@ class MealPlanEntry {
     id: id,
     dayId: dayId,
     slot: slot ?? this.slot,
+    // A slot passed here is a deliberate move, and replaces whatever the row
+    // said. Left out, the unread name is still the record.
+    rawSlot: slot == null ? rawSlot : null,
     refType: refType,
     refId: refId,
     servings: servings ?? this.servings,
@@ -387,6 +419,8 @@ class MealPlanEntry {
     isLogged: isLogged,
     loggedAt: loggedAt,
     macroSnapshot: macroSnapshot,
+    // `rawSlot` is deliberately dropped: [slot] is required here, so filing a
+    // meal somewhere is always someone saying where it goes.
   );
 
   @override

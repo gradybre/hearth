@@ -59,9 +59,10 @@ class _LogSlotSheet extends StatelessWidget {
         top: Radius.circular(HearthRadius.xl),
       ),
       child: SafeArea(
-        // A list, not a column: four rows at three times the text is taller
-        // than a short phone, and a sheet that cannot scroll puts the last
-        // meal below the bottom of the screen (spec §6.3).
+        // A list, not a column: one row per slot at three times the text is
+        // taller than a short phone, and a sheet that cannot scroll puts the
+        // last meal below the bottom of the screen (spec §6.3). More true of
+        // five than it was of four, and it will stay true of six.
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),

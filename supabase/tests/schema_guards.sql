@@ -1903,3 +1903,63 @@ begin
   raise notice 'nest link function guards passed';
 end;
 $$;
+
+-- ── 9. The meal slot set, as the column actually constrains it ──────────────
+-- `meal_slot` is free text with a CHECK rather than a Postgres enum, and the
+-- constraint was written inline at table creation. So the set lives in a
+-- migration nobody re-reads, and the way it goes wrong is silent: the app
+-- queues a write the server rejects, the outbox retries behind a check
+-- violation for ever, and the meal exists on one phone only.
+--
+-- Asserted here by executing it, both ways round. A set that merely looks
+-- right in a migration file is the thing this is not willing to trust.
+do $$
+declare
+  v_user uuid := gen_random_uuid();
+  v_day uuid;
+  v_slot text;
+begin
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, created_at, updated_at
+  )
+  values (v_user, '00000000-0000-0000-0000-000000000000', 'authenticated',
+          'authenticated', 'dave@example.test', 'x', now(), now(), now());
+
+  insert into public.meal_plan_days (user_id, day)
+  values (v_user, current_date)
+  returning id into v_day;
+
+  -- Every slot the app can produce has to be accepted. `preworkout` is the
+  -- one this guard was added for; the others are here so that a future
+  -- migration cannot narrow the set while widening it.
+  foreach v_slot in array array['preworkout', 'breakfast', 'lunch', 'dinner',
+                                'snack']
+  loop
+    begin
+      insert into public.meal_plan_entries (
+        meal_plan_day_id, meal_slot, ref_type, ref_id, servings, is_planned
+      )
+      values (v_day, v_slot, 'food', gen_random_uuid(), 1, true);
+    exception
+      when check_violation then
+        raise exception
+          'the slot % is rejected by the column, so every write of it '
+          'strands in the outbox', v_slot;
+    end;
+  end loop;
+
+  -- And the constraint still has to be worth having.
+  begin
+    insert into public.meal_plan_entries (
+      meal_plan_day_id, meal_slot, ref_type, ref_id, servings, is_planned
+    )
+    values (v_day, 'midnight_feast', 'food', gen_random_uuid(), 1, true);
+    raise exception 'any string at all is accepted as a meal slot';
+  exception
+    when check_violation then null;
+  end;
+
+  raise notice 'meal slot set guard passed';
+end;
+$$;

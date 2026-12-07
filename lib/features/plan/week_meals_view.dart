@@ -228,11 +228,13 @@ class _MealDayState extends ConsumerState<_MealDay> {
       children: <Widget>[
         _meals(MealSlot.dinner),
         if (widget.showOtherMeals)
-          for (final MealSlot slot in const <MealSlot>[
-            MealSlot.breakfast,
-            MealSlot.lunch,
-            MealSlot.snack,
-          ]) ...<Widget>[
+          // Derived, never listed. A literal here is how a slot goes missing
+          // from the week while the count above still promises it — the
+          // count is already "everything that is not dinner", and these two
+          // have to mean the same thing.
+          for (final MealSlot slot in MealSlot.values.where(
+            (MealSlot slot) => slot != MealSlot.dinner,
+          )) ...<Widget>[
             const SizedBox(height: HearthSpacing.sm),
             Text(
               slot.label,

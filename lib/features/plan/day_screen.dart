@@ -44,7 +44,8 @@ import 'plan_view_control.dart';
 ///
 /// This is the screen the success bar is judged on, so the shape follows the
 /// daily loop rather than the data model: what's left today at the top, then
-/// the four slots, then one tap to confirm anything already planned.
+/// the slots in the order they are eaten, then one tap to confirm anything
+/// already planned.
 class DayScreen extends ConsumerWidget {
   const DayScreen({super.key});
 
@@ -118,7 +119,7 @@ class DayScreen extends ConsumerWidget {
               const SizedBox(height: HearthSpacing.lg),
               // The primary action, directly under the figure it changes.
               // Logging used to be a 24pt `+` at the end of a meal's heading
-              // — four of them, each the smallest control on the screen, on
+              // — one per slot, each the smallest control on the screen, on
               // the screen the success bar is measured on. The `+`s are
               // still there for somebody who has already scrolled to the
               // meal they mean; this is the way in for somebody who has just
