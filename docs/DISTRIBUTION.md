@@ -550,5 +550,31 @@ the App Store. Revisit only if delivery has to work away from home.
   that makes this a decision rather than a chore: a stored prod password is
   a new thing to protect. Until this exists, §Backups overstates what is
   protecting the logs.
+- **Automatic dev → prod promotion** — **closed 2026-12-07: not built.**
+  Kept here, like PITR above, because an absent entry reads as one nobody
+  raised. It was planned and approved as the last phase of the process review,
+  then dropped on two facts that were not on the table when it was approved.
+
+  This repository is **public**, and a GitHub Actions artifact is downloadable
+  by anyone who can read the repository — so the dump that rule 10 requires in
+  front of a prod schema change cannot live in CI. That leaves shipping it to
+  external storage, which is another credential and more surface, or leaning
+  on the provider's nightly physical backup, which puts up to 24 hours of logs
+  behind the one step most likely to lose them with nobody watching. Automated
+  promotion therefore either breaks rule 10 or grows a second credentialled
+  service to satisfy it.
+
+  The recommendation on the table when it was dropped, for whoever picks this
+  up: split it. `tool/promote.sh` for the write half, so the verified backup
+  stays in front of the irreversible step, plus a parity job holding a role
+  that can only `SELECT` from `supabase_migrations.schema_migrations` — data
+  already public in this repo, so that credential leaks nothing a write role
+  would. Neither exists today.
+
+  What is accepted by not building it: nothing notices a migration that was
+  merged and never promoted. That is the failure that once left three
+  migrations local-only while every local check passed. The guard against it
+  today is a person running `supabase migration list`, which is what rule 8
+  already asks for and what this phase existed to stop relying on.
 - **Whether an unlisted App Store release** is worth App Review later, in
   exchange for a permanent install and delivery that works away from home.

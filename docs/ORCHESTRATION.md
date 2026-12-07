@@ -326,8 +326,12 @@ sweeps alone. And the gallery costs *more* as its own job (2m58s against 149s
 as a step), because it pays its own checkout and toolchain setup; it is still
 the right call, since those 149s were previously 149s of critical path.
 
-Add roughly 20-30s for the `changes` job, which gates the heavy jobs and did
-not exist on this run.
+The `changes` job, which gates the heavy jobs, did not exist on that run. It
+was estimated here at "roughly 20-30s" and measured at **5s** on its first —
+corrected rather than left, since an unmeasured number in this file is the
+thing the whole section is against. On that run it also skipped `Edge
+functions` and `Migrations and guards` outright, the pull request touching no
+`supabase/` file.
 
 **And the 529s row should now be read with suspicion.** It is 445 × a 1.19s
 *average*, and those 93 domain suites measured about 0.33s of wall each — well
