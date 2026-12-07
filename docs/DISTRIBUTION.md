@@ -496,17 +496,24 @@ standard version is Sentry or equivalent.
    lines agree — runs in the `guards` job and reports in about ninety seconds
    instead of twelve and a half minutes, so forgetting the second line is a
    cheap mistake rather than an expensive one; that is exactly what happened
-   on #179. And `install_to_phones.sh prod` refuses a HEAD that is not on
-   `origin/main`, so the phones cannot get ahead of main the way `c4e99a2`
-   left them.
+   on #179. And `install_to_phones.sh prod` refuses a HEAD that is not an ancestor of
+   `origin/main`, which is how the phones got ahead of main in `c4e99a2`.
+   "Cannot get ahead" would be too strong: `ALLOW_OFF_MAIN=1` reopens it on
+   purpose, for the evening when you mean it.
 
    The hazard the ride-along does add: two open PRs that both bump collide in
-   `pubspec.yaml`, which is how `c4e99a2` lost a bump in a rebase. CI's
-   `Version does not go backwards` step compares the branch against main and
-   refuses a build number below it — which is the half of `c4e99a2` that is
-   checkable in CI. The other half, main never receiving the bump while the
-   phones ran it, is not visible from a branch at all, and is closed by the
-   install script's refusal instead. Where several PRs are bundled (one CI run
+   `pubspec.yaml`, which is how `c4e99a2` lost a bump in a rebase.
+
+   Be careful about what covers that, because the first version of this
+   paragraph assigned it to CI and CI does not cover it. The `Version does not
+   go backwards` step reads the *merge commit*, so it enforces one thing well
+   — whatever lands, main's build number never decreases — and a collision
+   that merely drops a bump leaves the number **equal**, which passes by
+   design. So the collision is caught by neither CI nor the install script.
+   What catches it is the release ritual itself: step 4 stamps the commit into
+   the build and step 6 has you read the SHA off both phones, so a release
+   whose bump went missing is visible at the moment you ship it rather than
+   weeks later. Where several PRs are bundled (one CI run
    for several features), **one** bump covers the bundle.
 2. Work lands on `main` through a PR, CI green.
 3. If a migration is being promoted dev → prod: take a backup first

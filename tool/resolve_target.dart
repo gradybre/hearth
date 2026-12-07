@@ -22,10 +22,14 @@ import 'seeder/target.dart';
 /// to the environment it was asked for, and a usable-looking string on a failed
 /// run is how a guard gets talked round.
 ///
-/// The marker is not decoration. `dart run` writes `Running build hooks...` to
-/// stdout, without a trailing newline, so a bare `dev` arrives as
-/// `Running build hooks...dev` and `tail -1` is no help. The caller matches the
-/// marker and takes what follows it.
+/// The marker is deliberate, but not for the reason first given here. That
+/// comment claimed `dart run` writes `Running build hooks...` to *stdout*
+/// without a newline, so a bare `dev` would arrive as `Running build
+/// hooks...dev`. Measured with the streams separated, that is wrong: stdout is
+/// exactly `HEARTH_PROJECT=<name>\n` and the chatter is on stderr. The reason
+/// to keep the marker is the honest one — it makes the contract between this
+/// file and `tool/install_to_phones.sh` explicit, and it survives any future
+/// line this tool or the toolchain decides to print on stdout.
 void main(List<String> args) {
   if (args.length != 1) {
     stderr.writeln('usage: dart run tool/resolve_target.dart <config.json>');

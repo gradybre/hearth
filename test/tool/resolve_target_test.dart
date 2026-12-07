@@ -40,15 +40,28 @@ void main() {
     configPath,
   ]);
 
-  /// What the install script does with stdout, spelled the same way.
+  /// What the install script would set `RESOLVED` to, by running the script's
+  /// own `sed` over this run's stdout.
   ///
-  /// `dart run` prefixes `Running build hooks...` with no trailing newline, so
-  /// the marker is load-bearing rather than cosmetic and this mirrors the
-  /// script's `sed` instead of trusting the whole of stdout.
+  /// It runs the real thing rather than approximating it. The first version of
+  /// this helper matched `RegExp(r'HEARTH_PROJECT=(\w+)')` while describing
+  /// itself as a mirror of `sed -n 's/.*HEARTH_PROJECT=//p'`, and the two
+  /// disagree: `sed` takes the whole remainder of the line and prints one line
+  /// per match, so `HEARTH_PROJECT=dev (hearth-test)` is `dev` to that regex
+  /// and `dev (hearth-test)` to the script. Both divergences are fail-closed
+  /// — the script would refuse a correct install rather than allow a wrong one
+  /// — but locking that contract is this file's whole reason for existing, and
+  /// it cannot be locked with an approximation of it.
   String? answerIn(ProcessResult result) {
-    final Match? m = RegExp(r'HEARTH_PROJECT=(\w+)')
-        .firstMatch('${result.stdout}');
-    return m?.group(1);
+    final File out = File('${tmp.path}/stdout.txt');
+    out.writeAsStringSync('${result.stdout}');
+    final ProcessResult sed = Process.runSync('sed', <String>[
+      '-n',
+      's/.*HEARTH_PROJECT=//p',
+      out.path,
+    ]);
+    final String answer = '${sed.stdout}'.trimRight();
+    return answer.isEmpty ? null : answer;
   }
 
   const String devUrl = 'https://rhyomdiihpiigynzeshu.supabase.co';
@@ -113,6 +126,33 @@ void main() {
       reason: 'non-negotiable 1: the client ships no secret',
     );
     expect(answerIn(r), isNull);
+  });
+
+  test('a marker with anything after it is taken whole, and so refuses', () {
+    // Not hypothetical: this is the divergence that made the old regex helper
+    // a false mirror. The script compares `RESOLVED` to the environment it was
+    // asked for, so a tool that one day printed `HEARTH_PROJECT=dev
+    // (hearth-test)` would set `RESOLVED` to the whole remainder, fail the
+    // comparison, and refuse a correct install. That is the safe direction,
+    // and pinning it here is what stops someone "fixing" the tool's output
+    // into something the shell reads differently.
+    final File out = File('${tmp.path}/stdout.txt');
+    out.writeAsStringSync('Some chatter\nHEARTH_PROJECT=dev (hearth-test)\n');
+
+    final ProcessResult sed = Process.runSync('sed', <String>[
+      '-n',
+      's/.*HEARTH_PROJECT=//p',
+      out.path,
+    ]);
+
+    expect('${sed.stdout}'.trimRight(), 'dev (hearth-test)');
+    expect(
+      '${sed.stdout}'.trimRight(),
+      isNot('dev'),
+      reason:
+          'the shell takes the rest of the line, so this would not match '
+          'the environment asked for and the install would be refused',
+    );
   });
 
   test('a missing file is a refusal, not an empty answer', () {
