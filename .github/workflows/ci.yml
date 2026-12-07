@@ -82,6 +82,42 @@ jobs:
       - name: Architecture guards
         run: flutter test test/architecture
 
+      # The version bump now rides in the feature PR rather than following it
+      # in a second PR and a second full CI cycle (docs/DISTRIBUTION.md, the
+      # release ritual). That removes about twenty minutes per release and
+      # adds exactly one hazard: two open PRs that both bump collide in
+      # `pubspec.yaml`, which is how `c4e99a2` lost one -- a bump on
+      # `release/1.0.1` that "the rebase onto main dropped when it collided
+      # with #170's own bump".
+      #
+      # Be exact about what this does and does not catch, because a guard
+      # credited with more than it does is worse than no guard. It compares
+      # this branch against main, so it catches a rebase that left the branch
+      # *below* main. It would NOT have caught `c4e99a2`: there, main never
+      # regressed at all -- the bump simply never reached it, and it was the
+      # phones that ended up ahead. That half is closed in
+      # `install_to_phones.sh`, which now refuses a prod build whose HEAD is
+      # not an ancestor of `origin/main`. Two guards, two different failures,
+      # and neither covers the other.
+      #
+      # The build number is the one iOS itself enforces, so that is what this
+      # compares; a marketing name that moved oddly is untidy rather than
+      # dangerous. Equal passes, because most PRs do not bump at all.
+      - name: Version does not go backwards
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin main
+          HERE="$(sed -n 's/^version: *//p' pubspec.yaml)"
+          MAIN="$(git show origin/main:pubspec.yaml | sed -n 's/^version: *//p')"
+          echo "this branch: $HERE"
+          echo "origin/main: $MAIN"
+          if [ "${HERE##*+}" -lt "${MAIN##*+}" ]; then
+            echo "::error::Build number ${HERE##*+} is below main's ${MAIN##*+}."
+            echo "A rebase that drops a bump is how c4e99a2 put the phones on a"
+            echo "build main had never held. Re-apply the bump, do not lower it."
+            exit 1
+          fi
+
   # Four shards rather than one step, because the test step became the whole
   # critical path the moment formatting, analysis and the architecture guards
   # moved to `guards`. It was 978 of the job's 1,210 seconds.

@@ -484,8 +484,31 @@ standard version is Sentry or equivalent.
 
 ## The release ritual
 
-1. Work lands on `main` through a PR, CI green.
-2. Bump `pubspec.yaml` — name and build number both.
+1. **The bump rides in the feature PR**, not after it: `pubspec.yaml` and
+   `BuildInfo.appVersion`, name and build number, in one commit with the work.
+   This used to be step 2, *after* "work lands on main" — which is not a rule
+   anybody wrote, just what that ordering forced, and it cost a whole second
+   PR and a second full CI cycle for two lines. Measured on #179: 15m43s,
+   20m02s, and ~20m again after the merge, for a version bump.
+
+   Two things make the ride-along safe now, and it would not have been before
+   either of them. `build_info_test` — the sub-second assertion that those two
+   lines agree — runs in the `guards` job and reports in about ninety seconds
+   instead of twelve and a half minutes, so forgetting the second line is a
+   cheap mistake rather than an expensive one; that is exactly what happened
+   on #179. And `install_to_phones.sh prod` refuses a HEAD that is not on
+   `origin/main`, so the phones cannot get ahead of main the way `c4e99a2`
+   left them.
+
+   The hazard the ride-along does add: two open PRs that both bump collide in
+   `pubspec.yaml`, which is how `c4e99a2` lost a bump in a rebase. CI's
+   `Version does not go backwards` step compares the branch against main and
+   refuses a build number below it — which is the half of `c4e99a2` that is
+   checkable in CI. The other half, main never receiving the bump while the
+   phones ran it, is not visible from a branch at all, and is closed by the
+   install script's refusal instead. Where several PRs are bundled (one CI run
+   for several features), **one** bump covers the bundle.
+2. Work lands on `main` through a PR, CI green.
 3. If a migration is being promoted dev → prod: take a backup first
    (`tool/backup_prod.sh`), then promote, then confirm `supabase migration
    list` agrees for prod. The dump costs a minute and this is the step that
