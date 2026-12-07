@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take finished work from the working tree to a reviewed, green pull request — branch, push, open the PR, run a fresh-context review over it, apply the fixes, push again, and report. Use when a coherent piece of work is done and ready for Brendan to look at. Does not merge.
+description: Take finished work from the working tree to a reviewed, green pull request — branch, push, open the PR, run a fresh-context review over it, apply the fixes, push again, and report. Use when a coherent piece of work is done and ready for Brendan to look at. Merges only on CLAUDE.md's conditions; otherwise leaves it to him.
 ---
 
 # Ship a piece of work
@@ -8,10 +8,21 @@ description: Take finished work from the working tree to a reviewed, green pull 
 Turns a finished change into a pull request that has already been reviewed and
 corrected, so what Brendan opens is the second draft rather than the first.
 
-**This never merges.** The last step is a link and a status, and the merge
-button is his. That is the whole point of the exercise: the value here is
-catching what I got wrong, and I am the wrong person to decide whether my own
-fix for it was right.
+**Whether this merges is decided by what the PR has to say, not here.**
+`CLAUDE.md`'s working-style rule governs: all three declaration fields present
+and reading `none`, and CI green on every check -- merge it; a non-empty field,
+a missing field, or a check that is red or still running -- stop, and it is
+Brendan's.
+
+This file used to read "this never merges", and the reasoning behind that
+sentence is worth keeping even though the rule changed: the value of the
+exercise is catching what I got wrong, and I am the wrong person to judge
+whether my own fix for it was right. That is what the three fields are *for*.
+A review finding that was fixed cleanly leaves `DEVIATIONS: none` and merges;
+one I am not sure about leaves the field non-empty, which stops the merge --
+so the judgement I am bad at is the one I have to write down rather than make.
+`loop/cook-ingredients-v1/PLAN.md` recorded this supersession before this file
+caught up with it.
 
 ## When
 
@@ -76,9 +87,16 @@ Before branching, from the repository root:
 
 ```bash
 dart format . && flutter analyze
-flutter test --file-reporter json:test-report.json > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
-dart run tool/check_suite_coverage.dart test-report.json
+flutter test --exclude-tags render,live --file-reporter json:test-report.json > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
+HEARTH_RENDER=1 HEARTH_RENDER_DIR=/tmp/gallery flutter test test/render --tags render --file-reporter json:render-report.json >> /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
+dart run tool/check_suite_coverage.dart test-report.json render-report.json --not-run=test/integration
 ```
+
+**Three commands because CI runs three**, and a local gate that tests
+something different from CI is a local gate that lets CI find things. The tag
+exclusion, the separate gallery run and the `--not-run` are each what the
+workflow does; run them any other way and the `--not-run` path in particular
+is never exercised locally at all.
 
 **Read the exit code, never the tail alone.** `flutter test | tail -3` reports
 the *tail's* status — a suite can fail and the pipeline still succeed. That is
@@ -220,7 +238,13 @@ Tell Brendan, in this order:
 - whether CI is green, as a fact rather than an expectation;
 - anything still carried as a risk.
 
-Then stop. He merges.
+Then apply the merge rule above: merge only on three `none`s and a green
+board, and otherwise stop and leave it to him.
+
+**Green means the printed check list says so.** Not an exit code: `gh pr
+checks --watch` exits 0 when the run *concludes*, pass or fail, and reading
+that as success in this session very nearly merged a red #179. Run
+`gh pr checks <n>` and read the words.
 
 ## What this is not
 

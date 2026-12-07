@@ -65,8 +65,19 @@ class SeedTarget {
     final Map<String, dynamic> config;
     try {
       config = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-    } on Object catch (error) {
-      throw SeedTargetError('$configPath is not readable JSON: $error');
+    } on FormatException catch (error) {
+      // Deliberately the offset and not the message. A `FormatException`
+      // quotes the offending source, and this text is now printed to a
+      // terminal by `tool/install_to_phones.sh` — so a config with a stray
+      // comma and a secret key in it would have had a fragment of that key
+      // echoed. CLAUDE.md is explicit that a scanner which echoes a key has
+      // published it twice.
+      final String where = error.offset == null
+          ? ''
+          : ' at offset ${error.offset}';
+      throw SeedTargetError('$configPath is not readable JSON$where');
+    } on Object catch (_) {
+      throw SeedTargetError('$configPath could not be read');
     }
 
     final String url = '${config['SUPABASE_URL'] ?? ''}'.trim();

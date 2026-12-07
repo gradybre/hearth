@@ -41,8 +41,85 @@ esac
 [ -f "$CONFIG" ] || die "No $CONFIG. It is gitignored and per-machine; see
 the Secrets hygiene section of CLAUDE.md for what belongs in it."
 
+# The filename decides which config is *read*; it decides nothing about which
+# database the phones will then talk to. `config/*.json` is gitignored, so its
+# contents are whatever is on this machine, and `config/hosted.json` sits in
+# this tree today pointing at production under a name that does not say so.
+# `tool/seeder/target.dart` was written after the same near miss one step
+# earlier -- "a seeder that trusted the filename would have written a bulk
+# batch straight into the phones' database" -- and this is that check, for the
+# script that installs to the phones themselves.
+#
+# Run once, and keep both streams. The first version of this discarded stderr
+# and then re-ran the resolver inside the `die` to recover it -- so the reason
+# printed came from a different invocation than the one that failed, and a
+# transient first failure whose second run succeeded produced a refusal with
+# an empty body.
+WHY="$(mktemp)"
+trap 'rm -f "$WHY"' EXIT
+RESOLVED="$(dart run tool/resolve_target.dart "$CONFIG" 2>"$WHY" \
+  | sed -n 's/.*HEARTH_PROJECT=//p')" || true
+[ -n "$RESOLVED" ] || die "Could not tell which Supabase project $CONFIG points at:
+
+$(tail -5 "$WHY")
+
+A localhost URL lands here too, and by design: the local \`supabase start\`
+stack has no project ref, so it cannot be named, and 'cannot be named' is the
+honest answer rather than 'not prod, therefore dev'. Point this at the dev
+project if you meant dev."
+[ "$RESOLVED" = "$ENVIRONMENT" ] || die "$CONFIG points at the $RESOLVED project, but '$ENVIRONMENT' was asked for.
+
+Installing this would point a phone at the wrong database, and nothing would
+look wrong until data was in the wrong place. Fix the config, or name the
+environment it actually holds."
+
 SHA="$(git rev-parse --short HEAD)"
 VERSION="$(sed -n 's/^version: *//p' pubspec.yaml)"
+
+# A prod build must be a commit that is on `main`. This is the guard that
+# `c4e99a2` needed and did not have: a version bump made on `release/1.0.1`
+# reached the phones, then the rebase onto main dropped it, and the phones
+# were left running a build number main had never held. Nothing noticed,
+# because `build_info_test` checks that pubspec and `BuildInfo` *agree* and
+# never that either went up -- and against what the phones have, there was
+# nothing in the repository to compare with at all.
+#
+# Keeping the phones at or behind main means a shipped commit is one main can
+# account for. Not "impossible", which is what this comment said until review
+# pointed at the next eight lines: `ALLOW_OFF_MAIN=1` reopens it deliberately,
+# and `ALLOW_DIRTY=1` reopens the stamp. Both are escape hatches for a real
+# evening, and a guard with an advertised bypass is a guard, not a proof.
+#
+# Three outcomes, kept apart on purpose. The first version of this swallowed
+# both the fetch's failure and merge-base's errors, so being offline, having
+# no credentials, or having no remote named `origin` all produced the same
+# refusal as a genuinely off-main HEAD -- and that refusal recommended
+# `ALLOW_OFF_MAIN=1`, so the guard's own failure mode trained the operator to
+# switch it off. A guard you cannot distinguish from a network error is one
+# that gets bypassed on the evening it matters.
+if [ "$ENVIRONMENT" = "prod" ]; then
+  if ! FETCH_WHY="$(git fetch --quiet origin main 2>&1)"; then
+    die "Could not fetch origin/main, so there is nothing to check this build against:
+
+$FETCH_WHY
+
+This is not a refusal of the build -- it is not knowing. Get network or
+credentials and re-run. ALLOW_OFF_MAIN=1 would skip the check entirely, which
+is not the same as passing it."
+  fi
+  if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+    die "The fetch succeeded but refs/remotes/origin/main still does not resolve,
+so this checkout cannot say what main contains. Check the remote's refspec."
+  fi
+  if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+    [ "${ALLOW_OFF_MAIN:-0}" = "1" ] || die "$SHA is not on origin/main, so this build is not a commit main can account for.
+
+That is how c4e99a2 happened: the phones went ahead of main, the commit that
+put them there was later dropped in a rebase, and no check could see it.
+Merge first, or re-run with ALLOW_OFF_MAIN=1 and accept that the phones will
+be running something main does not contain."
+  fi
+fi
 
 # A stamped commit from a dirty tree is a lie, and this stamp exists so that
 # "has her phone got the fix?" can be answered by looking. Dev builds are

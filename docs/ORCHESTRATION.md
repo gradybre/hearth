@@ -237,6 +237,109 @@ went 1m23s to 2m28s, and nothing here touches that job. Most likely runner
 contention from a fourth concurrent job, but it is recorded as unexplained
 until a few more runs say otherwise.
 
+### Phase 2, and two estimates the measurements overturned
+
+**Sharding, measured before it was written.** Four shards, timed locally on a
+quiet machine:
+
+| shard | wall | tests |
+|---|---|---|
+| 0 | 102s | 1,652 |
+| 1 | 106s | 1,652 |
+| 2 | 107s | 1,553 |
+| 3 | 112s | 1,555 |
+| whole suite | 175s | 6,412 |
+
+The counts sum to exactly 6,412, so nothing is dropped or run twice, and the
+shards balance within ten per cent — which was the open question, since one
+shard inheriting all three a11y sweep files would have set the critical path
+by itself.
+
+**The estimate was wrong, and the way it was wrong is the useful part.** The
+plan said "978s becomes roughly 250s". It does not, because `flutter test`
+shards at the *test* level and not the file level: every shard loads all 411
+suites and runs a quarter of what is in them. Fitting the measurements gives
+175 = **84s every shard must repeat + 91s that divides**, so
+
+| shards | predicted wall | speedup |
+|---|---|---|
+| 1 | 175s | — |
+| 2 | 129s | 1.36× |
+| 4 | 107s | 1.63× |
+| 8 | 95s | 1.84× |
+| ∞ | 84s | 2.08× |
+
+Sharding asymptotes near **2×**, whatever number is chosen. Four was taken as
+the knee; eight would buy 0.2× more for twice the jobs. Expect the CI test
+step around 600s rather than 250s, and check that against the next run rather
+than trusting this paragraph.
+
+It is also worth saying plainly that this makes the suite **wider, not
+cheaper**: total CPU goes up roughly fourfold. That is affordable only because
+this repository is public and GitHub charges nothing for Actions minutes on a
+public repo. On a private one the same change would be a quota decision.
+
+**The font-load tax was measured and the idea dropped.** The plan proposed
+moving `FontLoader` out of `test/flutter_test_config.dart`, on the strength of
+the 529s suite-load row in the table above, and said explicitly that it would
+be measured first and dropped if the saving was small. It is small. Ninety-
+three `test/domain` suites at concurrency 1, two repetitions each:
+
+| | wall | CPU |
+|---|---|---|
+| with fonts | 30.97s, 30.91s | 19.65s, 19.66s |
+| without | 30.08s, 30.42s | 18.99s, 19.11s |
+
+**0.69s across 93 suites** — about 7 milliseconds each, or roughly 3 seconds
+across all 445. Against that, the a11y contrast scans measure real glyphs, so
+a suite rendering text outside the harness would silently change what it
+proves. Three seconds is not a reason to touch it.
+
+**Measured in CI, on the first run of the sharded structure** (#182, run
+47891437342 — all nine checks green):
+
+| job | time |
+|---|---|
+| Test suite 0 | 10m29s |
+| Test suite 1 | 9m59s |
+| Test suite 2 | 9m16s |
+| Test suite 3 | 10m23s |
+| Render gallery | 2m58s |
+| Every suite actually ran | 32s |
+| Guards | 1m45s |
+| Migrations and guards | 1m28s |
+| Edge functions | 15s |
+
+Critical path **11m01s** — the slowest shard at 629s plus the 32s coverage job
+that waits on it — against 21m50s for the single `Test suite` job on #181.
+**1.98x.**
+
+The prediction above said "expect the CI test step around 600s rather than
+250s, and check that against the next run rather than trusting this
+paragraph". The slowest shard was 629s. The local model transferred, which is
+worth knowing for the next time someone wants to size a change here from a
+laptop: the fixed-plus-divisible fit held, the plan's 4x estimate did not.
+
+Two smaller things the run settled. The shards balance in CI as well as
+locally — 9m16s to 10m29s, a 13% spread — so no shard is carrying the a11y
+sweeps alone. And the gallery costs *more* as its own job (2m58s against 149s
+as a step), because it pays its own checkout and toolchain setup; it is still
+the right call, since those 149s were previously 149s of critical path.
+
+The `changes` job, which gates the heavy jobs, did not exist on that run. It
+was estimated here at "roughly 20-30s" and measured at **5s** on its first —
+corrected rather than left, since an unmeasured number in this file is the
+thing the whole section is against. On that run it also skipped `Edge
+functions` and `Migrations and guards` outright, the pull request touching no
+`supabase/` file.
+
+**And the 529s row should now be read with suspicion.** It is 445 × a 1.19s
+*average*, and those 93 domain suites measured about 0.33s of wall each — well
+below it. The average is dominated by the widget suites, which pay their load
+cost and then do real work. There was never a removable 529-second pot; the
+84s-per-shard fixed cost above is the honest version of the same quantity, and
+it is Dart compiling and loading suites, not fonts.
+
 ## 7. What this cannot do
 
 Worth writing down, because the structure invites more trust than it has

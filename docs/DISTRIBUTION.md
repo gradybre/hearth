@@ -484,8 +484,38 @@ standard version is Sentry or equivalent.
 
 ## The release ritual
 
-1. Work lands on `main` through a PR, CI green.
-2. Bump `pubspec.yaml` — name and build number both.
+1. **The bump rides in the feature PR**, not after it: `pubspec.yaml` and
+   `BuildInfo.appVersion`, name and build number, in one commit with the work.
+   This used to be step 2, *after* "work lands on main" — which is not a rule
+   anybody wrote, just what that ordering forced, and it cost a whole second
+   PR and a second full CI cycle for two lines. Measured on #179: 15m43s,
+   20m02s, and ~20m again after the merge, for a version bump.
+
+   Two things make the ride-along safe now, and it would not have been before
+   either of them. `build_info_test` — the sub-second assertion that those two
+   lines agree — runs in the `guards` job and reports in about ninety seconds
+   instead of twelve and a half minutes, so forgetting the second line is a
+   cheap mistake rather than an expensive one; that is exactly what happened
+   on #179. And `install_to_phones.sh prod` refuses a HEAD that is not an ancestor of
+   `origin/main`, which is how the phones got ahead of main in `c4e99a2`.
+   "Cannot get ahead" would be too strong: `ALLOW_OFF_MAIN=1` reopens it on
+   purpose, for the evening when you mean it.
+
+   The hazard the ride-along does add: two open PRs that both bump collide in
+   `pubspec.yaml`, which is how `c4e99a2` lost a bump in a rebase.
+
+   Be careful about what covers that, because the first version of this
+   paragraph assigned it to CI and CI does not cover it. The `Version does not
+   go backwards` step reads the *merge commit*, so it enforces one thing well
+   — whatever lands, main's build number never decreases — and a collision
+   that merely drops a bump leaves the number **equal**, which passes by
+   design. So the collision is caught by neither CI nor the install script.
+   What catches it is the release ritual itself: step 4 stamps the commit into
+   the build and step 6 has you read the SHA off both phones, so a release
+   whose bump went missing is visible at the moment you ship it rather than
+   weeks later. Where several PRs are bundled (one CI run
+   for several features), **one** bump covers the bundle.
+2. Work lands on `main` through a PR, CI green.
 3. If a migration is being promoted dev → prod: take a backup first
    (`tool/backup_prod.sh`), then promote, then confirm `supabase migration
    list` agrees for prod. The dump costs a minute and this is the step that
@@ -520,5 +550,31 @@ the App Store. Revisit only if delivery has to work away from home.
   that makes this a decision rather than a chore: a stored prod password is
   a new thing to protect. Until this exists, §Backups overstates what is
   protecting the logs.
+- **Automatic dev → prod promotion** — **closed 2026-12-07: not built.**
+  Kept here, like PITR above, because an absent entry reads as one nobody
+  raised. It was planned and approved as the last phase of the process review,
+  then dropped on two facts that were not on the table when it was approved.
+
+  This repository is **public**, and a GitHub Actions artifact is downloadable
+  by anyone who can read the repository — so the dump that rule 10 requires in
+  front of a prod schema change cannot live in CI. That leaves shipping it to
+  external storage, which is another credential and more surface, or leaning
+  on the provider's nightly physical backup, which puts up to 24 hours of logs
+  behind the one step most likely to lose them with nobody watching. Automated
+  promotion therefore either breaks rule 10 or grows a second credentialled
+  service to satisfy it.
+
+  The recommendation on the table when it was dropped, for whoever picks this
+  up: split it. `tool/promote.sh` for the write half, so the verified backup
+  stays in front of the irreversible step, plus a parity job holding a role
+  that can only `SELECT` from `supabase_migrations.schema_migrations` — data
+  already public in this repo, so that credential leaks nothing a write role
+  would. Neither exists today.
+
+  What is accepted by not building it: nothing notices a migration that was
+  merged and never promoted. That is the failure that once left three
+  migrations local-only while every local check passed. The guard against it
+  today is a person running `supabase migration list`, which is what rule 8
+  already asks for and what this phase existed to stop relying on.
 - **Whether an unlisted App Store release** is worth App Review later, in
   exchange for a permanent install and delivery that works away from home.
