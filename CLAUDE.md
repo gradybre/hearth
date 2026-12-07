@@ -124,6 +124,17 @@ task seems to require breaking one.
   catches a great deal and is not the same thing. CI is the half that cannot be
   talked round. A typo fix asked for mid-conversation goes straight to `main`;
   anything else gets a branch, including a one-line UI change.
+- **Ask before the shared half, every time.** A change's cost divides in two:
+  per-feature work (a branch, the edit, that feature's own tests) and the
+  shared half that follows it — one full suite, one PR, one review, three CI
+  jobs, one merge, one bump, one promotion, one install. Nearly all the time
+  is in the shared half, and each feature currently pays for it alone, so
+  before the first shared step ask Brendan whether anything else should ride
+  along. The features need nothing to do with each other; two unrelated
+  changes in one pull request is the point. Keep a commit series per feature
+  so any one of them can be pulled back out, and never bundle without
+  asking — silently batching turns "ship this fix now" into a wait on
+  unrelated work. The `ship` skill holds the detail.
 - **A PR merges itself only when it has nothing to say.** Every body ends with
   `DEVIATIONS:`, `NEGATIVE_TESTS:` and `BLOCKED:`. All three present and
   reading `none`, and CI green on every check — merge it. A non-empty field, a

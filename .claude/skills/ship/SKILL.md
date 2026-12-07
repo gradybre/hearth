@@ -23,6 +23,51 @@ pull request. `CLAUDE.md` asks for small reviewable changes; that means small
 Do not use this for a one-line typo fix Brendan asked for mid-conversation.
 Push that to `main` and tell him.
 
+## First, ask whether anything else should ride along
+
+Everything below this line is **shared**: one full suite, one pull request,
+one fresh-context review, three CI jobs, one merge, one version bump, one
+promotion, one install. Everything above it was **per-feature**: a branch,
+the edit, that feature's own tests run focused.
+
+Each feature currently pays for the shared half by itself, and the shared half
+is where nearly all the time goes. So before taking a single shared step, ask
+Brendan — with `AskUserQuestion`, since he is usually reading from his phone:
+
+> This is ready to ship. Anything else you want bundled into the same pull
+> request and the same release, or does this go alone?
+
+Three answers to handle:
+
+- **"Also build B here."** Build it on its own branch in its own worktree,
+  then merge both into an integration branch. Development stays separate; the
+  shared half runs once.
+- **"I'm building B in another session."** Wait for that session's branch,
+  then integrate both. Two sessions must not edit one checkout — `docs/ORCHESTRATION.md`
+  allows concurrent lanes only where their file sets are disjoint, and one
+  checkout is the overlap it forbids. Separate worktrees, then integrate.
+- **"Alone."** Carry on to step 1.
+
+The features need nothing to do with each other. Two unrelated changes in one
+pull request is the point, not a compromise.
+
+**Keep one commit series per feature, never a squashed bundle.** Both `git
+bisect` and a single-feature revert depend on it, and so does the escape
+hatch, which is the part that makes bundling safe to offer: **if one feature
+turns out to need rework, re-cut the integration branch without its commits
+and ship the rest.** A bundle with no way out would trade Brendan's time for
+his ability to ship a fix today.
+
+Two things bundling does not change. Each feature's own tests are still
+authored and run with that feature, before this point — `CLAUDE.md` rule 5 is
+untouched, and what gets shared is only the full suite and CI. And the
+declaration block covers the whole bundle, so a non-empty `DEVIATIONS` or
+`BLOCKED` on any one feature stops the merge for all of them; the answer then
+is to unbundle, not to argue.
+
+Never bundle without asking. Silently batching would turn "ship this one fix
+now" into a wait on unrelated work.
+
 ## Steps
 
 ### 1. Make sure it is actually finished
@@ -31,7 +76,8 @@ Before branching, from the repository root:
 
 ```bash
 dart format . && flutter analyze
-flutter test > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"; tail -3 /tmp/hearth-test.log
+flutter test --file-reporter json:test-report.json > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
+dart run tool/check_suite_coverage.dart test-report.json
 ```
 
 **Read the exit code, never the tail alone.** `flutter test | tail -3` reports
@@ -39,16 +85,28 @@ the *tail's* status — a suite can fail and the pipeline still succeed. That is
 not hypothetical: it is how a commit with a failing test got made in this repo
 and had to be amended.
 
-If the change touched `supabase/`:
+The `--file-reporter` form is not optional, and this skill used to omit it:
+without a report there is nothing for `check_suite_coverage.dart` to read, and
+`CLAUDE.md` is explicit that until that check has run, a green suite is
+evidence about *part* of the suite.
+
+If the change touched `supabase/`, the **local** half belongs here:
 
 ```bash
 supabase db reset
 docker exec -i supabase_db_hearth psql -U postgres -d postgres \
   -v ON_ERROR_STOP=1 < supabase/tests/schema_guards.sql
-supabase db push && supabase migration list
 ```
 
-A migration is not done until it is pushed (`CLAUDE.md` rule 8).
+**The push to a hosted project does not. It happens after branching, in step
+2.** This step used to run `supabase db push` under the heading "Before
+branching", naming no project — so it went to whatever
+`supabase/.temp/project-ref` happened to hold, which is gitignored,
+per-machine, and invisible to the repository. On a checkout linked to prod
+that is `/ship` writing a migration into the phones' database from an
+unbranched tree, with no backup: `CLAUDE.md` rule 9 ("a feature branch never
+pushes to prod") and rule 10 (back up first) broken by one command that looked
+like housekeeping.
 
 ### 2. Branch and push
 
@@ -58,6 +116,22 @@ Never open a PR from `main`.
 git switch -c <short-kebab-branch>
 git push -u origin HEAD
 ```
+
+Now, and only now, if the change touched `supabase/migrations/` — and only
+ever at dev:
+
+```bash
+test "$(cat supabase/.temp/project-ref 2>/dev/null)" = rhyomdiihpiigynzeshu \
+  || { echo "Not linked to dev. Refusing to push."; exit 1; }
+supabase db push && supabase migration list
+```
+
+A migration is not done until it is pushed (`CLAUDE.md` rule 8) — but it is
+pushed to **dev**, from a branch. The ref is checked rather than assumed,
+because the filename and the link are both things that have pointed at the
+wrong project before; `tool/seeder/target.dart` carries the canonical list of
+the two refs and the near miss that produced it. Promotion to prod is the
+release ritual's step, not this one, and it takes a backup first.
 
 If the commits were already made on `main`, move them — but **check before
 resetting**:
