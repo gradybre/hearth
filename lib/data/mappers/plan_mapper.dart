@@ -19,10 +19,28 @@ import '../local/hearth_database.dart';
 abstract final class PlanMapper {
   static String slotToSql(MealSlot slot) => slot.name;
 
+  /// The slot a stored name means, falling back to snacks.
+  ///
+  /// Tolerant on purpose. A newer build can add a slot — the two phones update
+  /// at different moments (non-negotiable 9) — and throwing here would break
+  /// the pull for every record behind this one. Reading it as a snack loses
+  /// the heading; it keeps the meal, and the day's totals with it.
+  ///
+  /// It must be paired with [rawSlotFromSql] on the way back out, or the
+  /// fallback is written over the real slot for both people.
   static MealSlot slotFromSql(String value) => MealSlot.values.firstWhere(
     (MealSlot slot) => slot.name == value,
     orElse: () => MealSlot.snack,
   );
+
+  /// The stored name when [slotFromSql] had to guess, else null.
+  static String? rawSlotFromSql(String value) =>
+      MealSlot.values.any((MealSlot slot) => slot.name == value) ? null : value;
+
+  /// What an entry is written back as: what the row said, if this build could
+  /// not read it, and otherwise its slot.
+  static String entrySlotToSql(MealPlanEntry entry) =>
+      entry.rawSlot ?? slotToSql(entry.slot);
 
   static String refTypeToSql(PlanRefType type) => type.name;
 
@@ -137,6 +155,7 @@ abstract final class PlanMapper {
     id: row.id,
     dayId: row.dayId,
     slot: slotFromSql(row.mealSlot),
+    rawSlot: rawSlotFromSql(row.mealSlot),
     refType: refTypeFromSql(row.refType),
     refId: row.refId,
     servings: row.servings,
@@ -153,7 +172,7 @@ abstract final class PlanMapper {
   ) => MealPlanEntriesCompanion.insert(
     id: entry.id,
     dayId: entry.dayId,
-    mealSlot: slotToSql(entry.slot),
+    mealSlot: entrySlotToSql(entry),
     refType: refTypeToSql(entry.refType),
     refId: entry.refId,
     servings: entry.servings,
@@ -175,7 +194,7 @@ abstract final class PlanMapper {
   }) => <String, Object?>{
     'id': entry.id,
     'meal_plan_day_id': entry.dayId,
-    'meal_slot': slotToSql(entry.slot),
+    'meal_slot': entrySlotToSql(entry),
     'ref_type': refTypeToSql(entry.refType),
     'ref_id': entry.refId,
     'servings': entry.servings,

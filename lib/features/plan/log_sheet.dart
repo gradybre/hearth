@@ -476,9 +476,9 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// "lunches", "breakfasts" — the slot as a heading over several of them.
   ///
   /// Board C1 writes "Recent lunches". The slot labels are singular
-  /// nouns and every one of them takes a plain -s, which is why this is
-  /// four lines rather than a map: "Snacks" is already plural and is the
-  /// one the -s would spoil.
+  /// nouns and every one of them takes a plain -s, which is why this is a
+  /// rule rather than a map: "Snacks" is already plural and is the one the
+  /// -s would spoil. A slot added later gets its plural for free.
   static String _pluralSlot(MealSlot slot) {
     final String label = slot.label.toLowerCase();
     return label.endsWith('s') ? label : '${label}s';

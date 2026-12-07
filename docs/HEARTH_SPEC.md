@@ -105,7 +105,7 @@ Core entities (Postgres tables, RLS-scoped):
 - **food** — id, household_id (nullable = global), name, brand, store_tag, barcode, serving_options[], macros (kcal, protein_g, carb_g, fat_g per serving), macros_overridden (bool), mass_display_mode (automatic / ounces / weight), package_nutrition (nullable reviewed package/serving relationship), source (OFF / USDA / manual), is_deleted (soft delete)
 - **personal_food** — user or household scoped foods created via manual entry / failed barcode
 - **meal_plan_day** — id, user_id, date, notes
-- **meal_plan_entry** — id, meal_plan_day_id, meal_slot (breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)
+- **meal_plan_entry** — id, meal_plan_day_id, meal_slot (preworkout/breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)
 - **macro_target** — id, user_id, week_start_date, kcal, protein_g, carb_g, fat_g
 - **shopping_list** — id, household_id, from_date, to_date, status
 - **shopping_list_item** — id, shopping_list_id, food_id/raw_name, three quantities (`planned` from the recipes, `wanted` if edited, `on_hand`), unit, store_tag, checked, is_manual (non-recipe item), sort_order, source_recipe_ids[]
@@ -427,7 +427,17 @@ belongs to the Nutrition section.
     against "treating an empty day as zero intake" (A.1 item 8, UX-054).
     The display shows the zero; the weekly *arithmetic* does not change, and
     `WeekSummary` still excludes untouched days from an average.
-- **Meal slots:** breakfast, lunch, dinner, snack.
+- **Meal slots:** preworkout, breakfast, lunch, dinner, snack — in the order
+  they are eaten, which is the order they are shown. *Preworkout was added at
+  Brendan's request after v1.0.2 and amended here in the same change; it is a
+  fixed slot like the other four, shown to both users, and it is food logging
+  rather than the exercise tracking §12 still excludes.* Adding another slot
+  means editing four places, and only three of them fail if you miss one:
+  this line, the `MealSlot` enum (`meal_slot_test.dart` goes red), the
+  `meal_slot` column's CHECK constraint in a **new** migration (the app
+  strands every write of the slot if you miss it), and the slot array in
+  `supabase/tests/schema_guards.sql`, which SQL cannot read off the enum and
+  which therefore goes on quietly testing the old set.
 - **The destination determines the primary action.** A new meal on a future
   calendar day defaults to **Add to plan**; logging it as eaten is an explicit
   secondary action that names the destination. Today and past days keep

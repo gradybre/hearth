@@ -565,6 +565,10 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     arrived: find.text('Breakfast'),
     waypoints: <Finder>[
       _weekAction('week-meal-open-'),
+      // Every slot that is not dinner has a card here, and the list is
+      // derived from the enum rather than written out — so a slot added
+      // later appears, and this sweep is what notices it did not.
+      _weekAction('week-add-', suffix: '-preworkout'),
       _weekAction('week-add-', suffix: '-breakfast'),
       _weekAction('week-add-', suffix: '-lunch'),
     ],
@@ -1124,6 +1128,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Log food'));
     },
     arrived: find.text('Log food to'),
+    // Preworkout is the first row and Snacks the last, so the two together
+    // say the sheet scrolls end to end at three times the text.
+    waypoints: <Finder>[find.text('Preworkout')],
     farEnd: find.text('Snacks'),
   ),
   SweptSurface(
