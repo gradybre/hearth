@@ -189,9 +189,53 @@ is how the twelve-minute claim in `ci.yml` survived eight minutes of drift.
 What *is* attributable is narrow and real: the suites that were loaded only to
 skip, and the second load of `test/render`.
 
-The number worth having is CI's, not this machine's, and this change's own run
-produces it. Fill it in from there rather than from the estimate — the next
-person to argue about CI cost should argue with a stopwatch too.
+**Measured in CI**, on the run that first used this structure:
+
+| job | time |
+|---|---|
+| Guards | **1m28s** (setup 22s, pub get 3s, format 4s, analyze 23s, architecture guards 26s) |
+| Edge functions | 17s |
+| Migrations and guards | 2m28s |
+| Test suite | 18m56s (Test 951s, gallery 156s, setup 22s) |
+
+Two of those numbers deserve to be read carefully rather than celebrated.
+
+**Excluding the tags saved 27 seconds, not the 46 estimated.** The test step
+went 978s to 951s. The 46s figure came from summing the load times of suites
+that were loaded and skipped, which turns out to overstate what removing them
+recovers. It is a real saving and a small one, and the estimate is recorded
+here beside the measurement because the gap is the useful part.
+
+**The job total barely moved: 20m02s to 18m56s**, and roughly half of that 66
+seconds is formatting and analysis relocating to `guards` rather than work
+disappearing. Anyone reading this change as "the suite got faster" has read it
+wrong. The suite is the same size; what changed is when you hear about a
+failure and how many times the suite runs.
+
+That is where the saving actually is, and it is large:
+
+- **Per change: ~40 minutes of CI to ~19.** Not from the suite being quicker
+  but from it no longer running twice. Deleting `on: push: branches: [main]`
+  is the whole of it.
+- **First red light: ~15 minutes to 1m28s.** #179's failure — a version
+  constant disagreeing with `pubspec.yaml` — would now arrive about sixty
+  seconds in. Of those 88 seconds, 25 are checkout and toolchain that nothing
+  can avoid.
+
+Note that `Architecture guards` costs 26s in CI against 10.4s of summed CPU
+locally. Both are correct and they measure different things: the runner has
+far fewer cores, and those fourteen suites pay the same per-suite load tax as
+every other. Quote the 26s when talking about CI.
+
+**The 951-second test step is now the entire critical path**, and nothing in
+this change touches it. Sharding it with `--total-shards` is the only lever
+left that moves the number, which is why it is the first item of the next
+phase rather than this one.
+
+One number to keep an eye on rather than explain away: `Migrations and guards`
+went 1m23s to 2m28s, and nothing here touches that job. Most likely runner
+contention from a fourth concurrent job, but it is recorded as unexplained
+until a few more runs say otherwise.
 
 ## 7. What this cannot do
 
