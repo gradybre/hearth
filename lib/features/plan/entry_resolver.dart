@@ -70,7 +70,15 @@ class ResolvedEntry {
     if (entry.isLogged) return !isSavedNutritionMissing;
     if (!isResolvable) return false;
     final recipe = recipeNutrition;
-    return recipe == null || recipe.ingredients.any((line) => line.isResolved);
+    if (recipe == null) return true;
+    // Not `any(isResolved)` on its own. A recipe of water and ice has every
+    // line deliberately marked no-match-needed: nothing resolved, and nothing
+    // missing either — `isIncomplete` is false and the honest total is zero.
+    // Counting only resolved lines reports that as unavailable, which is the
+    // app claiming ignorance about a recipe it fully understands. Same for a
+    // recipe with no ingredients at all.
+    return !recipe.isIncomplete ||
+        recipe.ingredients.any((line) => line.isResolved);
   }
 
   bool get hasNutritionGap =>

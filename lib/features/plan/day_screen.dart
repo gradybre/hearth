@@ -1131,10 +1131,6 @@ class _SlotSection extends ConsumerWidget {
       ),
       padding: EdgeInsets.zero,
     );
-    final title = Text(
-      slot.label,
-      style: context.text.label.copyWith(color: colors.accent),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1146,7 +1142,10 @@ class _SlotSection extends ConsumerWidget {
                   spacing: HearthSpacing.md,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    title,
+                    Text(
+                      slot.label,
+                      style: context.text.label.copyWith(color: colors.accent),
+                    ),
                     Text(
                       'Nothing yet',
                       style: context.text.metadata.copyWith(

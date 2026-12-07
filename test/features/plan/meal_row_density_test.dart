@@ -253,6 +253,49 @@ void main() {
     expect(find.text('Known meal subtotal · incomplete'), findsNothing);
   });
 
+  // The same distinction one level up, where it is easier to get wrong.
+  // "No ingredient resolved" is not the same as "nothing is known": a recipe
+  // of water and ice has every line deliberately marked no-match-needed, so
+  // nothing resolved and nothing is a gap either. `isIncomplete` is false —
+  // the app is not missing anything — and the honest total is zero. Reading
+  // only `any(isResolved)` reports that as unavailable, which is the app
+  // claiming ignorance about a recipe it fully understands.
+  testWidgets('a recipe with nothing to count is zero, not unavailable', (
+    WidgetTester tester,
+  ) async {
+    await pumpHearthApp(
+      tester,
+      recipes: [
+        aRecipe(
+          id: 'water',
+          servings: 1,
+          ingredients: [
+            anIngredient('Water', needsNoMatch: true),
+            anIngredient('Ice', needsNoMatch: true),
+          ],
+        ),
+      ],
+      entries: <MealPlanEntry>[
+        const MealPlanEntry(
+          id: 'entry-water',
+          dayId: 'day-1',
+          slot: MealSlot.breakfast,
+          refType: PlanRefType.recipe,
+          refId: 'water',
+          servings: 1,
+        ),
+      ],
+    );
+    await tester.tap(tabFor('/plan'));
+    await pumpFrames(tester, frames: 12);
+
+    final Finder meal = find.byKey(const ValueKey('meal-totals-breakfast'));
+    expect(find.descendant(of: meal, matching: find.text('—')), findsNothing);
+    expect(find.descendant(of: meal, matching: find.text('0')), findsOneWidget);
+    expect(find.text('Meal totals unavailable'), findsNothing);
+    expect(find.text('Nutrition unavailable'), findsNothing);
+  });
+
   testWidgets('a long dish name stops at two lines', (
     WidgetTester tester,
   ) async {
