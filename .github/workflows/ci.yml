@@ -9,8 +9,23 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+
+  # Deliberately no `push: branches: [main]`. Every merge used to start a
+  # second full run of everything on the merge commit, so each change cost two
+  # ~20-minute suites and the second one re-proved a tree the pull request had
+  # just proved. Measured on #179: 15m43s failing, 20m02s passing, then ~20m
+  # again after the merge — 56 minutes of CI for a two-line change.
+  #
+  # What that second run uniquely caught is an interaction between two pull
+  # requests merged close together, each green alone. That is real but rare,
+  # and it does not need to be found within the minute. So it is found weekly
+  # instead, which keeps the signal and returns the twenty minutes.
+  schedule:
+    - cron: '0 6 * * 1'
+
+  # So the weekly run can be started by hand after an unusual merge, rather
+  # than waiting until Monday or pushing an empty commit to provoke it.
+  workflow_dispatch:
 
 # Least privilege, set once at the top so a job cannot quietly have more.
 #
@@ -26,18 +41,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Everything cheap, reported in about ninety seconds.
+  #
+  # This job is the answer to a measurement. `test/architecture/` is fourteen
+  # file-reading guards costing 10.4 seconds of CPU — 0.6% of the suite — with
+  # no widget tree pumped anywhere in it. It used to run inside the 978-second
+  # test step, and being alphabetically late it reported near the end. On #179
+  # that meant `build_info_test` — a sub-second assertion that pubspec.yaml and
+  # BuildInfo.appVersion agree — took 15m43s to say so.
+  #
+  # These guards are also the ones CI alone provides: a local `flutter test` on
+  # Brendan's machine has printed "All tests passed" while loading two of the
+  # eleven architecture files it then had. So the checks most likely to be the
+  # only copy were the slowest to arrive. Now they are first.
+  guards:
+    name: Guards
+    runs-on: ubuntu-latest
+    # Ninety seconds in practice, almost all of it toolchain setup. Ten
+    # minutes is not a budget, it is a ceiling on a hang.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Formatting first — still the cheapest failure, and now it is not
+      # behind anything at all.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Architecture guards
+        run: flutter test test/architecture
+
   # Two jobs rather than one so a formatting slip is not found behind three
   # minutes of Postgres, and so a red result names which half is wrong.
   #
   # Both run on every PR. Path filtering the schema job is easy to add and has
   # been left out until the wasted minutes actually annoy somebody.
   dart:
-    name: Analyze and test
+    name: Test suite
     runs-on: ubuntu-latest
-    # The suite takes about twelve minutes. Twenty-five leaves room for a slow
-    # runner and still ends a hung job rather than letting it hold the queue
+    # The suite takes about twenty minutes, not the twelve this comment used
+    # to claim. It had drifted eight minutes while the ceiling stayed at
+    # twenty-five, and #180 — a documentation-only change — ran 22m50s against
+    # it. Five minutes of headroom on a shared runner is a red light waiting to
+    # happen for a reason that has nothing to do with the code.
+    #
+    # Thirty-five still ends a hung job rather than letting it hold the queue
     # for six hours, which is the default and is not a gate — it is a wait.
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -52,27 +113,16 @@ jobs:
 
       - run: flutter pub get
 
-      # Formatting first — it is the cheapest failure and the least
-      # interesting, so it should not be found behind a two-minute test run.
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed .
+      # Formatting and analysis have moved to the `guards` job, which reports
+      # in ninety seconds instead of behind this step.
 
-      - name: Analyze
-        run: flutter analyze
-
+      # `render` and `live` are excluded rather than loaded and skipped. Both
+      # were already opt-in by an environment variable read inside the test
+      # body, which is too late to avoid compiling and loading the suite: 34
+      # suites were being loaded only to skip every test in them, 46 seconds
+      # of this run to reach a foregone conclusion. See dart_test.yaml.
       - name: Test
-        run: flutter test --file-reporter json:test-report.json
-
-      # A suite that did not run cannot fail. On 2026-11-30 `flutter test` in
-      # a macOS worktree printed "All tests passed" with +6286 while loading
-      # two of the eleven files in test/architecture; this job, on the same
-      # commit, loaded all 431. Nothing had slipped through, but only because
-      # CI happened to be the complete one - and "happened to be" is not a
-      # gate. The report above is the runner's own account of which suites it
-      # loaded; this compares it against what is on disk and names anything
-      # missing.
-      - name: Every suite actually ran
-        run: dart run tool/check_suite_coverage.dart test-report.json
+        run: flutter test --exclude-tags render,live --file-reporter json:test-report.json
 
       # The screen gallery, which is opt-in by environment because it writes
       # design artefacts rather than asserting anything — and which therefore
@@ -84,7 +134,36 @@ jobs:
       # CI gets is the suite's own smoke assertion that a scene rendered
       # something, which is the half that can fail for a reason worth knowing.
       - name: Render the gallery
-        run: HEARTH_RENDER=1 HEARTH_RENDER_DIR=/tmp/gallery flutter test test/render --tags render
+        run: |
+          HEARTH_RENDER=1 HEARTH_RENDER_DIR=/tmp/gallery \
+            flutter test test/render --tags render \
+            --file-reporter json:render-report.json
+
+      # A suite that did not run cannot fail. On 2026-11-30 `flutter test` in
+      # a macOS worktree printed "All tests passed" with +6286 while loading
+      # two of the eleven files in test/architecture; this job, on the same
+      # commit, loaded all 431. Nothing had slipped through, but only because
+      # CI happened to be the complete one - and "happened to be" is not a
+      # gate. The reports are the runner's own account of which suites it
+      # loaded; this compares them against what is on disk and names anything
+      # missing.
+      #
+      # Last in the job, because it reads every report the job produced and
+      # the gallery writes one of them. The main run excludes `render` and `live`, so no
+      # single report names every suite that ran and comparing against one
+      # would invent a shortfall.
+      #
+      # `--not-run=test/integration` excuses the live suites, which CI cannot
+      # run at all: they need a hosted project, credentials and permission to
+      # wipe what they find. They were previously *loaded and skipped*, which
+      # let this check pass while reporting nothing about them — so naming
+      # them is more honest than the green it replaces, not less. The guard
+      # prints each excused file, and refuses a prefix that matches nothing.
+      - name: Every suite actually ran
+        run: |
+          dart run tool/check_suite_coverage.dart \
+            test-report.json render-report.json \
+            --not-run=test/integration
 
   # The Edge Function had neither a type check nor a test in CI, which is a
   # large part of how R14 got in: 1,400 lines of TypeScript that nothing read.

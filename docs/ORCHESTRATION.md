@@ -111,7 +111,7 @@ When a lane reports, the report is where to look, not what to conclude.
 
 ## 6. A check that does not run is not a gate
 
-`HEARTH_RENDER=1 flutter test test/render` is not in CI, and the House gallery
+`HEARTH_RENDER=1 flutter test test/render` was not in CI, and the House gallery
 scenes sat broken across three merges because of it. An env-gated check is not
 a gate; it is a thing somebody has to remember. Either put it in CI or treat
 its result as unknown.
@@ -119,6 +119,79 @@ its result as unknown.
 `deno lint` was missing from CI for the same reason, and a duplicate `case`
 shipped that silently made a whole branch unreachable — `deno check` passes on
 that happily.
+
+**Both are in CI now** — the gallery as the `Render the gallery` step, `deno
+lint` in the `functions` job — and this section said otherwise in the present
+tense for long enough that anyone working out which checks were prose-only got
+two wrong answers from the document meant to tell them. The lesson was right
+and was acted on; the sentences describing it were not updated, which is the
+same failure one level up. A claim about what CI does is worth no more than
+the last time somebody read `ci.yml`.
+
+The tags are now declared in `dart_test.yaml` and excluded from the main run
+rather than loaded and skipped inside it, so the gallery runs exactly once
+instead of twice. `live` is the one tag CI genuinely cannot run — it needs a
+hosted project and credentials — and `tool/check_suite_coverage.dart` is told
+so explicitly with `--not-run=test/integration`, which makes it print those
+files by name. Previously they were loaded, skipped, and counted as covered:
+a greener green than the truth.
+
+## 6a. What the pipeline costs, measured
+
+Written down because the argument about whether CI is too slow had been going
+on in prose, and prose loses to a stopwatch. Numbers taken 2026-12-07.
+
+**Before.** Every change ran the full suite **twice** — once on the pull
+request, once again on `main` after the merge, because `on: push: branches:
+[main]` existed. PR #179, a two-line version bump, therefore cost 15m43s
+(failed) + 20m02s (passed) + ~20m (post-merge) ≈ **56 minutes of CI**.
+
+Inside the 20-minute job: `Test` 978s (81%), `Render the gallery` 149s (12%),
+toolchain setup 34s, `Analyze` 25s, formatting and checkout 8s.
+
+Inside the suite — 445 suites, 7,111 tests, 1,677s of summed CPU:
+
+| | cost | share |
+|---|---|---|
+| widget-pumping suites (`test/features`, `test/app`) | 1,422s | 85% |
+| suite-load tax, 445 × ~1.19s | 529s | 32% (overlaps) |
+| three a11y sweep files | 196s | 12% |
+| suites loaded only to skip (`render`, `live`) | 46s | 3% |
+| **all fourteen `test/architecture` guards** | **10.4s** | **0.6%** |
+
+That last row is the one that changed the design. The cheapest checks in the
+repository, the ones a local run has been observed skipping and so the ones CI
+most uniquely provides, were reporting last — which is how a sub-second
+assertion about a version constant took 15m43s to arrive.
+
+**Changed.** The post-merge run on `main` is gone, replaced by a weekly run
+and `workflow_dispatch`; the architecture guards, formatting and analysis
+moved into a `guards` job that reports in about ninety seconds; `render` and
+`live` are excluded by tag rather than loaded and skipped; the timeout moved
+from 25 to 35 minutes, having been set when the suite took twelve and sat five
+minutes above a run that reached 22m50s.
+
+**Not changed, deliberately.** The three a11y sweeps still run on every
+change. They are 12% of the cost and the largest single saving left on the
+table, and §6 above is the reason they stay: accessibility is non-negotiable 6,
+and a check that runs only when a path filter thinks it should is a check
+somebody has to remember.
+
+**Measured locally after the change**, running the three steps exactly as CI
+now does them: main run 6,412 tests in 175.4s wall and 1,426s CPU; gallery 304
+tests in 29s; coverage check `438 loaded, 445 on disk. Nothing skipped.`, with
+the seven live suites excused and printed by name.
+
+Resist reading that 1,426s against the 1,677s above as a saving of 251s. The
+two runs are not on the same tree — this change adds tests of its own — nor
+under the same machine load, and an unattributable number quoted as a result
+is how the twelve-minute claim in `ci.yml` survived eight minutes of drift.
+What *is* attributable is narrow and real: the suites that were loaded only to
+skip, and the second load of `test/render`.
+
+The number worth having is CI's, not this machine's, and this change's own run
+produces it. Fill it in from there rather than from the estimate — the next
+person to argue about CI cost should argue with a stopwatch too.
 
 ## 7. What this cannot do
 

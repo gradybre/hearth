@@ -164,16 +164,27 @@ Settings carries a diagnostics line reading `Hearth <version> · data
 constant over `package_info_plus` is written down in `lib/core/build_info.dart`
 and is not revisited here.
 
-Two gaps remain:
+Both gaps that were recorded here are closed, and one of them closed with a
+lesson attached:
 
-- **`pubspec.yaml` has never moved off `1.0.0+1`.** It advances per
-  phone-facing release. The drift guard means that is two lines in one
-  commit, not a thing to remember.
-- **The commit SHA is not shown.** Version alone cannot distinguish two
-  builds of the same version, which is exactly what iterating against two
-  phones produces. The short SHA is passed at build time by the install
-  script and joins the diagnostics line, so "has her phone got the fix?"
-  becomes answerable by looking rather than by remembering.
+- **`pubspec.yaml` advances per phone-facing release**, and does:
+  `1.0.1+2`, `1.0.2+3`, `1.0.3+4`, each with a build kept under `releases/`.
+  This said it "has never moved off `1.0.0+1`" for three releases after that
+  stopped being true.
+- **The commit SHA is shown.** The short SHA is passed at build time by the
+  install script and joins the diagnostics line, so "has her phone got the
+  fix?" is answerable by looking rather than by remembering.
+
+The lesson is in the first bullet's old second sentence, which claimed the
+drift guard made the bump "two lines in one commit, not a thing to remember."
+It is two lines, and on `1.0.3+4` only one of them was written. The guard did
+its job — `build_info_test` went red rather than letting a phone report a
+version that did not exist — but it went red fifteen minutes and forty-three
+seconds into a twenty-minute suite, and the fix cost a second full CI cycle.
+A guard that catches a mistake is not the same as a mistake that cannot be
+made, and the honest version of that sentence is: it is two lines, people
+forget the second one, and the only question is how fast they find out. That
+is why the architecture guards now run first and on their own.
 
 ## Rollback is a copy you kept, not a command
 
