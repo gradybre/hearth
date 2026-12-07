@@ -106,7 +106,11 @@ jobs:
       - name: Version does not go backwards
         run: |
           set -euo pipefail
-          git fetch --depth=1 origin main
+          # Explicit destination ref. `actions/checkout` configures a fetch
+          # refspec for the PR branch only, so a bare `git fetch origin main`
+          # leaves `origin/main` unresolvable and this step would error
+          # rather than compare.
+          git fetch --depth=1 origin main:refs/remotes/origin/main
           HERE="$(sed -n 's/^version: *//p' pubspec.yaml)"
           MAIN="$(git show origin/main:pubspec.yaml | sed -n 's/^version: *//p')"
           echo "this branch: $HERE"
