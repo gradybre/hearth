@@ -1933,6 +1933,11 @@ begin
   -- Every slot the app can produce has to be accepted. `preworkout` is the
   -- one this guard was added for; the others are here so that a future
   -- migration cannot narrow the set while widening it.
+  --
+  -- This array is a hand-kept copy of `MealSlot`, because SQL cannot read
+  -- the enum. Adding a slot without adding it here leaves this guard
+  -- passing against the old set, so keep the two together: the Dart side is
+  -- `test/domain/planning/meal_slot_test.dart`, which does go red.
   foreach v_slot in array array['preworkout', 'breakfast', 'lunch', 'dinner',
                                 'snack']
   loop

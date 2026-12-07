@@ -89,12 +89,38 @@ void main() {
       expect(remoteSlot(moved), 'lunch');
     });
 
-    test('is replaced when the meal is filed under another day', () {
+    test('is replaced when the meal is filed under another slot', () {
       final MealPlanEntry filed = PlanMapper.entryToDomain(rowIn(unknown))
           .filedUnder(dayId: 'day-2', slot: MealSlot.dinner, loggedAt: null);
 
       expect(localSlot(filed), 'dinner');
       expect(remoteSlot(filed), 'dinner');
+    });
+
+    test('survives a move that only changes the day', () {
+      // The move sheet opens on `entry.slot`, which for an unread row is the
+      // Snacks *fallback* rather than anything the person chose. Changing
+      // only the date therefore files the meal under a guess — and before
+      // this was fixed, that guess reached the server and the real slot was
+      // gone for both phones.
+      final MealPlanEntry entry = PlanMapper.entryToDomain(rowIn(unknown));
+      final MealPlanEntry sameSlotNewDay = entry.filedUnder(
+        dayId: 'day-2',
+        slot: entry.slot,
+        loggedAt: null,
+      );
+
+      expect(sameSlotNewDay.dayId, 'day-2');
+      expect(localSlot(sameSlotNewDay), unknown);
+      expect(remoteSlot(sameSlotNewDay), unknown);
+    });
+
+    test('survives a copyWith that restates the slot it already shows', () {
+      final MealPlanEntry entry = PlanMapper.entryToDomain(rowIn(unknown));
+      final MealPlanEntry restated = entry.copyWith(slot: entry.slot);
+
+      expect(localSlot(restated), unknown);
+      expect(remoteSlot(restated), unknown);
     });
 
     test('survives an edit that leaves the slot alone', () {

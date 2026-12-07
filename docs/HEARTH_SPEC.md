@@ -431,10 +431,13 @@ belongs to the Nutrition section.
   they are eaten, which is the order they are shown. *Preworkout was added at
   Brendan's request after v1.0.2 and amended here in the same change; it is a
   fixed slot like the other four, shown to both users, and it is food logging
-  rather than the exercise tracking §12 still excludes.* The set is stated in
-  exactly three places — this line, the `meal_slot` column's CHECK constraint,
-  and the `MealSlot` enum — and a guard in `supabase/tests/schema_guards.sql`
-  executes the second against the first.
+  rather than the exercise tracking §12 still excludes.* Adding another slot
+  means editing four places, and only three of them fail if you miss one:
+  this line, the `MealSlot` enum (`meal_slot_test.dart` goes red), the
+  `meal_slot` column's CHECK constraint in a **new** migration (the app
+  strands every write of the slot if you miss it), and the slot array in
+  `supabase/tests/schema_guards.sql`, which SQL cannot read off the enum and
+  which therefore goes on quietly testing the old set.
 - **The destination determines the primary action.** A new meal on a future
   calendar day defaults to **Add to plan**; logging it as eaten is an explicit
   secondary action that names the destination. Today and past days keep

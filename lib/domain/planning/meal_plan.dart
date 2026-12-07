@@ -371,9 +371,9 @@ class MealPlanEntry {
     id: id,
     dayId: dayId,
     slot: slot ?? this.slot,
-    // A slot passed here is a deliberate move, and replaces whatever the row
-    // said. Left out, the unread name is still the record.
-    rawSlot: slot == null ? rawSlot : null,
+    // Cleared only by a slot that differs from the one on screen. Passing
+    // the slot it already shows is not a move — see [filedUnder].
+    rawSlot: slot == null || slot == this.slot ? rawSlot : null,
     refType: refType,
     refId: refId,
     servings: servings ?? this.servings,
@@ -419,8 +419,14 @@ class MealPlanEntry {
     isLogged: isLogged,
     loggedAt: loggedAt,
     macroSnapshot: macroSnapshot,
-    // `rawSlot` is deliberately dropped: [slot] is required here, so filing a
-    // meal somewhere is always someone saying where it goes.
+    // Dropped only when the slot actually changes. [slot] being required
+    // here does *not* make it a choice: the move sheet opens on
+    // `entry.slot`, which for a row this build could not read is the Snacks
+    // fallback rather than anything the person picked. Someone correcting
+    // only the date would otherwise file the meal under that guess and
+    // destroy the real slot for both phones — the loss [rawSlot] exists to
+    // prevent, through the one door still left open to it.
+    rawSlot: slot == this.slot ? rawSlot : null,
   );
 
   @override

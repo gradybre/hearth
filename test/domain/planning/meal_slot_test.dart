@@ -60,6 +60,11 @@ void main() {
     // The column and a saved week's JSON both hold `name`. Renaming a value
     // is therefore a data migration, not a rename — and this is the test that
     // says so to whoever tries it.
+    //
+    // If you are here because you added a slot, two things outside Dart need
+    // it too: a new migration widening the `meal_slot` CHECK constraint, and
+    // the hand-kept array in `supabase/tests/schema_guards.sql`, which
+    // cannot read this enum and will otherwise keep testing the old set.
     expect(MealSlot.values.map((MealSlot slot) => slot.name), <String>[
       'preworkout',
       'breakfast',
