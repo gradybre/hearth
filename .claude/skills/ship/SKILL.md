@@ -87,9 +87,16 @@ Before branching, from the repository root:
 
 ```bash
 dart format . && flutter analyze
-flutter test --file-reporter json:test-report.json > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
-dart run tool/check_suite_coverage.dart test-report.json
+flutter test --exclude-tags render,live --file-reporter json:test-report.json > /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
+HEARTH_RENDER=1 HEARTH_RENDER_DIR=/tmp/gallery flutter test test/render --tags render --file-reporter json:render-report.json >> /tmp/hearth-test.log 2>&1; echo "EXIT: $?"
+dart run tool/check_suite_coverage.dart test-report.json render-report.json --not-run=test/integration
 ```
+
+**Three commands because CI runs three**, and a local gate that tests
+something different from CI is a local gate that lets CI find things. The tag
+exclusion, the separate gallery run and the `--not-run` are each what the
+workflow does; run them any other way and the `--not-run` path in particular
+is never exercised locally at all.
 
 **Read the exit code, never the tail alone.** `flutter test | tail -3` reports
 the *tail's* status — a suite can fail and the pipeline still succeed. That is
