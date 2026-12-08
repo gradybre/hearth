@@ -84,6 +84,125 @@ void main() {
       );
     });
 
+    test('a short saved name is not a substring licence', () {
+      // `needle.contains(name)` is why these were shown. It is a *character*
+      // test, so every short food in the library surfaced for any longer word
+      // that happened to contain its letters: "Tea" for steak, "Ham" for
+      // graham, "Oat" for goat, "Pin" for spinach. A household that saves
+      // plain one-word staples gets a library that answers almost everything.
+      for (final (String saved, String typed) in <(String, String)>[
+        ('Tea', 'steak'),
+        ('Ham', 'graham cracker'),
+        ('Oat', 'goat cheese'),
+        ('Pin', 'spinach'),
+        ('Ice', 'rice'),
+      ]) {
+        expect(
+          FoodSearch.matches(aFood(saved), FoodFilter(text: typed)),
+          isFalse,
+          reason: '"$saved" is not an answer to "$typed"',
+        );
+      }
+    });
+
+    test('a name that says the words in another order is still found', () {
+      // The other half of the same defect. A `contains` check needs the words
+      // adjacent and in order, so a food saved the way USDA writes one — or
+      // the way anybody writes one on a tired evening — was hidden from the
+      // obvious search for it. `wordCoverage` is what the ingredient picker
+      // already uses, and for exactly this reason.
+      for (final String saved in <String>[
+        'Potato, sweet, raw',
+        'Potatoes (sweet), baked',
+        'Sweet, orange-fleshed potato',
+      ]) {
+        expect(
+          FoodSearch.matches(
+            aFood(saved),
+            const FoodFilter(text: 'sweet potato'),
+          ),
+          isTrue,
+          reason: '"$saved" answers "sweet potato"',
+        );
+      }
+    });
+
+    test('a word that is nowhere in the food rules it out', () {
+      final Food yogurt = aFood('Greek yogurt');
+      expect(
+        FoodSearch.matches(yogurt, const FoodFilter(text: 'greek')),
+        isTrue,
+      );
+      // "cheese" is in neither the name nor the brand, and the saved name is
+      // not wholly inside what was typed either, so neither direction can
+      // claim this food answers the question.
+      expect(
+        FoodSearch.matches(yogurt, const FoodFilter(text: 'greek cheese')),
+        isFalse,
+      );
+      // But a saved name that *is* wholly inside the query still answers it:
+      // that is the reverse direction doing its job, and the reason someone
+      // typing "greek yogurt plain" still finds the plain entry they saved.
+      expect(
+        FoodSearch.matches(
+          yogurt,
+          const FoodFilter(text: 'greek yogurt plain'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('a plural answers a singular and the other way round', () {
+      expect(
+        FoodSearch.matches(aFood('Egg'), const FoodFilter(text: 'eggs')),
+        isTrue,
+      );
+      expect(
+        FoodSearch.matches(
+          aFood('Honeycrisp Apples'),
+          const FoodFilter(text: 'apple'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('a query word may still be part of a longer name word', () {
+      // Deliberate, and the reason the reverse direction needs whole words
+      // while this one does not: "oat" has to find "Oatly".
+      expect(
+        FoodSearch.matches(aFood('Oatly'), const FoodFilter(text: 'oat')),
+        isTrue,
+      );
+    });
+
+    test('one or two letters still narrow the list', () {
+      // Nothing here is long enough to match a word at a time, which is every
+      // search box's first two keystrokes. Substring, forwards only.
+      expect(
+        FoodSearch.matches(aFood('Egg'), const FoodFilter(text: 'eg')),
+        isTrue,
+      );
+      expect(
+        FoodSearch.matches(aFood('Chicken'), const FoodFilter(text: 'eg')),
+        isFalse,
+      );
+    });
+
+    test('a brand answers for its food', () {
+      final Food yogurt = aFood('Greek yogurt', brand: 'Chobani');
+      expect(
+        FoodSearch.matches(yogurt, const FoodFilter(text: 'chobani')),
+        isTrue,
+      );
+      expect(
+        FoodSearch.matches(
+          yogurt,
+          const FoodFilter(text: 'chobani greek yogurt'),
+        ),
+        isTrue,
+      );
+    });
+
     test('source keeps only the chosen ones', () {
       const FoodFilter mine = FoodFilter(
         sources: <FoodSource>{FoodSource.manual},
