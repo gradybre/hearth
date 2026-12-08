@@ -2,7 +2,9 @@
 //
 // Split out of `index.ts` for the same reason as `narrow.ts`: that file calls
 // `Deno.serve` at the top level, so importing it to test the judgement would
-// start a server.
+// start a server. The orchestration lives here too — which pass is allowed to
+// fail, and how the two are merged — because that policy is the part most
+// worth a test and the part `index.ts` cannot offer one for.
 //
 // This exists because FDC's own relevance is not usable as an answer. A search
 // for "sweet potato" returns, in order: two branded packets, then sweet potato
@@ -14,13 +16,22 @@
 // alone and it leads with "Sweet potato leaves, raw" and four jars of baby food.
 //
 // So the ordering has to happen here, and it reads the name the same way
-// `lib/domain/foods/food_relevance.dart` does on the Dart side — the head noun
-// of the clause that says what the thing *is*. That rule is the only one that
-// reads both naming styles correctly: USDA inverts a name onto its head noun
-// ("Peppers, bell, red, raw") while a branded label spells the phrase out in
-// order ("RED BELL PEPPER VEGGIE CHIPS"). Asking the simpler question — does
-// the name contain every word typed — ranks the chips above the pepper, which
-// is the exact complaint `FoodRelevance` was written to answer.
+// `lib/domain/foods/food_relevance.dart` does on the Dart side: the head noun
+// of the clause that says what the thing *is*, then how much of the query the
+// name answers less what it spends saying something else.
+//
+// Both halves are needed, and the first alone is not enough. USDA inverts a
+// name onto its head noun ("Peppers, bell, red, raw") while a branded label
+// spells the phrase out in order ("RED BELL PEPPER VEGGIE CHIPS"), so asking
+// only "does the name contain every word typed" ranks the chips above the
+// pepper — the complaint `FoodRelevance` was written to answer. But the head
+// noun alone gets a whole class of USDA names backwards: USDA writes the cut
+// *after* the comma ("Chicken, broilers or fryers, breast, meat only, raw"),
+// so the head of its first clause is the genus and a query for "chicken
+// breast" reads as a different kind of thing, while the packet "CHICKEN
+// BREAST" reads as the same one. That is why a name answering every word
+// typed, with nothing extra in its kind clause, is admitted to the top tier
+// too, and why closeness of wording orders what is inside a tier.
 //
 // The two implementations are deliberately the same rule in two languages, and
 // have to move together: this one decides which twenty results cross the wire,
@@ -33,11 +44,20 @@ import type { Match } from './narrow.ts';
 /// Foundation is the best data USDA has on a raw ingredient; SR Legacy is the
 /// older standard reference and still the only curated entry for a great many
 /// staples. Branded and Survey are catalogues of products and prepared dishes.
+///
+/// Narrower than the client's `_genericDataTypes` in
+/// `lib/data/adapters/usda_nutrition_source.dart`, which also counts Survey.
+/// Deliberately: Survey is generic enough to prefer over a packet once the
+/// results are in hand, but it is not worth spending a second FDC request on.
 export const CURATED_DATA_TYPES = ['Foundation', 'SR Legacy'];
 
 /// Words shorter than this carry no meaning a match is obliged to honour.
 /// Mirrors `_minimumMatchWordLength` in `lib/domain/text/text_normaliser.dart`.
 const MIN_WORD_LENGTH = 3;
+
+/// How much a name is docked for the share of its kind clause spent on words
+/// nobody asked for. Mirrors `FoodRelevance._surplusWeight`.
+const SURPLUS_WEIGHT = 60;
 
 /// Words that mark what follows as an addition rather than the thing itself,
 /// so "sweet potato with butter" is still a sweet potato.
@@ -111,7 +131,7 @@ export function sameWord(a: string, b: string): boolean {
 /// Whether [name] denotes the same kind of thing [query] asked for.
 ///
 /// False when either side has no head noun to compare — an empty query asks
-/// nothing, and nothing is a worse answer than leaving FDC's order alone.
+/// nothing. On its own this is not the whole test; see [relevanceOf].
 export function sameKind(name: string, query: string): boolean {
   const wanted = headOf(words(query));
   const offered = headOf(kindWords(name));
@@ -119,10 +139,94 @@ export function sameKind(name: string, query: string): boolean {
   return sameWord(wanted, offered);
 }
 
-/// What the function answers with: the kind of thing asked for first, curated
-/// data preferred once that is settled, and FDC's own relevance left to order
-/// everything inside a tier — among four genuine sweet potatoes, nothing here
-/// knows which one somebody wants.
+/// How [name] answers a query already reduced to [terms] by [words].
+///
+/// A port of `FoodRelevance.of`, including the part the first version of this
+/// file dropped: `score`. Without it two names that are both the right kind of
+/// thing are indistinguishable, and a plain russet potato — "potatoes" answers
+/// "potato" — sits level with the sweet potato someone actually typed.
+export function relevanceOf(name: string, terms: string[]): {
+  topTier: boolean;
+  score: number;
+} {
+  if (terms.length === 0) return { topTier: false, score: 0 };
+
+  const whole = words(name);
+  const kind = kindWords(name);
+
+  const answered = terms.filter((term) =>
+    whole.some((word) => sameWord(word, term))
+  ).length;
+  const surplus = kind.filter((word) =>
+    !terms.some((term) => sameWord(word, term))
+  ).length;
+
+  const coverage = (answered * 100) / terms.length;
+  const spent = kind.length === 0 ? 0 : surplus / kind.length;
+
+  const wanted = headOf(terms);
+  const offered = kind.length === 0 ? null : headOf(kind);
+  const headMatches = wanted !== null && offered !== null &&
+    sameWord(wanted, offered);
+
+  return {
+    // A name is the thing asked for when it answers every word typed *and*
+    // either its head noun is the kind asked for or its kind clause claims to
+    // be nothing else.
+    //
+    // Both halves earn their place. Dropping the coverage test lets "Milk,
+    // whole, 3.25% milkfat" head a search for almond milk, because "milk"
+    // answers "milk" and USDA's curated flag then settles it; dropping the
+    // second test gets USDA's inverted cuts backwards; and dropping the
+    // surplus test is what put the veggie chips above the pepper.
+    topTier: coverage === 100 && (headMatches || surplus === 0),
+    score: Math.round(coverage - SURPLUS_WEIGHT * spent),
+  };
+}
+
+/// One FDC request's outcome. A pass that failed is not the same as a pass
+/// that found nothing, and merging the two would hide a dead dataset.
+export type Pass = { ok: true; matches: Match[] } | { ok: false; error: string };
+
+/// The share of a page kept for the unrestricted pass when it has something of
+/// its own to offer.
+///
+/// Spec §5.5 gives USDA its place in the chain as the branded/UPC backstop, so
+/// the curated pass filling every slot would answer a different question than
+/// the one the chain asks. `NutritionLookup` guards the same way between
+/// sources, for the same reason, after Open Food Facts once filled the quota
+/// and USDA was never reached at all.
+const GENERAL_SHARE = 1 / 3;
+
+/// Merge the two passes into the page the client gets.
+///
+/// Returns the error only when *both* passes failed: curated rows already in
+/// hand are the better ones, and throwing them away because the unrestricted
+/// request timed out is the wrong way round.
+export function combinePasses(
+  curated: Pass,
+  general: Pass,
+  query: string,
+  limit: number,
+): { matches: Match[] } | { failed: string } {
+  if (!curated.ok && !general.ok) {
+    return { failed: `${curated.error}; ${general.error}` };
+  }
+
+  return {
+    matches: orderForQuery(
+      curated.ok ? curated.matches : [],
+      general.ok ? general.matches : [],
+      query,
+      limit,
+    ),
+  };
+}
+
+/// What the function answers with: the kind of thing asked for first, then
+/// closeness of wording, then curated data, and FDC's own relevance left to
+/// order everything that is still tied — among four genuine sweet potatoes,
+/// nothing here knows which one somebody wants.
 ///
 /// The two passes overlap by design (the curated query is a slice of the
 /// unrestricted one), so the same food arrives twice and is offered once.
@@ -134,25 +238,85 @@ export function orderForQuery(
   query: string,
   limit: number,
 ): Match[] {
+  const room = Math.max(limit, 0);
+  if (room === 0) return [];
+
   const seen = new Set<number>();
-  const candidates: { match: Match; curated: boolean }[] = [];
+  const candidates: {
+    match: Match;
+    curated: boolean;
+    order: number;
+    topTier: boolean;
+    score: number;
+  }[] = [];
+
+  const terms = words(query);
 
   for (const [matches, fromCurated] of [
     [curated, true] as const,
     [general, false] as const,
   ]) {
     for (const match of matches) {
-      if (seen.has(match.fdc_id)) continue;
-      seen.add(match.fdc_id);
-      candidates.push({ match, curated: fromCurated });
+      // Only a real id identifies a food. `narrow.ts` falls back to 0 for a
+      // missing one and yields NaN for a non-numeric one, and deduping on
+      // either would quietly collapse unrelated foods into one.
+      const identified = Number.isFinite(match.fdc_id) && match.fdc_id > 0;
+      if (identified) {
+        if (seen.has(match.fdc_id)) continue;
+        seen.add(match.fdc_id);
+      }
+      const { topTier, score } = relevanceOf(match.name, terms);
+      candidates.push({
+        match,
+        curated: fromCurated,
+        order: candidates.length,
+        topTier,
+        score,
+      });
     }
   }
 
-  const rank = (c: { match: Match; curated: boolean }): number =>
-    (sameKind(c.match.name, query) ? 0 : 2) + (c.curated ? 0 : 1);
+  // Nothing in the query is long enough to match on, so there is no judgement
+  // to make and FDC's unrestricted relevance is the best answer available —
+  // which is exactly what this function returned before the curated pass
+  // existed. Preferring curated here would reshuffle a page on no evidence.
+  if (terms.length === 0) {
+    const byPass = [
+      ...candidates.filter((c) => !c.curated),
+      ...candidates.filter((c) => c.curated),
+    ];
+    return byPass.slice(0, room).map((c) => c.match);
+  }
 
-  // `sort` is stable, which is what keeps FDC's relevance inside a tier.
-  candidates.sort((a, b) => rank(a) - rank(b));
+  candidates.sort((a, b) => {
+    if (a.topTier !== b.topTier) return a.topTier ? -1 : 1;
+    if (a.score !== b.score) return b.score - a.score;
+    if (a.curated !== b.curated) return a.curated ? -1 : 1;
+    return a.order - b.order;
+  });
 
-  return candidates.slice(0, Math.max(limit, 0)).map((c) => c.match);
+  const reserved = Math.min(
+    Math.floor(room * GENERAL_SHARE),
+    candidates.filter((c) => !c.curated).length,
+  );
+
+  const taken: typeof candidates = [];
+  const held: typeof candidates = [];
+  for (const candidate of candidates) {
+    if (taken.length >= room) break;
+    const curatedTaken = taken.filter((c) => c.curated).length;
+    if (candidate.curated && curatedTaken >= room - reserved) {
+      held.push(candidate);
+      continue;
+    }
+    taken.push(candidate);
+  }
+  // The reservation is a floor for the unrestricted pass, not a hole in the
+  // page: anything it did not claim goes back to the curated rows held above.
+  for (const candidate of held) {
+    if (taken.length >= room) break;
+    taken.push(candidate);
+  }
+
+  return taken.map((c) => c.match);
 }

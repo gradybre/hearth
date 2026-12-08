@@ -114,9 +114,9 @@ void main() {
     //
     // Restricting the query to the curated datasets is not the fix by itself:
     // asked for Foundation and SR Legacy alone, FDC leads with "Sweet potato
-    // leaves, raw" and four jars of baby food. What makes it work is ordering
-    // on the head noun, which is why this asserts on the top of the list and
-    // not merely on the list containing something somewhere.
+    // leaves, raw" and four jars of baby food. What makes it work is reading
+    // the name — which is why every assertion here is about the top of the
+    // list rather than about the list containing something somewhere.
     final List<NutritionMatch> results = await usda.search(
       'sweet potato',
       limit: 20,
@@ -128,16 +128,32 @@ void main() {
       everyElement(contains(RegExp('sweet potato', caseSensitive: false))),
       reason: 'the first results must be sweet potatoes, not tots or pie',
     );
+    // `everyElement`, not `any`: the first version of this asserted that at
+    // least one of the five was not junk, which the pre-fix ordering — two
+    // branded "SWEET POTATO" packets, then tots and bread — satisfied. It
+    // could not fail for the bug it was written to catch.
     expect(
-      results
-          .take(5)
-          .any(
-            (NutritionMatch m) => !RegExp(
-              'leaves|babyfood|baby food|chips|pie|bread|tots',
+      results.take(5).map((NutritionMatch m) => m.food.name),
+      everyElement(
+        isNot(
+          matches(
+            RegExp(
+              'leaves|babyfood|baby food|chips|pie|bread|tots|paste',
               caseSensitive: false,
-            ).hasMatch(m.food.name),
+            ),
           ),
+        ),
+      ),
+      reason: 'nothing made from a sweet potato belongs in the first five',
+    );
+    // And the vegetable itself leads: a branded packet at the top is the
+    // complaint, not the fix. `isGeneric` is the curated side of USDA.
+    expect(
+      results.first.isGeneric,
       isTrue,
+      reason:
+          'a search for an ingredient should lead with the ingredient, '
+          'not with a shop\'s packet of it: got "${results.first.food.name}"',
     );
   }, skip: skip);
 
