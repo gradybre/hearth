@@ -14,6 +14,7 @@
 // this project's USDA quota.
 
 import { type Match, toMatch } from './narrow.ts';
+import { CURATED_DATA_TYPES, orderForQuery } from './rank.ts';
 
 const FDC = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -47,7 +48,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   try {
     const matches = barcode
       ? await byBarcode(barcode, key)
-      : await search(query, limit, key);
+      : await searchText(query, limit, key);
     return json({ matches });
   } catch (error) {
     // Upstream being unreachable is not this function's failure, and the
@@ -64,6 +65,33 @@ async function byBarcode(barcode: string, key: string): Promise<Match[]> {
   const found = await search(barcode, 25, key, 'Branded');
   const exact = found.filter((m) => m.barcode === barcode);
   return exact.length > 0 ? [exact[0]] : [];
+}
+
+/// Text search, in two passes.
+///
+/// The unrestricted pass is the answer FDC would have given on its own. The
+/// curated pass is here because that answer buries the ingredient: a search for
+/// "sweet potato" puts tots, bread, pie and chips above the vegetable, whose
+/// own entries start at position 12. `rank.ts` explains the ordering and why
+/// restricting the query to the curated datasets is not enough by itself.
+///
+/// Two requests per search rather than one. That is the cost, and it is paid
+/// concurrently so the user waits for the slower of the two rather than the sum.
+/// The curated pass is best-effort: if it fails, the search still answers with
+/// what the unrestricted pass found instead of losing both.
+async function searchText(
+  query: string,
+  limit: number,
+  key: string,
+): Promise<Match[]> {
+  const [curated, general] = await Promise.all([
+    search(query, limit, key, CURATED_DATA_TYPES.join(',')).catch(
+      (): Match[] => [],
+    ),
+    search(query, limit, key),
+  ]);
+
+  return orderForQuery(curated, general, query, limit);
 }
 
 async function search(
