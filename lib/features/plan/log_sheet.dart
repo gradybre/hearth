@@ -1309,14 +1309,30 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
           ),
           const SizedBox(height: HearthSpacing.xs),
           if (recipeNutrition != null && selectedRecipe != null) ...<Widget>[
-            if (recipeNutrition.isIncomplete)
-              Text(
-                'Known nutrition · some ingredients are not counted',
-                style: context.text.metadata.copyWith(color: colors.textMuted),
-              ),
-            if (recipeNutrition.ingredients.any(
-              (IngredientMacros i) => i.isResolved,
-            )) ...<Widget>[
+            // One decision, not two. These were independent `if`s — the first
+            // on `isIncomplete`, the second on whether anything resolved — so
+            // a recipe where *every* line is a gap satisfied both and the
+            // sheet printed "Known nutrition · some ingredients are not
+            // counted" directly above "Nutrition unavailable · no ingredients
+            // could be counted", leaving the reader to pick.
+            //
+            // The predicate mirrors `ResolvedEntry.hasKnownNutrition`, and for
+            // the same reason: "no line resolved" is not "nothing is known".
+            // Water and ice are marked no-match-needed, which is a deliberate
+            // exclusion rather than a gap, so `isIncomplete` is false and the
+            // honest total is zero. Counting only resolved lines called that
+            // unavailable — the app disclaiming a recipe it fully understands.
+            if (!recipeNutrition.isIncomplete ||
+                recipeNutrition.ingredients.any(
+                  (IngredientMacros i) => i.isResolved,
+                )) ...<Widget>[
+              if (recipeNutrition.isIncomplete)
+                Text(
+                  'Known nutrition · some ingredients are not counted',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textMuted,
+                  ),
+                ),
               Text(
                 _nutritionBasis(
                   'Per serving',
