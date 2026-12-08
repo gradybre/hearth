@@ -27,6 +27,22 @@ UsdaNutritionSource sourceReturning(Map<String, Object?> payload) {
   return UsdaNutritionSource(client);
 }
 
+/// A function that fails the way the real one does.
+///
+/// `functions.invoke` throws rather than handing back a body for anything
+/// non-2xx, so the missing-key 500 and the 502 the function returns when both
+/// of its FDC passes fail both arrive as an exception.
+UsdaNutritionSource sourceThrowing(Object error) {
+  final _MockClient client = _MockClient();
+  final _MockFunctions functions = _MockFunctions();
+
+  when(() => client.functions).thenReturn(functions);
+  when(() => functions.invoke(any(), body: any(named: 'body')))
+      .thenThrow(error);
+
+  return UsdaNutritionSource(client);
+}
+
 Map<String, Object?> aHit({
   String? servingLabel,
   double servingGrams = 28,
@@ -197,6 +213,95 @@ void main() {
 
         expect(matches.single.food.packSize, isNull, reason: '"$raw"');
       }
+    });
+  });
+
+  group('a function that cannot answer says so', () {
+    // The regression. This returned an empty list, which the library shows as
+    // "Nothing else found. Add it by hand and Hearth will keep it" — for
+    // every food in USDA's catalogue, for as long as the key is missing, with
+    // nothing anywhere saying the source was broken.
+    test('a 500 is not an empty shelf', () {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(
+          status: 500,
+          reasonPhrase: 'Internal Server Error',
+        ),
+      );
+
+      expect(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the 502 from both FDC passes failing is not an empty shelf', () {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(status: 502, reasonPhrase: 'Bad Gateway'),
+      );
+
+      expect(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('an unreachable network is not an empty shelf', () {
+      // What the client throws when the request never left the machine.
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsFetchException(reasonPhrase: 'no route to host'),
+      );
+
+      expect(
+        source.byBarcode('5000157024671'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the reason is carried, and is never the user-facing text', () async {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(
+          status: 500,
+          reasonPhrase: 'Internal Server Error',
+        ),
+      );
+
+      // What a screen shows is the source's own name; `reason` is third-party
+      // text of unknown shape, kept for the console.
+      expect(source.displayName, 'USDA');
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(
+          isA<NutritionSourceUnavailable>().having(
+            (NutritionSourceUnavailable e) => e.reason,
+            'reason',
+            isNotEmpty,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a function that answers with nothing is still an empty shelf',
+      () async {
+        // The distinction has to hold in both directions: a real "no results"
+        // must not start throwing.
+        final UsdaNutritionSource source = sourceReturning(<String, Object?>{
+          'matches': <Object?>[],
+        });
+
+        expect(await source.search('nothing like this exists'), isEmpty);
+      },
+    );
+
+    test('a bad body is read as nothing, not as being unreachable', () async {
+      // The function answered. Mangling its shape is a bug in this file or a
+      // contract change, and either way the source was reachable.
+      final UsdaNutritionSource source = sourceReturning(<String, Object?>{
+        'matches': 'not a list',
+      });
+
+      expect(await source.search('cheddar'), isEmpty);
     });
   });
 }

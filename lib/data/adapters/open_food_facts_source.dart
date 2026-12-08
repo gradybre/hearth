@@ -163,11 +163,21 @@ class OpenFoodFactsSource implements NutritionSource {
 
   Future<void> _fillServing(Map<String, Object?> product) async {
     final String code = '${product['code']}'.trim();
-    final Map<String, Object?>? body = await _get(
-      Uri.https(host, '/api/v2/product/$code.json', <String, String>{
-        'fields': servingFields,
-      }),
-    );
+    final Map<String, Object?>? body;
+    try {
+      body = await _get(
+        Uri.https(host, '/api/v2/product/$code.json', <String, String>{
+          'fields': servingFields,
+        }),
+      );
+    } on NutritionSourceUnavailable {
+      // Swallowed deliberately, and only here. This runs after the search has
+      // already succeeded, so the results are real and the only thing at
+      // stake is a nicer serving label on one of them. Letting it escape
+      // would report the whole source as unreachable on the strength of one
+      // optional follow-up request.
+      return;
+    }
     if (body == null || body['status'] != 1) return;
 
     final Object? full = body['product'];
@@ -177,20 +187,41 @@ class OpenFoodFactsSource implements NutritionSource {
     product['serving_quantity'] = full['serving_quantity'];
   }
 
+  /// The body, or null when the service answered that there is no such thing.
+  ///
+  /// Throws [NutritionSourceUnavailable] for everything else. Being
+  /// unreachable must not stop the chain — standing in a supermarket aisle is
+  /// the worst possible place to be shown a network error — but it is a
+  /// different fact from "no such product", and only the caller can decide
+  /// what to do about the difference.
   Future<Map<String, Object?>?> _get(Uri uri) async {
+    final http.Response response;
     try {
-      final http.Response response = await _client
+      response = await _client
           .get(uri, headers: <String, String>{'User-Agent': _userAgent})
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return null;
-      final Object? decoded = jsonDecode(response.body);
-      return decoded is Map<String, Object?> ? decoded : null;
-    } on Object {
-      // A source being unreachable is not a failure of the lookup — the chain
-      // moves on. Standing in a supermarket aisle is the worst possible place
-      // to be shown a network error.
-      return null;
+    } on Object catch (error) {
+      throw NutritionSourceUnavailable('$error');
     }
+
+    // The only status that is an answer rather than a failure: this host says
+    // 404 for a barcode it has never seen, which is the manual-entry path.
+    // A 429 or a 503 says nothing at all about the food.
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw NutritionSourceUnavailable('HTTP ${response.statusCode}');
+    }
+
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on Object catch (error) {
+      throw NutritionSourceUnavailable('unreadable body: $error');
+    }
+    if (decoded is! Map<String, Object?>) {
+      throw const NutritionSourceUnavailable('body was not an object');
+    }
+    return decoded;
   }
 
   /// Builds a food from one product, or null when there is not enough to be

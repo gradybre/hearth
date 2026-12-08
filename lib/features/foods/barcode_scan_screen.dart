@@ -16,6 +16,7 @@ import '../../data/adapters/label_reader.dart';
 import '../../data/adapters/nutrition_source.dart';
 import '../../domain/foods/produce_plu.dart';
 import '../../domain/models/food.dart';
+import '../../domain/text/list_prose.dart';
 import 'barcode_lookup_controller.dart';
 import 'external_food_results.dart';
 import 'food_capture_guard.dart';
@@ -798,6 +799,27 @@ class _ResultPanel extends ConsumerWidget {
             secondaryLabel: 'Try again',
             onSecondary: onRetry,
           ),
+          BarcodeUnreachable(
+            :final String barcode,
+            :final List<String> unreachable,
+          ) =>
+            _Message(
+              icon: Icons.cloud_off_outlined,
+              title:
+                  'Could not reach '
+                  '${unreachable.isEmpty ? 'the food databases' : joinWithAnd(unreachable)}',
+              detail:
+                  'So this is not a "nobody has it" — nobody was asked. Try '
+                  'again in a moment. If you add $barcode by hand now, that '
+                  'is the answer Hearth keeps for it.',
+              // Retry leads and manual entry follows, the reverse of
+              // [BarcodeMissing]: here trying again is likely to work, and
+              // typing it in is the move that is hard to take back.
+              actionLabel: 'Try again',
+              onAction: onRetry,
+              secondaryLabel: 'Add it by hand',
+              onSecondary: () => _addByHand(context, barcode),
+            ),
           ProduceFound(:final ProduceItem produce) => _Produce(
             produce: produce,
             pickFood: pickFood,

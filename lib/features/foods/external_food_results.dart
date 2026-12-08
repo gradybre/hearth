@@ -8,6 +8,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/nutrition_source.dart';
 import '../../domain/format/serving_format.dart';
 import '../../domain/models/food.dart';
+import '../../domain/text/list_prose.dart';
 import 'food_draft.dart';
 import 'food_search_controller.dart';
 import 'ingredient_food_capture.dart';
@@ -76,17 +77,30 @@ class ExternalFoodResults extends ConsumerWidget {
       FoodSearchResults(
         :final List<NutritionMatch> matches,
         :final bool hasMore,
+        :final List<String> unreachable,
       ) =>
         matches.isEmpty
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: HearthSpacing.lg),
-                child: Text(
-                  'Nothing else found. Add it by hand and Hearth will keep it.',
-                  style: context.text.metadata.copyWith(
-                    color: colors.textMuted,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+                child: unreachable.isEmpty
+                    ? Text(
+                        'Nothing else found. Add it by hand and Hearth will '
+                        'keep it.',
+                        style: context.text.metadata.copyWith(
+                          color: colors.textMuted,
+                        ),
+                        textAlign: TextAlign.center,
+                      )
+                    // Not "nothing found": nobody looked. Saying otherwise
+                    // sends the user to type in a food that is sitting in a
+                    // database that happened to be down.
+                    : _SourcesUnreachable(
+                        names: unreachable,
+                        message:
+                            'so this is not the whole story. Try again in a '
+                            'moment, or add it by hand and Hearth will keep '
+                            'it.',
+                      ),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,6 +117,17 @@ class ExternalFoodResults extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  // Above the results, not below them: a page of branded
+                  // products with USDA unreachable is missing precisely the
+                  // plain ingredients, and looks complete.
+                  if (unreachable.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+                      child: _SourcesUnreachable(
+                        names: unreachable,
+                        message: 'so some foods may be missing.',
+                      ),
+                    ),
                   for (final NutritionMatch match in matches)
                     Padding(
                       padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
@@ -122,6 +147,56 @@ class ExternalFoodResults extends ConsumerWidget {
                 ],
               ),
     };
+  }
+}
+
+/// Says which sources could not be asked, and never with colour alone (§6.3).
+///
+/// The sources are named rather than counted. "A source was unavailable" is
+/// not actionable; "could not reach USDA" tells the user both that the plain
+/// ingredients are missing and that trying again is worth it.
+class _SourcesUnreachable extends StatelessWidget {
+  const _SourcesUnreachable({required this.names, required this.message});
+
+  final List<String> names;
+
+  /// The clause after the names, which differs between a page with results
+  /// and a page with none.
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final String sentence = 'Could not reach ${joinWithAnd(names)}, $message';
+
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // The icon carries the meaning with the words, so the state does not
+          // depend on being able to tell this text from the muted text above
+          // it. Sized against the text so it keeps pace with dynamic type.
+          Padding(
+            padding: const EdgeInsets.only(top: HearthSpacing.xxs),
+            child: Icon(
+              Icons.cloud_off_outlined,
+              size: MediaQuery.textScalerOf(context).scale(14),
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.sm),
+          Expanded(
+            child: Text(
+              sentence,
+              style: context.text.metadata.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

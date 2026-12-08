@@ -31,6 +31,24 @@ class StubSource implements NutritionSource {
       const <NutritionMatch>[];
 }
 
+/// A source that cannot be reached at all.
+class DownSource implements NutritionSource {
+  DownSource(this.name);
+
+  final String name;
+
+  @override
+  String get displayName => name;
+
+  @override
+  Future<NutritionMatch?> byBarcode(String barcode) async =>
+      throw const NutritionSourceUnavailable('down');
+
+  @override
+  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async =>
+      throw const NutritionSourceUnavailable('down');
+}
+
 NutritionMatch aMatch(String name, {double confidence = 1}) => NutritionMatch(
   food: Food(
     id: 'f',
@@ -234,6 +252,68 @@ void main() {
       controller.reset();
 
       expect(container.read(barcodeLookupProvider), isA<BarcodeIdle>());
+    });
+  });
+
+  group('a barcode nobody could answer for', () {
+    test('is not a miss, because a miss offers manual entry', () async {
+      // The costly form of the empty-shelf bug. A scan saved against a
+      // barcode becomes this household's answer for that product for good, so
+      // a lookup that never happened must not invite one to be typed in.
+      final ProviderContainer container = containerWith(
+        NutritionLookup(<NutritionSource>[
+          StubSource(const <String, NutritionMatch>{}, name: 'Your library'),
+          DownSource('USDA'),
+        ]),
+      );
+
+      await container
+          .read(barcodeLookupProvider.notifier)
+          .lookUp('5000157024671');
+
+      final BarcodeLookupState state = container.read(barcodeLookupProvider);
+      expect(state, isA<BarcodeUnreachable>());
+      final BarcodeUnreachable unreachable = state as BarcodeUnreachable;
+      expect(unreachable.barcode, '5000157024671');
+      expect(unreachable.unreachable, <String>['USDA']);
+    });
+
+    test('a hit still wins, even with another source down', () async {
+      // The answer is in hand; the source that failed could only have been
+      // overruled by it.
+      final ProviderContainer container = containerWith(
+        NutritionLookup(<NutritionSource>[
+          DownSource('Open Food Facts'),
+          StubSource(<String, NutritionMatch>{
+            '5000157024671': aMatch('Baked beans'),
+          }, name: 'USDA'),
+        ]),
+      );
+
+      await container
+          .read(barcodeLookupProvider.notifier)
+          .lookUp('5000157024671');
+
+      final BarcodeLookupState state = container.read(barcodeLookupProvider);
+      expect(state, isA<BarcodeFound>());
+      expect((state as BarcodeFound).match.food.name, 'Baked beans');
+    });
+
+    test('everybody answering no is still a miss', () async {
+      // The other direction: an ordinary unknown barcode must keep offering
+      // the manual-entry path §5.5 asks for.
+      final ProviderContainer container = containerWith(
+        NutritionLookup(<NutritionSource>[
+          StubSource(const <String, NutritionMatch>{}, name: 'Your library'),
+          StubSource(const <String, NutritionMatch>{}, name: 'USDA'),
+        ]),
+      );
+
+      await container
+          .read(barcodeLookupProvider.notifier)
+          .lookUp('5000157024671');
+
+      expect(container.read(barcodeLookupProvider), isA<BarcodeMissing>());
     });
   });
 }

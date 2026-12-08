@@ -123,24 +123,67 @@ void main() {
       expect(await off.byBarcode('0000000000000'), isNull);
     });
 
-    test('an unreachable source is a miss too', () async {
-      // Standing in a supermarket aisle is the worst place to meet a network
-      // error, so the chain simply moves on.
+    test(
+      '404 is a miss: this host says that for a code it has never seen',
+      () async {
+        final OpenFoodFactsSource off = sourceReturning(
+          <String, Object?>{},
+          status: 404,
+        );
+
+        expect(await off.byBarcode('0000000000000'), isNull);
+      },
+    );
+
+    // These two said `isNull` — a miss — until the empty-shelf bug was fixed.
+    // The chain still moves on either way, because standing in a supermarket
+    // aisle is the worst place to meet a network error; what changed is that
+    // it now knows it moved on without an answer, instead of recording a
+    // "nobody has heard of this" that nobody established.
+    test('an unreachable source is not a miss', () async {
       final OpenFoodFactsSource off = OpenFoodFactsSource(
         client: MockClient(
           (http.Request request) async => throw const SocketExceptionStub(),
         ),
       );
 
-      expect(await off.byBarcode('5000157024671'), isNull);
+      expect(
+        off.byBarcode('5000157024671'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
     });
 
-    test('so is a server error', () async {
+    test('nor is a server error', () async {
+      // A 503 says nothing whatsoever about the food.
       final OpenFoodFactsSource off = sourceReturning(
         <String, Object?>{},
         status: 503,
       );
-      expect(await off.byBarcode('5000157024671'), isNull);
+
+      expect(
+        off.byBarcode('5000157024671'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('nor is being rate-limited', () async {
+      final OpenFoodFactsSource off = sourceReturning(
+        <String, Object?>{},
+        status: 429,
+      );
+
+      expect(off.search('beans'), throwsA(isA<NutritionSourceUnavailable>()));
+    });
+
+    test('status 0 stays a miss: the host answered', () async {
+      // The distinction has to hold in both directions. A real "no such
+      // product" must not start reporting itself as a failure, or every
+      // unknown barcode would offer a retry that can never help.
+      final OpenFoodFactsSource off = sourceReturning(<String, Object?>{
+        'status': 0,
+      });
+
+      expect(await off.byBarcode('0000000000000'), isNull);
     });
 
     test('an empty barcode is never sent anywhere', () async {
@@ -582,6 +625,11 @@ void hydrationTests() {
 
     test('a product that will not answer keeps the reference', () async {
       // Best-effort: nothing here can fail a search that already succeeded.
+      //
+      // This is the one place a 503 is swallowed rather than reported as the
+      // source being unreachable, and it is deliberate: the hits are already
+      // in hand and only a nicer serving label is at stake. Letting it escape
+      // would call the whole source unreachable over an optional follow-up.
       final OpenFoodFactsSource off = splitSource(
         hits: <Map<String, Object?>>[product(code: '111')],
         servingsByCode: const <String, String?>{},

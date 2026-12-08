@@ -178,9 +178,15 @@ class MatchReviewController extends Notifier<MatchReviewState> {
     // rate-limit us, and the progress count is honest this way.
     for (int i = 0; i < wanted.length; i++) {
       final ParsedIngredient ingredient = wanted[i].first;
-      final List<NutritionMatch> found = await ref
-          .read(nutritionLookupProvider)
-          .search(ingredient.name, limit: 8);
+      // Only the matches. A source being down means fewer candidates for this
+      // ingredient, which this screen already handles — every ingredient it
+      // cannot match is shown unmatched for the user to resolve by hand, so
+      // the gap is visible here without a message of its own.
+      final List<NutritionMatch> found =
+          (await ref
+                  .read(nutritionLookupProvider)
+                  .search(ingredient.name, limit: 8))
+              .matches;
 
       if (_run != run) return;
 

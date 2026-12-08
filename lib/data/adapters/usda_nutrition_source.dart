@@ -49,29 +49,36 @@ class UsdaNutritionSource implements NutritionSource {
   }
 
   Future<List<NutritionMatch>> _invoke(Map<String, Object?> body) async {
+    // Only the call itself. A function that answers and is then misread is a
+    // bug in this file, and wrapping the parsing in the same catch is how
+    // such a bug comes out looking like an empty shelf for ever.
+    final FunctionResponse response;
     try {
-      final FunctionResponse response = await _client.functions.invoke(
-        functionName,
-        body: body,
-      );
-
-      final Object? data = response.data;
-      if (data is! Map) return const <NutritionMatch>[];
-
-      final Object? matches = data['matches'];
-      if (matches is! List) return const <NutritionMatch>[];
-
-      return <NutritionMatch>[
-        for (final Object? raw in matches)
-          if (raw is Map)
-            if (_toMatch(raw) case final NutritionMatch m) m,
-      ];
-    } on Object {
-      // A source being unreachable is a miss, not a failure: the chain moves
-      // on, and standing in a supermarket aisle is the worst possible place
-      // to be shown a network error.
-      return const <NutritionMatch>[];
+      response = await _client.functions.invoke(functionName, body: body);
+    } on Object catch (error) {
+      // Being unreachable must not stop the chain — standing in a supermarket
+      // aisle is the worst possible place to be shown a network error — but it
+      // is not the same thing as this food not existing, and the caller is the
+      // one that gets to decide what to do about the difference.
+      //
+      // Anything non-2xx arrives here too: `invoke` throws
+      // `FunctionsHttpException` rather than handing back a body. That covers
+      // the missing-API-key 500 and the 502 the function returns when both of
+      // its FDC passes fail.
+      throw NutritionSourceUnavailable('$error');
     }
+
+    final Object? data = response.data;
+    if (data is! Map) return const <NutritionMatch>[];
+
+    final Object? matches = data['matches'];
+    if (matches is! List) return const <NutritionMatch>[];
+
+    return <NutritionMatch>[
+      for (final Object? raw in matches)
+        if (raw is Map)
+          if (_toMatch(raw) case final NutritionMatch m) m,
+    ];
   }
 
   NutritionMatch? _toMatch(Map<Object?, Object?> json) {
