@@ -8,6 +8,8 @@ import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/label_reader.dart';
 import 'food_draft.dart';
 import 'read_label_sheet.dart';
+import '../plan/logging_intent.dart';
+import 'ingredient_food_capture.dart';
 
 /// The ways a food can come into the library (spec §5.5, review §6.2.6).
 ///
@@ -33,6 +35,7 @@ import 'read_label_sheet.dart';
 Future<void> showAddFoodSheet(
   BuildContext context, {
   required ValueChanged<String> onSaved,
+  LoggingIntent? intent,
 }) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
@@ -41,11 +44,20 @@ Future<void> showAddFoodSheet(
   // every row closes the sheet before it navigates, and the builder's context
   // is dead the moment it does. Reading a label opens a second sheet from it,
   // which a defunct element cannot do.
-  builder: (BuildContext _) => _AddFoodSheet(host: context, onSaved: onSaved),
+  builder: (BuildContext _) =>
+      _AddFoodSheet(host: context, onSaved: onSaved, intent: intent),
 );
 
 class _AddFoodSheet extends ConsumerWidget {
-  const _AddFoodSheet({required this.host, required this.onSaved});
+  const _AddFoodSheet({required this.host, required this.onSaved, this.intent});
+
+  /// The meal this food is being added to, when the sheet was opened from one
+  /// (spec §5.2, S01–S05).
+  ///
+  /// Every way in carries it, because every way in ends at the same editor
+  /// and the editor is what finishes the meal. A barcode scan that loses the
+  /// meal is no better than a typed entry that loses it.
+  final LoggingIntent? intent;
 
   /// The screen underneath, which outlives this sheet.
   final BuildContext host;
@@ -89,7 +101,7 @@ class _AddFoodSheet extends ConsumerWidget {
               label: 'Scan a barcode',
               blurb: 'The fastest way in for anything with a packet.',
               icon: Icons.qr_code_scanner,
-              onChosen: () => host.push<String>('/food/scan'),
+              onChosen: () => host.push<String>('/food/scan', extra: intent),
               onSaved: onSaved,
             ),
             // Hidden rather than disabled when the build has no label reader:
@@ -101,7 +113,7 @@ class _AddFoodSheet extends ConsumerWidget {
                 label: 'Read a label',
                 blurb: 'Photograph the panel on the back of the packet.',
                 icon: Icons.document_scanner_outlined,
-                onChosen: () => _readLabel(host),
+                onChosen: () => _readLabel(host, intent),
                 onSaved: onSaved,
               ),
             _Way(
@@ -112,7 +124,7 @@ class _AddFoodSheet extends ConsumerWidget {
               // the biggest threat to the success bar.
               blurb: 'The deli counter, the bulk bins, your own cooking.',
               icon: Icons.edit_outlined,
-              onChosen: () => host.push<String>('/food/new'),
+              onChosen: () => host.push<String>('/food/new', extra: intent),
               onSaved: onSaved,
             ),
           ],
@@ -125,12 +137,22 @@ class _AddFoodSheet extends ConsumerWidget {
   ///
   /// Straight to the editor, like every other route into the library: nothing
   /// a camera produced is saved without being looked at (CLAUDE.md rule 4).
-  static Future<String?> _readLabel(BuildContext host) async {
+  static Future<String?> _readLabel(
+    BuildContext host,
+    LoggingIntent? intent,
+  ) async {
     final LabelReading? reading = await showReadLabelSheet(host);
     if (reading == null || !host.mounted) return null;
     return host.push<String>(
       '/food/new',
-      extra: FoodDraft.blank().withLabel(reading),
+      // Both, when there is a meal: the reading to review and the meal to
+      // land in. The wrapped extra is what can carry two things.
+      extra: intent == null
+          ? FoodDraft.blank().withLabel(reading)
+          : IngredientFoodRouteExtra(
+              draft: FoodDraft.blank().withLabel(reading),
+              intent: intent,
+            ),
     );
   }
 }

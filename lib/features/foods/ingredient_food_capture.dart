@@ -77,10 +77,25 @@ class IngredientFoodRouteExtra {
     _ => null,
   };
 
-  static Widget wrapRoute(Object? extra, Widget child) =>
-      extra is IngredientFoodRouteExtra && extra.capture != null
-      ? IngredientFoodCaptureScope(capture: extra.capture!, child: child)
-      : child;
+  /// Puts whatever the extra carries in scope for the screen it wraps, and
+  /// for anything that screen pushes.
+  ///
+  /// Both scopes, independently: a barcode scan opened from a meal has an
+  /// intent and no capture, and one opened from a recipe line has a capture
+  /// and no intent.
+  static Widget wrapRoute(Object? extra, Widget child) {
+    Widget wrapped = child;
+    if (intentFrom(extra) case final LoggingIntent intent) {
+      wrapped = LoggingIntentScope(intent: intent, child: wrapped);
+    }
+    if (extra is IngredientFoodRouteExtra && extra.capture != null) {
+      wrapped = IngredientFoodCaptureScope(
+        capture: extra.capture!,
+        child: wrapped,
+      );
+    }
+    return wrapped;
+  }
 }
 
 class IngredientFoodCaptureScope extends InheritedWidget {
@@ -98,12 +113,21 @@ class IngredientFoodCaptureScope extends InheritedWidget {
 
   /// Carry context through a nested capture, preserving legacy payloads for
   /// every standalone food route.
+  /// The extra for a push out of [context], carrying everything that screen
+  /// was given.
+  ///
+  /// [intent] defaults to whatever is in scope, so a screen pushing onward
+  /// does not have to know a meal is involved. That is the point: food
+  /// creation runs three or four screens deep, and an intent threaded by hand
+  /// is an intent one of those screens can forget — silently, because the
+  /// food still saves and only the meal goes missing.
   static Object? routeExtra(
     BuildContext context, {
     FoodDraft? draft,
     LabelReading? label,
     LoggingIntent? intent,
   }) {
+    intent ??= LoggingIntentScope.of(context);
     final capture = of(context);
     // One thing and no capture goes bare, exactly as it always did, so every
     // existing caller and every test that reads a bare extra is unaffected.

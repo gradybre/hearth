@@ -32,6 +32,7 @@ import '../foods/food_search_controller.dart';
 import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
 import 'logging_intent.dart';
+import '../foods/add_food_sheet.dart';
 
 String _nutritionBasis(
   String basis,
@@ -1053,6 +1054,42 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     }
   }
 
+  /// The three ways to make a food that is nowhere yet, from inside the meal
+  /// (spec §5.2, S01–S05).
+  ///
+  /// Until this, the only way a new food could enter from here was an
+  /// Open Food Facts or USDA search result. A food that is in neither — the
+  /// deli counter, the bulk bins, your own cooking, which is exactly what
+  /// §5.5 says manual entry exists for — could not be logged from a meal at
+  /// all. You left the meal, went to Foods, made it, came back, and searched
+  /// for it.
+  ///
+  /// Deliberately **not** carrying a `LoggingIntent`: this sheet stays in the
+  /// navigator beneath whatever the add-food sheet pushes, so `onSaved` brings
+  /// the food back here and the portion is chosen in the sheet that is already
+  /// open. Passing an intent as well would have the editor open a *second*
+  /// log sheet on top of this one — two portion steps for one meal. The intent
+  /// is the contract for callers that cannot stay; this one can.
+  Widget _addFoodFromHere(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      top: HearthSpacing.md,
+      bottom: HearthSpacing.lg,
+    ),
+    child: OutlinedButton.icon(
+      key: const Key('log-add-new-food'),
+      onPressed: _busy
+          ? null
+          : () => showAddFoodSheet(context, onSaved: _useSavedFood),
+      icon: const Icon(Icons.add),
+      label: const Text('Add a food that is not here'),
+      style: OutlinedButton.styleFrom(
+        // §6.3's kitchen target: this is reached mid-shop and mid-cook, with
+        // the phone in one hand.
+        minimumSize: const Size.fromHeight(HearthTouch.minTarget),
+      ),
+    ),
+  );
+
   /// Uses a food that was just saved from a wider search, or the one
   /// [_LogSheet.initialFoodId] opened this sheet on.
   ///
@@ -1919,6 +1956,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
             ),
           if (_scope != PlanRefType.recipe)
             ExternalFoodResults(query: _search.text, onSaved: _useSavedFood),
+          if (_scope != PlanRefType.recipe) _addFoodFromHere(context),
         ],
       ),
     );
