@@ -156,9 +156,12 @@ their Dart counterparts. `flutter analyze lib/ test/` clean.
 | Create from a meal | The log sheet offers the three ways in | **Done** |
 | S06 focused editor | Task first, settings folded, two-column nutrients | **Done** |
 | S07 serving & package | Its own screen, with the preferred-serving choice | **Done** |
-| S08/S09/S34 | Visible validation, package review at save | To do |
-| S23 | Portion-first food detail | To do |
-| S32/S35 | Valid serving with an unfinished package; multipacks | To do |
+| S34 | Save asks about an unreviewed package | **Done** |
+| S32 | Save without it; the typing is kept | **Done** |
+| S09 | A package and serving that disagree | **Done** |
+| S23 | Portion-first food detail | **Done** |
+| S08 | Visible validation | **Done in phase 1** |
+| S35 | Multipacks | **Not built** — see below |
 
 ### The return contract
 
@@ -200,3 +203,76 @@ way I could not explain, so it is out rather than in-and-mysterious.
 **Verified:** 6676 green, 461 suites loaded, suite-coverage audit clean.
 `flutter analyze` clean but for one import that predates this work.
 Screens rendered into `implemented/`.
+
+
+### Save stopped being a wall
+
+F01 found Save setting a flag and nothing else: the explanation was real and
+it sat below the fold on a form long enough that nobody would find it. The
+only visible event was a button that did nothing.
+
+Save asks now, and every answer goes somewhere. An unconfirmed relationship
+gets the conversion stated in facts — one package, one label serving,
+servings per package, and the figure for the *whole package*. That last one
+is the argument for the screen: "about 3.5 servings per package" is not a
+claim anybody can check, and "about 385 calories in the can" is, because it
+is wrong by a factor of ten if a serving went in as grams instead of ounces.
+
+Declining costs nothing but the conversion. Nothing is cleared — `toFood`
+already refuses to write an unconfirmed relationship, so the pack size is
+saved either way, and the half-finished entry is kept as a draft against the
+food that now exists. Clearing the fields, which is what I wrote first,
+would have made "not now" and "never" the same answer.
+
+A **preparation conflict** (R9: a "drained" panel against a net weight that
+includes the liquid) gets the same screen's third form. That save used to go
+through silently. Nothing wrong was stored — the relationship was simply
+dropped — but nothing was said either, and the whole-package figure is
+withheld here, because it is computed through the relationship being
+disputed and would invite belief.
+
+The other end: the portion step now says why there is no "1 can" on offer.
+An absent option explains nothing.
+
+### What the detail screen was not telling you
+
+It stated one serving and stopped. A food is bought as a can, cooked by the
+cup and weighed in grams, and checking any of those meant opening the
+editor — where the figures are fields, so every glance sat one slip from an
+edit. It reads any portion now, from the same list the log sheet offers.
+
+Two claims kept apart, which was most of that work: "current default
+serving" names the baseline the stored portions count, and must not follow
+the dropdown onto a reading of millilitres; and the label serving stays on
+screen whatever is shown, because R12 is that a reading never becomes its
+own source.
+
+### Sweep coverage, which was quietly missing
+
+`food_editor_screen.dart` was written down in `notSweptYet` for its
+duplicate warning. That list is per *file*, so the two screens S06 split the
+editor into would have shipped unwalked behind somebody else's reason —
+the exact failure that entry's own note warns about, in its own words. Both
+are swept now at 1x and 3x; the entry is gone and the fact it carried is
+kept beside them.
+
+The sweep found two things in the screen I had just written: the facts were
+right-aligned at both ends, so every label sat where nothing scans it; and
+at three times the text the pinned footer left about two lines for the
+conversion it was asking about.
+
+### Not built, and why
+
+- **S35 multipacks.** Phase 2a built the whole equivalence model — package
+  to mass, volume to volume, named counts, multipacks — and **no screen uses
+  any of it yet**. S07 still speaks version 1's single shape. S35 is a new
+  screen with its own draft state, validation and portion-list integration;
+  it is the largest single thing left in this phase and it is not started.
+- **Brand and Store** stay side by side at three times the text. A reflowing
+  two-up broke the Walmart round-trip in a way I could not explain.
+- **S09's journey end to end** is covered by unit tests on the state and a
+  render of the screen. Reaching it in a widget test needs a label read the
+  harness has no reader for.
+
+**Verified:** 6714 green, 466 suites loaded, suite-coverage audit clean.
+`flutter analyze` clean but for one import that predates this work.
