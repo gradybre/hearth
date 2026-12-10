@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/a11y/accessibility.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
@@ -225,49 +226,18 @@ class _ServingRowState extends State<ServingRow> {
               ],
             ),
             const SizedBox(height: HearthSpacing.md),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: LabelledField(
-                    label: 'kcal',
-                    value: serving.kcal,
-                    keyboardType: decimalKeyboard,
-                    onChanged: (String v) =>
-                        onChanged(serving.copyWith(kcal: v)),
-                  ),
-                ),
-                const SizedBox(width: HearthSpacing.sm),
-                Expanded(
-                  child: LabelledField(
-                    label: 'Protein',
-                    value: serving.protein,
-                    keyboardType: decimalKeyboard,
-                    onChanged: (String v) =>
-                        onChanged(serving.copyWith(protein: v)),
-                  ),
-                ),
-                const SizedBox(width: HearthSpacing.sm),
-                Expanded(
-                  child: LabelledField(
-                    label: 'Carbs',
-                    value: serving.carbs,
-                    keyboardType: decimalKeyboard,
-                    onChanged: (String v) =>
-                        onChanged(serving.copyWith(carbs: v)),
-                  ),
-                ),
-                const SizedBox(width: HearthSpacing.sm),
-                Expanded(
-                  child: LabelledField(
-                    label: 'Fat',
-                    value: serving.fat,
-                    keyboardType: decimalKeyboard,
-                    onChanged: (String v) =>
-                        onChanged(serving.copyWith(fat: v)),
-                  ),
-                ),
-              ],
-            ),
+            // Two across, not four (F18, S06).
+            //
+            // Four fitted at ordinary text and stopped fitting well before
+            // the accessibility sizes: "Protein" over a box three characters
+            // wide is a label you read by guessing. Two columns give every
+            // figure room for its label and a three-digit value, and past
+            // the reflow threshold they become one column rather than four
+            // slivers.
+            ..._NutrientGrid(
+              serving: serving,
+              onChanged: onChanged,
+            ).rows(context),
             if (_minorOpen) ...<Widget>[
               const SizedBox(height: HearthSpacing.md),
               // Their own rows rather than beside the four: seven fields
@@ -314,5 +284,72 @@ class _ServingRowState extends State<ServingRow> {
         ),
       ),
     );
+  }
+}
+
+/// The four major nutrients, laid out so each has room for its label.
+///
+/// A helper rather than a widget so the rows sit directly in the row's own
+/// Column: wrapping them would add a layout boundary between the fields and
+/// the card that holds them, and the spacing between them is the card's to
+/// decide.
+class _NutrientGrid {
+  const _NutrientGrid({required this.serving, required this.onChanged});
+
+  final ServingDraft serving;
+  final ValueChanged<ServingDraft> onChanged;
+
+  List<Widget> rows(BuildContext context) {
+    final List<Widget> fields = <Widget>[
+      LabelledField(
+        label: 'kcal',
+        value: serving.kcal,
+        keyboardType: decimalKeyboard,
+        onChanged: (String v) => onChanged(serving.copyWith(kcal: v)),
+      ),
+      LabelledField(
+        label: 'Protein',
+        value: serving.protein,
+        keyboardType: decimalKeyboard,
+        onChanged: (String v) => onChanged(serving.copyWith(protein: v)),
+      ),
+      LabelledField(
+        label: 'Carbs',
+        value: serving.carbs,
+        keyboardType: decimalKeyboard,
+        onChanged: (String v) => onChanged(serving.copyWith(carbs: v)),
+      ),
+      LabelledField(
+        label: 'Fat',
+        value: serving.fat,
+        keyboardType: decimalKeyboard,
+        onChanged: (String v) => onChanged(serving.copyWith(fat: v)),
+      ),
+    ];
+
+    // One column past the reflow threshold (§6.3). Half a 320-point phone at
+    // three times the text is not a column, it is a sliver.
+    if (A11y.scaleOf(context) >= A11y.reflowThreshold) {
+      return <Widget>[
+        for (int i = 0; i < fields.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: HearthSpacing.sm),
+          fields[i],
+        ],
+      ];
+    }
+
+    return <Widget>[
+      for (int i = 0; i < fields.length; i += 2) ...<Widget>[
+        if (i > 0) const SizedBox(height: HearthSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: fields[i]),
+            const SizedBox(width: HearthSpacing.sm),
+            Expanded(child: fields[i + 1]),
+          ],
+        ),
+      ],
+    ];
   }
 }

@@ -886,6 +886,45 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
     return DateFormat('EEEE, MMM d').format(day);
   }
 
+  /// The brand, or the restaurant, which is the same string under a
+  /// different word: a food from Chipotle is branded Chipotle, and that one
+  /// string is what groups a menu together. Only the label changes, so
+  /// nothing has to be re-typed when the switch is flipped.
+  Widget _brandField() => LabelledField(
+    label: _isRestaurant ? 'Restaurant' : 'Brand',
+    fieldKey: _restaurantKey,
+    focusNode: _restaurantFocus,
+    value: _draft.brand,
+    hint: _isRestaurant ? 'Chipotle' : null,
+    errorText: _showErrors ? _restaurantError : null,
+    textCapitalization: TextCapitalization.words,
+    onChanged: (String v) => setState(() => _draft = _draft.copyWith(brand: v)),
+  );
+
+  /// Where it sits on their menu, or which shop it comes from. Never both:
+  /// you do not buy a burrito bowl's chicken at Costco.
+  ///
+  /// A menu section is optional — an unsectioned item is listed last on the
+  /// builder, not hidden — and it exists so a restaurant's menu can be laid
+  /// out the way they lay it out rather than A to Z (spec §5.2).
+  Widget _menuOrStoreField() => _isRestaurant
+      ? LabelledField(
+          label: 'Menu section',
+          value: _draft.menuGroup,
+          hint: 'Proteins',
+          textCapitalization: TextCapitalization.words,
+          onChanged: (String v) =>
+              setState(() => _draft = _draft.copyWith(menuGroup: v)),
+        )
+      : LabelledField(
+          label: 'Store',
+          value: _draft.storeTag,
+          hint: 'Costco',
+          textCapitalization: TextCapitalization.words,
+          onChanged: (String v) =>
+              setState(() => _draft = _draft.copyWith(storeTag: v)),
+        );
+
   Widget _form(BuildContext context) {
     // Hooked to the rebuild rather than to each mutation: every change here
     // goes through `setState`, so this fires once per change with no call
@@ -1003,55 +1042,11 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
                       setState(() => _draft = _draft.copyWith(name: v)),
                 ),
                 const SizedBox(height: HearthSpacing.lg),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: LabelledField(
-                        // The restaurant *is* the brand — a food from Chipotle is
-                        // branded Chipotle, and that one string is what groups a
-                        // menu together. Only the label changes, so nothing has to
-                        // be re-typed when the switch below is flipped.
-                        label: _isRestaurant ? 'Restaurant' : 'Brand',
-                        fieldKey: _restaurantKey,
-                        focusNode: _restaurantFocus,
-                        value: _draft.brand,
-                        hint: _isRestaurant ? 'Chipotle' : null,
-                        errorText: _showErrors ? _restaurantError : null,
-                        textCapitalization: TextCapitalization.words,
-                        onChanged: (String v) =>
-                            setState(() => _draft = _draft.copyWith(brand: v)),
-                      ),
-                    ),
-                    const SizedBox(width: HearthSpacing.md),
-                    Expanded(
-                      child: _isRestaurant
-                          // Where it sits on their menu, so the builder can lay it
-                          // out the way they do rather than A to Z (spec §5.2).
-                          // Optional: an unsectioned item is listed last, not
-                          // hidden.
-                          ? LabelledField(
-                              label: 'Menu section',
-                              value: _draft.menuGroup,
-                              hint: 'Proteins',
-                              textCapitalization: TextCapitalization.words,
-                              onChanged: (String v) => setState(
-                                () => _draft = _draft.copyWith(menuGroup: v),
-                              ),
-                            )
-                          // Nothing to tag with a shop. You do not buy a burrito
-                          // bowl's chicken at Costco.
-                          : LabelledField(
-                              label: 'Store',
-                              value: _draft.storeTag,
-                              hint: 'Costco',
-                              textCapitalization: TextCapitalization.words,
-                              onChanged: (String v) => setState(
-                                () => _draft = _draft.copyWith(storeTag: v),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
+                // Side by side at ordinary text, stacked past the reflow
+                // threshold (§6.3): half a 320-point phone at three times the
+                // setting left "Everyday Pantry" showing "Every" and the shop
+                // beside it showing "Co…".
+                _TwoUp(first: _brandField(), second: _menuOrStoreField()),
                 // S06's order: the task, then the setup. F14 found the
                 // opposite — restaurant, default and zero-calorie switches
                 // standing between somebody and the nutrition panel they
@@ -1363,4 +1358,38 @@ class _NoServingYet extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Two fields side by side, or stacked when the text is large (§6.3).
+///
+/// `Expanded` is what makes a Row share its width, and `Expanded` inside a
+/// Column in a scroll view asks for a share of an unbounded height — so this
+/// is two layouts rather than one with a changing axis.
+class _TwoUp extends StatelessWidget {
+  const _TwoUp({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    if (A11y.scaleOf(context) >= A11y.reflowThreshold) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          first,
+          const SizedBox(height: HearthSpacing.md),
+          second,
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(child: first),
+        const SizedBox(width: HearthSpacing.md),
+        Expanded(child: second),
+      ],
+    );
+  }
 }

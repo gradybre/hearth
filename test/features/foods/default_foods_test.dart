@@ -93,6 +93,9 @@ void main() {
       await pumpFrames(tester);
 
       await tester.enterText(find.byType(TextField).first, 'Whole milk');
+      // Settled before the fold is opened: a tap in the same frame as an
+      // `enterText` acts on a tree that entry has already dirtied.
+      await pumpFrames(tester);
       await revealPreference(tester, find.text('Use this by default'));
       await tester.tap(find.text('Use this by default'));
       await pumpFrames(tester);

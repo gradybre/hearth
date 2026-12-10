@@ -59,6 +59,9 @@ void main() {
         await t.tap(find.text('Enter it by hand'));
         await pumpFrames(t);
         await t.enterText(find.byType(TextField).first, 'Synthetic corn');
+        // Settled before the next field is touched: two `enterText` calls in
+        // one frame leave the second acting on a tree the first has dirtied.
+        await pumpFrames(t);
         final field = find.widgetWithText(
           TextField,
           'walmart.com/ip/…/10450479',

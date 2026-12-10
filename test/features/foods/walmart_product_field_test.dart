@@ -42,6 +42,13 @@ void main() {
     String? pack,
   }) async {
     await tester.enterText(find.byType(TextField).first, name);
+    // Settled before the next field is touched. Two `enterText` calls in one
+    // frame leave the second acting on an element tree the first has already
+    // dirtied, and what comes out is a draft whose name holds the link while
+    // both fields on screen show the right thing — a disagreement between
+    // what is displayed and what is stored that reads like an editor bug and
+    // is a missing pump.
+    await pumpFrames(tester);
     if (link != null) {
       await tester.enterText(
         await field(tester, 'walmart.com/ip/…/10450479'),
