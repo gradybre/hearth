@@ -7,7 +7,10 @@ import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/data/local/cook_session_store.dart';
 import 'package:hearth/domain/cooking/cook_session.dart';
 import 'package:hearth/domain/models/food.dart';
+import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/models/recipe.dart';
+import 'package:hearth/domain/units/quantity.dart';
+import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/foods/food_detail_screen.dart';
 import 'package:hearth/features/recipes/cook_along_screen.dart';
 import 'package:hearth/features/recipes/recipe_detail_screen.dart';
@@ -15,6 +18,7 @@ import 'package:hearth/features/recipes/recipe_detail_screen.dart';
 import '../features/recipes/restaurant_usual_fixtures.dart';
 import 'app_harness.dart';
 import 'fake_kitchen.dart';
+import 'fixtures.dart';
 
 /// Everything the app can put in front of you that a sweep has to visit.
 ///
@@ -1248,7 +1252,94 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     // no label reader, so the middle row is not there to reach.
     farEnd: find.text('Enter it by hand'),
   ),
+  // The two screens S06 split the food editor into. Both are pushed from
+  // `food_editor_screen.dart`, which was written down in `notSweptYet` for
+  // its duplicate warning — and that entry was per *file*, so these two
+  // would have shipped unwalked behind somebody else's reason, which is the
+  // exact failure that entry's own note warned about. The entry is gone now
+  // that the file is swept; the fact it carried is kept here, because a
+  // guard cannot hold what nobody wrote down:
+  //
+  // **The duplicate warning is not walked by this sweep.** It is an
+  // AlertDialog this same file opens, and it is walked at three times the
+  // text by `use_existing_test.dart` instead — reaching it needs two foods
+  // that look alike, which the sweep fixture has no reason to have. Task
+  // e31da6f0.
+  SweptSurface(
+    name: 'serving sizes and the package',
+    opensFrom: 'lib/features/foods/food_editor_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      // Tapping a food in the library opens the editor itself; there is no
+      // detail screen in between.
+      await tools.reach(find.text('Greek yoghurt'));
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+    },
+    arrived: find.text('Serving sizes'),
+    waypoints: <Finder>[find.text('Package & nutrition')],
+    farEnd: find.text('Use these portions'),
+  ),
+  SweptSurface(
+    name: 'the question Save asks about a package',
+    opensFrom: 'lib/features/foods/food_editor_screen.dart',
+    foods: <Food>[_unreviewedPackage()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.text('Oat clusters'));
+      // A saved `PackageNutrition` is reviewed by definition — rule 4 is why
+      // — so the state this screen exists for lives only in the draft, and
+      // the only way to reach it is to type it. The food brings its pack
+      // size; the count and the serving it counts are what is missing.
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+      await tester.enterText(
+        await tools.bring(
+          find.descendant(
+            of: find
+                .ancestor(
+                  of: find.text('Servings per package'),
+                  matching: find.byType(Column),
+                )
+                .first,
+            matching: find.byType(TextField),
+          ),
+        ),
+        '3',
+      );
+      await pumpFrames(tester, frames: 4);
+      // By key, not by hint text: the hint renders inside the collapsed
+      // field as well as in the opened menu, and the menu's copy sits under
+      // an IgnorePointer.
+      await tools.reach(
+        find.byKey(const ValueKey<String>('package-serving-null')),
+      );
+      await tester.tap(find.text('1/2 cup').last);
+      await pumpFrames(tester, frames: 8);
+      await tools.reach(find.text('Use these portions'));
+      await tools.reach(find.widgetWithText(FilledButton, 'Save'));
+    },
+    arrived: find.text('One package'),
+    waypoints: <Finder>[find.text('Servings per package')],
+    farEnd: find.text('Confirm & save food'),
+  ),
 ];
+
+/// A food whose package relationship was entered and never confirmed.
+///
+/// Exactly what S34 exists for: everything valid, and one thing still
+/// somebody's to say. Pressing Save on it opens the review.
+Food _unreviewedPackage() => aFood(
+  'Oat clusters',
+  id: 'f-oats-pack',
+  packSize: Quantity.of(14, Units.ounce),
+  servingOptions: <ServingOption>[
+    ServingOption(
+      id: 'oat-cup',
+      label: '1/2 cup',
+      amount: Quantity.of(0.5, Units.cup),
+      macros: const Macros(kcal: 210, proteinG: 5, carbG: 36, fatG: 6),
+    ),
+  ],
+);
 
 Future<void> _openUsual(SweepTools tools) async {
   await tools.tab('Recipes');
@@ -1319,14 +1410,6 @@ const Map<String, String> notSweptYet = <String, String>{
   'lib/features/account/settings_screen.dart':
       'Confirmation dialogs for sign-out and delete. Reaching them needs a '
       'signed-in session the widget harness does not have.',
-  'lib/features/foods/food_editor_screen.dart':
-      'The duplicate warning, which *is* reachable and is walked at three '
-      'times the text by use_existing_test.dart rather than by this sweep. '
-      'This guard is per file, so anything else put behind a dialog here '
-      'would ship unwalked behind this one entry without somebody noticing. '
-      'Task e31da6f0. This reason also used to lead with a discard-changes '
-      'dialog; that question is not in this file either, and the duplicate '
-      'warning is the only surface it opens.',
   'lib/features/foods/menu_import_screen.dart':
       'The reimport review, which asks what to do with menu rows the new '
       'document does not mention. Its behaviour is covered by '

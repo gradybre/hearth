@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/a11y/accessibility.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
@@ -82,6 +83,7 @@ class PackageReviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
     final Macros? whole = _wholePackage;
+    final bool reflow = A11y.scaleOf(context) >= A11y.reflowThreshold;
     final double gutter = MediaQuery.sizeOf(context).width >= 840
         ? HearthSpacing.gutterExpanded
         : HearthSpacing.gutterCompact;
@@ -137,23 +139,11 @@ class PackageReviewScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: HearthSpacing.lg),
-                    FactPair(
-                      label: 'One package',
-                      value: _packageLabel,
-                      alignEnd: true,
-                    ),
+                    _Fact(label: 'One package', value: _packageLabel),
                     const Divider(height: HearthSpacing.lg),
-                    FactPair(
-                      label: 'One label serving',
-                      value: _servingLabel,
-                      alignEnd: true,
-                    ),
+                    _Fact(label: 'One label serving', value: _servingLabel),
                     const Divider(height: HearthSpacing.lg),
-                    FactPair(
-                      label: 'Servings per package',
-                      value: _countLabel,
-                      alignEnd: true,
-                    ),
+                    _Fact(label: 'Servings per package', value: _countLabel),
                     if (whole != null) ...<Widget>[
                       const Divider(height: HearthSpacing.lg),
                       NutritionLine(
@@ -193,49 +183,122 @@ class PackageReviewScreen extends StatelessWidget {
                         child: const Text('Edit package details'),
                       ),
                     ),
+                    if (reflow) ...<Widget>[
+                      const SizedBox(height: HearthSpacing.lg),
+                      _actions(context),
+                    ],
                   ],
                 ),
               ),
             ),
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(top: BorderSide(color: colors.outline)),
-              ),
-              padding: const EdgeInsets.all(HearthSpacing.md),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // The declining answer first and quieter, because the
-                  // conversion is usually right and confirming is usually
-                  // what somebody came here to do.
-                  OutlinedButton(
-                    key: const Key('package-review-without'),
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pop(PackageReviewChoice.saveWithout),
-                    child: const Text('Save without this conversion'),
-                  ),
-                  const SizedBox(height: HearthSpacing.sm),
-                  FilledButton(
-                    key: const Key('package-review-confirm'),
-                    onPressed: () =>
-                        Navigator.of(context).pop(PackageReviewChoice.confirm),
-                    child: const Text('Confirm & save food'),
-                  ),
-                ],
-              ),
-            ),
+            if (!reflow) _footer(context),
           ],
         ),
       ),
     );
   }
 
+  /// The two answers.
+  ///
+  /// Pinned to the bottom at ordinary text, where they are one line each and
+  /// being always reachable is worth the room. Past the reflow threshold they
+  /// scroll with everything else: two three-line buttons pinned to a 320-point
+  /// phone left about two lines for the conversion they are asking about,
+  /// which is the one thing on the screen that has to be read.
+  Widget _actions(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      // The declining answer first and quieter, because the conversion is
+      // usually right and confirming is usually what somebody came here to do.
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          key: const Key('package-review-without'),
+          onPressed: () =>
+              Navigator.of(context).pop(PackageReviewChoice.saveWithout),
+          child: const Text('Save without this conversion'),
+        ),
+      ),
+      const SizedBox(height: HearthSpacing.sm),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          key: const Key('package-review-confirm'),
+          onPressed: () =>
+              Navigator.of(context).pop(PackageReviewChoice.confirm),
+          child: const Text('Confirm & save food'),
+        ),
+      ),
+    ],
+  );
+
+  Widget _footer(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: context.colors.surface,
+      border: Border(top: BorderSide(color: context.colors.outline)),
+    ),
+    padding: const EdgeInsets.all(HearthSpacing.md),
+    child: _actions(context),
+  );
+
   /// One decimal place, and no trailing ".0" on a whole number.
   static String _round(double value) {
     final String text = value.toStringAsFixed(1);
     return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+}
+
+/// One claim and what it says: the label at the reading edge, the figure
+/// opposite it.
+///
+/// Both ends right-aligned put the label where nothing scans it. Past the
+/// reflow threshold they stack instead, because a long label and a long
+/// value on one line is two words each and a lot of guessing.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextStyle labelStyle = context.text.body.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    final TextStyle valueStyle = context.text.body.copyWith(
+      fontWeight: FontWeight.w600,
+      color: context.colors.textPrimary,
+    );
+    if (A11y.scaleOf(context) >= A11y.reflowThreshold) {
+      return Semantics(
+        label: '$label: $value',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(label, style: labelStyle),
+            Text(value, style: valueStyle),
+          ],
+        ),
+      );
+    }
+    return Semantics(
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(child: Text(label, style: labelStyle)),
+          const SizedBox(width: HearthSpacing.md),
+          // Expanded rather than Flexible: a shrink-wrapped value has no room
+          // to align within, so `TextAlign.end` would do nothing and the
+          // figures would sit in a ragged column somewhere in the middle.
+          Expanded(
+            child: Text(value, style: valueStyle, textAlign: TextAlign.end),
+          ),
+        ],
+      ),
+    );
   }
 }
