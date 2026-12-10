@@ -485,6 +485,8 @@ class FoodDraft {
     this.packageServingId,
     this.preferredServingId,
     this.packageServingsApproximate = false,
+    this.packageEquivalence = PackageEquivalence.packageToServing,
+    this.packageBasis = PackageNutritionBasis.asPackaged,
     this.originalPackageNutrition,
     this.packageNutritionReviewed = false,
     this.originalPackSize,
@@ -536,6 +538,15 @@ class FoodDraft {
     packageServingId: food.packageNutrition?.servingOptionId,
     preferredServingId: food.preferredServingId,
     packageServingsApproximate: food.packageNutrition?.isApproximate ?? false,
+    // Reopened as the relationship it was saved as, so the dropdown shows
+    // what this food actually says and the validator applies that shape's
+    // rules. A version-1 record, and an unknown future version, both read as
+    // the one shape version 1 could state.
+    packageEquivalence:
+        food.packageNutrition?.equivalence ??
+        PackageEquivalence.packageToServing,
+    packageBasis:
+        food.packageNutrition?.basis ?? PackageNutritionBasis.asPackaged,
     originalPackageNutrition: food.packageNutrition,
     packageNutritionReviewed: food.packageNutrition != null,
     originalPackSize: food.packSize,
@@ -625,14 +636,30 @@ class FoodDraft {
         relation.isValid &&
         food.activePackageServing != null &&
         remapped[relation.servingOptionId] != null) {
-      final PackageNutrition base = PackageNutrition.manual(
-        servingsPerPackage: relation.servingsPerPackage!,
-        servingOptionId: remapped[relation.servingOptionId]!,
-        servingAmount: relation.servingAmount!,
-        packageAmount: relation.packageAmount!,
-        isApproximate: relation.isApproximate,
-        source: relation.source ?? PackageNutritionSource.manual,
-      );
+      // Rebuilt as the version it was, not as version 1. A multipack
+      // re-stated through `manual` would claim a mass package against a
+      // volume serving, which it is not -- `isValid` would refuse it, and the
+      // draft would have carried a dead record while reporting it reviewed.
+      final PackageNutrition base = relation.relation != null
+          ? PackageNutrition.equivalence(
+              relation: relation.relation!,
+              status: relation.reviewStatus,
+              servingsPerPackage: relation.servingsPerPackage!,
+              servingOptionId: remapped[relation.servingOptionId]!,
+              servingAmount: relation.servingAmount!,
+              packageAmount: relation.packageAmount!,
+              isApproximate: relation.isApproximate,
+              source: relation.source ?? PackageNutritionSource.manual,
+              basis: relation.basis ?? PackageNutritionBasis.asPackaged,
+            )
+          : PackageNutrition.manual(
+              servingsPerPackage: relation.servingsPerPackage!,
+              servingOptionId: remapped[relation.servingOptionId]!,
+              servingAmount: relation.servingAmount!,
+              packageAmount: relation.packageAmount!,
+              isApproximate: relation.isApproximate,
+              source: relation.source ?? PackageNutritionSource.manual,
+            );
       // The capture evidence travels with the exact basis it describes: a
       // copy that kept the numbers but lost what the label actually said
       // would read as verified when nobody had verified it.
@@ -672,6 +699,9 @@ class FoodDraft {
       // is not something a fresh scan should reset (spec R4, R8).
       preferredServingId: food.preferredServingId,
       packageServingsApproximate: carried?.isApproximate ?? false,
+      packageEquivalence:
+          carried?.equivalence ?? PackageEquivalence.packageToServing,
+      packageBasis: carried?.basis ?? PackageNutritionBasis.asPackaged,
       originalPackageNutrition: carried,
       packageNutritionReviewed: carried != null,
       packageLabelBasis: _captureBasis(carried),
@@ -1093,6 +1123,33 @@ class FoodDraft {
   /// (spec R10), carried through to the confirmed relationship.
   final bool packageServingsApproximate;
 
+  /// Which two amounts the package fields are relating (spec §4, contract 2).
+  ///
+  /// Version 1 could state exactly one of these -- a mass package against a
+  /// volume serving -- so the editor never had to ask. The other four are
+  /// what ordinary packets print: a 500 g bag of 50 g servings, a 2 l carton
+  /// of 250 ml glasses, twelve cloves in a bulb, six bars in a box. Which one
+  /// is being described decides what kinds the two amounts have to be
+  /// measured in, which error is worth saying, and which stored version the
+  /// confirm writes.
+  ///
+  /// Defaults to [PackageEquivalence.packageToServing], which is the shape
+  /// every existing draft and every existing saved food already means. A
+  /// draft that never touches this dropdown is byte-for-byte the draft it was
+  /// before (CLAUDE.md rule 9).
+  final PackageEquivalence packageEquivalence;
+
+  /// What state the two amounts were measured in (spec R9).
+  ///
+  /// Distinct from [packageLabelBasis], which is what a photographed panel
+  /// *said*. This is what the person says they measured, and the difference
+  /// matters: R9's refusal was never about drained beans being unrecordable,
+  /// it was about a net weight including packing liquid being used to answer
+  /// for a drained cup without anybody saying so. Said out loud, the record
+  /// is kept and shown and still does not convert --
+  /// `PackageNutrition.convertsOnItsOwn` is where that line is drawn.
+  final PackageNutritionBasis packageBasis;
+
   /// The last *confirmed* package/nutrition relationship — loaded from an
   /// existing food, or produced by [confirmPackageNutrition]. This is what
   /// [toFood] writes out; the editable fields above never reach a saved food
@@ -1360,6 +1417,109 @@ class FoodDraft {
       ? null
       : servings.firstWhereOrNull((ServingDraft s) => s.id == packageServingId);
 
+  /// Which kinds a package amount may be measured in, for the relationship
+  /// currently selected.
+  ///
+  /// One list, read by the validator and by the screen's hint, so the field
+  /// can never ask for a weight and then refuse one. `PackageNutrition`
+  /// enforces the same pairing again at the moment of writing — the two
+  /// agreeing is checked by a test rather than assumed, because a draft that
+  /// validated what the record then rejected would be a confirm button that
+  /// silently does nothing.
+  Set<UnitKind> get packageAmountKinds => switch (packageEquivalence) {
+    PackageEquivalence.packageToServing ||
+    PackageEquivalence.packageToMass => const <UnitKind>{UnitKind.mass},
+    PackageEquivalence.volumeToVolume => const <UnitKind>{UnitKind.volume},
+    PackageEquivalence.namedCount => const <UnitKind>{
+      UnitKind.mass,
+      UnitKind.volume,
+    },
+    PackageEquivalence.multipack => const <UnitKind>{UnitKind.count},
+  };
+
+  /// Which kinds the anchoring nutrition serving may be measured in.
+  ///
+  /// A multipack constrains only its package side: a box can hold six 45 g
+  /// bars, six 330 ml cans or six counted pouches, and all three are true
+  /// things to record.
+  Set<UnitKind> get packageServingKinds => switch (packageEquivalence) {
+    PackageEquivalence.packageToServing ||
+    PackageEquivalence.volumeToVolume => const <UnitKind>{UnitKind.volume},
+    PackageEquivalence.packageToMass => const <UnitKind>{UnitKind.mass},
+    PackageEquivalence.namedCount => const <UnitKind>{UnitKind.count},
+    PackageEquivalence.multipack => const <UnitKind>{
+      UnitKind.mass,
+      UnitKind.volume,
+      UnitKind.count,
+    },
+  };
+
+  /// The serving rows that could anchor the selected relationship.
+  ///
+  /// The screen's dropdown reads this instead of hard-coding volume, which
+  /// is F10's finding stated as code: an editor that only ever offered volume
+  /// rows showed an empty dropdown to every mass-serving packet there is, and
+  /// an empty dropdown is not a question anybody can answer.
+  List<ServingDraft> get eligiblePackageServings => <ServingDraft>[
+    for (final ServingDraft s in servings)
+      if (s.id != null &&
+          packageServingKinds.contains(Units.byId(s.unitId)?.kind))
+        s,
+  ];
+
+  /// What to ask for in the package-amount field, for this relationship.
+  String get packageAmountHint => switch (packageEquivalence) {
+    PackageEquivalence.packageToServing ||
+    PackageEquivalence.packageToMass => '10 oz',
+    PackageEquivalence.volumeToVolume => '2 l',
+    PackageEquivalence.namedCount => '60 g',
+    PackageEquivalence.multipack => '6 bars',
+  };
+
+  /// How this draft's relationship reads in a sentence.
+  String get packageEquivalenceLabel => labelForEquivalence(packageEquivalence);
+
+  /// How any relationship reads in a sentence, for the chooser and for the
+  /// review screens that have to say which question is being answered.
+  ///
+  /// Static because the chooser needs all five at once, and asking a draft
+  /// for each meant building five copies of it on every rebuild to read one
+  /// string off each.
+  static String labelForEquivalence(PackageEquivalence relation) =>
+      switch (relation) {
+        PackageEquivalence.packageToServing =>
+          'A weighed package, servings '
+              'measured by volume',
+        PackageEquivalence.packageToMass =>
+          'A weighed package, servings '
+              'measured by weight',
+        PackageEquivalence.volumeToVolume =>
+          'A liquid package, servings '
+              'measured by volume',
+        PackageEquivalence.namedCount =>
+          'A weighed or measured package, '
+              'servings counted as pieces',
+        PackageEquivalence.multipack =>
+          'A multipack: several counted items in '
+              'one outer pack',
+      };
+
+  static String _kindsPhrase(Set<UnitKind> kinds, Map<UnitKind, String> words) {
+    // A fixed reading order, not the enum's declaration order, which is
+    // volume first and made the sentence ask for "a volume or a weight".
+    const List<UnitKind> order = <UnitKind>[
+      UnitKind.mass,
+      UnitKind.volume,
+      UnitKind.count,
+    ];
+    final List<String> parts = <String>[
+      for (final UnitKind k in order)
+        if (kinds.contains(k)) words[k]!,
+    ];
+    if (parts.length <= 1) return parts.isEmpty ? '' : parts.single;
+    return '${parts.sublist(0, parts.length - 1).join(', ')} or ${parts.last}';
+  }
+
   /// Why the package/nutrition fields on this draft cannot yet be confirmed,
   /// or null when they are ready for [confirmPackageNutrition] (spec
   /// R9–R10). Silent while nobody has touched the section.
@@ -1371,21 +1531,29 @@ class FoodDraft {
     final bool hasBasisWarning = packageReviewNotes.any(
       (String n) => n.contains('needs manual confirmation'),
     );
-    if (hasBasisWarning && !packageBasisAcknowledged) {
+    // Stating the basis *is* the answer to that question. The warning exists
+    // because a net weight cannot silently stand in for a drained serving;
+    // somebody who has selected "drained" has said which state they
+    // measured, and the record they get does not convert on its own. Asking
+    // them to also tick a box saying the two describe the same contents
+    // would be asking them to deny what they just told us.
+    if (hasBasisWarning &&
+        !packageBasisAcknowledged &&
+        packageBasis == PackageNutritionBasis.asPackaged) {
       return 'Confirm the package and serving describe the same '
           'preparation before saving this relationship.';
     }
 
     final double? count = parseAmount(servingsPerPackage);
     if (count == null || !count.isFinite || count <= 0) {
-      return 'Servings per package needs a positive number.';
+      return _countFieldError;
     }
     final Quantity? pack = resolvedPackSize;
     if (pack == null ||
         !pack.canonicalAmount.isFinite ||
         pack.canonicalAmount <= 0 ||
-        pack.kind != UnitKind.mass) {
-      return 'Package amount needs a weight, like 10 oz.';
+        !packageAmountKinds.contains(pack.kind)) {
+      return _packageAmountError;
     }
     final ServingDraft? serving = _selectedPackageServing;
     if (serving == null) {
@@ -1398,17 +1566,55 @@ class FoodDraft {
         servingAmount <= 0) {
       return 'The selected serving needs a positive amount.';
     }
-    if (Units.byId(serving.unitId)?.kind != UnitKind.volume) {
-      return 'The selected serving needs to be measured by volume, like '
-          'cups.';
+    if (!packageServingKinds.contains(Units.byId(serving.unitId)?.kind)) {
+      return _servingKindError;
     }
     final double total = serving.resolvedAmount!.canonicalAmount * count;
-    final double density = pack.canonicalAmount / total;
-    if (!total.isFinite || total <= 0 || !density.isFinite || density <= 0) {
+    // The same arithmetic for every relationship, and for only one of them is
+    // it a density. A multipack states nothing about grams per millilitre;
+    // what this catches is a count big enough that the division lands on
+    // nothing representable, which is just as useless and for the same
+    // reason. `PackageNutrition.isValid` applies the identical guard, so a
+    // draft refused here is a record that would have been refused there.
+    final double ratio = pack.canonicalAmount / total;
+    if (!total.isFinite || total <= 0 || !ratio.isFinite || ratio <= 0) {
       return 'The package or serving count is too large or too small to '
           'convert. Correct the amounts or remove the link.';
     }
     return null;
+  }
+
+  /// What the count field is counting, which is not always "servings".
+  String get _countFieldError => switch (packageEquivalence) {
+    PackageEquivalence.namedCount =>
+      'How many pieces the package holds needs a positive number.',
+    PackageEquivalence.multipack =>
+      'How many items the outer pack holds needs a positive number.',
+    _ => 'Servings per package needs a positive number.',
+  };
+
+  String get _packageAmountError {
+    final String phrase = _kindsPhrase(
+      packageAmountKinds,
+      const <UnitKind, String>{
+        UnitKind.mass: 'a weight',
+        UnitKind.volume: 'a volume',
+        UnitKind.count: 'a count',
+      },
+    );
+    return 'Package amount needs $phrase, like $packageAmountHint.';
+  }
+
+  String get _servingKindError {
+    final String phrase = _kindsPhrase(
+      packageServingKinds,
+      const <UnitKind, String>{
+        UnitKind.mass: 'by weight, like grams',
+        UnitKind.volume: 'by volume, like cups',
+        UnitKind.count: 'as a count, like pieces',
+      },
+    );
+    return 'The selected serving needs to be measured $phrase.';
   }
 
   /// The live review sentence (spec R10) — "1 package (10 oz) = 2 servings
@@ -1433,12 +1639,28 @@ class FoodDraft {
       Quantity.of(totalVolume, serving.unit),
       serving.unit,
     );
-    return '1 package ($packText) = $countText servings = $totalText';
+    return '1 $_packageNoun ($packText) = $countText $_countNoun = $totalText';
   }
 
-  /// One selected nutrition serving expressed in the package's mass unit.
+  /// What one of these packages is called in a sentence.
+  String get _packageNoun =>
+      packageEquivalence == PackageEquivalence.multipack ? 'pack' : 'package';
+
+  /// What the count counts.
+  String get _countNoun => switch (packageEquivalence) {
+    PackageEquivalence.namedCount => 'pieces',
+    PackageEquivalence.multipack => 'items',
+    _ => 'servings',
+  };
+
+  /// One selected nutrition serving expressed in the package's own unit.
+  ///
+  /// Null for a multipack, where it would say "1 bar = 1 bar": the outer
+  /// pack's unit and the item's unit are the same kind of thing counted at
+  /// two scales, and dividing one by the other states nothing.
   String? get packageNutritionUnitPreview {
     if (packageNutritionPreview == null) return null;
+    if (packageEquivalence == PackageEquivalence.multipack) return null;
     final count = parseAmount(servingsPerPackage)!;
     final serving = _selectedPackageServing?.resolvedAmount;
     if (serving == null) return null;
@@ -1484,7 +1706,14 @@ class FoodDraft {
     final double? count = parseAmount(servingsPerPackage);
     return count != relation.servingsPerPackage ||
         packageServingId != relation.servingOptionId ||
-        packageServingsApproximate != relation.isApproximate;
+        packageServingsApproximate != relation.isApproximate ||
+        // Switching which relationship is being described, or which state it
+        // was measured in, changes what the confirmed record *means* even
+        // when every number on screen is untouched. Without these two a
+        // multipack re-read as a weighed package would have looked already
+        // confirmed.
+        packageEquivalence != relation.equivalence ||
+        packageBasis != (relation.basis ?? PackageNutritionBasis.asPackaged);
   }
 
   /// True when a complete, valid change is waiting on the inline confirm.
@@ -1531,6 +1760,14 @@ class FoodDraft {
   /// they are incomplete.
   double? get packageGramsPerMillilitre {
     if (packageNutritionError != null || !hasEnteredPackageFields) return null;
+    // Only one of the five relationships has a mass on one side and a volume
+    // on the other, so only one of them implies a density. The rest divide
+    // two real amounts into a real ratio that is not grams per millilitre,
+    // and putting that on a food would convert every future portion wrongly.
+    if (packageEquivalence != PackageEquivalence.packageToServing) return null;
+    // And a drained or cooked measurement states a true fact that still
+    // cannot bridge to the net weight on the front (spec R9).
+    if (packageBasis != PackageNutritionBasis.asPackaged) return null;
     final double? count = parseAmount(servingsPerPackage);
     final Quantity? pack = resolvedPackSize;
     final Quantity? serving = _selectedPackageServing?.resolvedAmount;
@@ -1563,10 +1800,14 @@ class FoodDraft {
     String? servingsPerPackage,
     Object? packageServingId = _unset,
     bool? packageServingsApproximate,
+    PackageEquivalence? packageEquivalence,
+    PackageNutritionBasis? packageBasis,
   }) => copyWith(
     servingsPerPackage: servingsPerPackage,
     packageServingId: packageServingId,
     packageServingsApproximate: packageServingsApproximate,
+    packageEquivalence: packageEquivalence,
+    packageBasis: packageBasis,
     packageNutritionSource:
         packageNutritionSource == PackageNutritionSource.manual
         ? PackageNutritionSource.manual
@@ -1586,14 +1827,39 @@ class FoodDraft {
     final double count = parseAmount(servingsPerPackage)!;
     final Quantity pack = resolvedPackSize!;
     final ServingDraft serving = _selectedPackageServing!;
-    final PackageNutrition relation = PackageNutrition.manual(
-      servingsPerPackage: count,
-      servingOptionId: serving.id!,
-      servingAmount: serving.resolvedAmount!,
-      packageAmount: pack,
-      isApproximate: packageServingsApproximate,
-      source: packageNutritionSource,
-    );
+    // Version 1 for the shape version 1 can say, version 2 only for the
+    // shapes it cannot. That ordering is the whole of the skew safety
+    // (CLAUDE.md rule 9): had every new confirm become version 2, an
+    // ordinary weighed packet linked on this phone would have sat inert on
+    // the other one until its migration landed, looking for all the world
+    // like the feature not working.
+    final bool needsVersion2 =
+        packageEquivalence != PackageEquivalence.packageToServing ||
+        packageBasis != PackageNutritionBasis.asPackaged;
+    final PackageNutrition relation = needsVersion2
+        ? PackageNutrition.equivalence(
+            relation: packageEquivalence,
+            // Confirmed, because this method *is* the confirm: it runs from
+            // the button somebody pressed having read the sentence above it.
+            // A record read off a label and not yet looked at is written by
+            // nothing here (non-negotiable 4).
+            status: PackageEquivalenceStatus.confirmed,
+            servingsPerPackage: count,
+            servingOptionId: serving.id!,
+            servingAmount: serving.resolvedAmount!,
+            packageAmount: pack,
+            isApproximate: packageServingsApproximate,
+            source: packageNutritionSource,
+            basis: packageBasis,
+          )
+        : PackageNutrition.manual(
+            servingsPerPackage: count,
+            servingOptionId: serving.id!,
+            servingAmount: serving.resolvedAmount!,
+            packageAmount: pack,
+            isApproximate: packageServingsApproximate,
+            source: packageNutritionSource,
+          );
     if (!relation.isValid) return this;
 
     // The capture evidence rides along inside the same version-1 record as
@@ -1645,6 +1911,10 @@ class FoodDraft {
     packageLabelBasis: null,
     packageFieldSources: const {},
     packageNutritionSource: PackageNutritionSource.manual,
+    // Back to the shape a blank draft has, so the next relationship starts
+    // from the ordinary question rather than from the last one's answer.
+    packageEquivalence: PackageEquivalence.packageToServing,
+    packageBasis: PackageNutritionBasis.asPackaged,
   );
 
   Food toFood({String Function()? idFactory}) {
@@ -1724,6 +1994,8 @@ class FoodDraft {
     /// entirely to leave it as-is.
     Object? preferredServingId = _unset,
     bool? packageServingsApproximate,
+    PackageEquivalence? packageEquivalence,
+    PackageNutritionBasis? packageBasis,
 
     /// Pass `null` explicitly to clear the confirmed relationship; omit
     /// entirely to leave it as-is (spec R10, R13).
@@ -1763,6 +2035,8 @@ class FoodDraft {
         : preferredServingId as String?,
     packageServingsApproximate:
         packageServingsApproximate ?? this.packageServingsApproximate,
+    packageEquivalence: packageEquivalence ?? this.packageEquivalence,
+    packageBasis: packageBasis ?? this.packageBasis,
     originalPackageNutrition: identical(originalPackageNutrition, _unset)
         ? this.originalPackageNutrition
         : originalPackageNutrition as PackageNutrition?,
@@ -1843,6 +2117,8 @@ class FoodDraft {
     packageServingId,
     preferredServingId,
     packageServingsApproximate,
+    packageEquivalence,
+    packageBasis,
     originalPackageNutrition?.toJson(),
     packageNutritionReviewed,
     originalPackSize,
@@ -1878,6 +2154,8 @@ class FoodDraft {
     'package_serving_id': packageServingId,
     'preferred_serving_id': preferredServingId,
     'package_servings_approximate': packageServingsApproximate,
+    'package_equivalence': packageEquivalence.name,
+    'package_basis': packageBasis.name,
     'original_package_nutrition': originalPackageNutrition?.toJson(),
     'package_nutrition_reviewed': packageNutritionReviewed,
     'original_pack_size': _quantityToJsonOrNull(originalPackSize),
@@ -1919,6 +2197,16 @@ class FoodDraft {
     packageServingId: json['package_serving_id'] as String?,
     preferredServingId: json['preferred_serving_id'] as String?,
     packageServingsApproximate: json['package_servings_approximate'] == true,
+    // A draft written by a build that had never heard of these reads back as
+    // the relationship it meant -- the one version 1 could state -- rather
+    // than as nothing.
+    packageEquivalence:
+        PackageEquivalence.byName('${json['package_equivalence']}') ??
+        PackageEquivalence.packageToServing,
+    packageBasis: PackageNutritionBasis.values.firstWhere(
+      (PackageNutritionBasis b) => b.name == json['package_basis'],
+      orElse: () => PackageNutritionBasis.asPackaged,
+    ),
     originalPackageNutrition: json['original_package_nutrition'] is Map
         ? PackageNutrition.fromJson(
             (json['original_package_nutrition'] as Map).cast<String, dynamic>(),
