@@ -27,6 +27,7 @@ import '../plan/log_sheet.dart';
 import '../plan/logging_intent.dart';
 import 'food_draft.dart';
 import 'ingredient_food_capture.dart';
+import 'package_review_screen.dart';
 import 'read_label_sheet.dart';
 import 'read_walmart_link_sheet.dart';
 import 'serving_and_package_screen.dart';
@@ -214,11 +215,13 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
             'Confirm these package servings, or remove the link, before '
             'saving.',
         fieldLabel: 'Package details',
-        goTo: () => _goTo(_packageKey),
+        // To the screen that holds them, not to a key on this one: the
+        // package fields moved to "Serving & package" with S06, and a
+        // `goTo` pointing at a widget that is never built is a link that
+        // silently does nothing.
+        goTo: _editServingAndPackage,
       ),
   ];
-
-  final GlobalKey _packageKey = GlobalKey();
 
   /// Scroll a field into view and put the cursor in it.
   ///
@@ -298,9 +301,51 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
 
   Future<void> _save() async {
     if (_saving || !_canReturnFood) return;
+    bool savingWithoutConversion = false;
+    // An unconfirmed package relationship is the one problem that is not a
+    // field to go back and correct: the figures are all entered, and what is
+    // missing is somebody's word that they describe each other. Refusing the
+    // save and pointing at an explanation below the fold is F01 exactly, so
+    // Save asks the question instead (S34). Both of its answers save.
+    if (_draft.isValid &&
+        _restaurantError == null &&
+        (_draft.packageNutritionNeedsConfirmation ||
+            _draft.hasStalePackageNutrition)) {
+      final PackageReviewChoice? choice = await Navigator.of(context)
+          .push<PackageReviewChoice>(
+            MaterialPageRoute<PackageReviewChoice>(
+              builder: (BuildContext _) => PackageReviewScreen(draft: _draft),
+            ),
+          );
+      if (!mounted || choice == null) return;
+      switch (choice) {
+        case PackageReviewChoice.edit:
+          await _editServingAndPackage();
+          return;
+        case PackageReviewChoice.confirm:
+          final FoodDraft confirmed = _draft.confirmPackageNutrition();
+          // Unchanged means the figures cannot form a conversion after all,
+          // which is a thing to correct rather than a thing to save.
+          if (identical(confirmed, _draft)) {
+            setState(() => _showErrors = true);
+            await _editServingAndPackage();
+            return;
+          }
+          setState(() => _draft = confirmed);
+        case PackageReviewChoice.saveWithout:
+          // Nothing is cleared. An unconfirmed relationship is one `toFood`
+          // already declines to write, so the saved food carries its pack
+          // size and no conversion either way — and keeping the fields means
+          // the half-finished entry survives to be finished later, which is
+          // what S32 promises. Clearing them would make declining cost the
+          // typing, and the only honest reason to decline is "not now".
+          savingWithoutConversion = true;
+      }
+    }
     if (!_draft.isValid ||
         _restaurantError != null ||
-        _draft.packageNutritionNeedsConfirmation) {
+        (!savingWithoutConversion &&
+            _draft.packageNutritionNeedsConfirmation)) {
       setState(() => _showErrors = true);
       // After the frame that renders the summary, so the fields it points at
       // exist to be scrolled to — and only the first, because moving the
@@ -353,6 +398,26 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
       committed = true;
       if (!mounted || !_canReturnFood) return;
       await drafts.clear(kind: 'food', targetId: widget.foodId);
+      if (savingWithoutConversion) {
+        // Against the food's own id, not the "new food" slot: opening it
+        // again offers the package work back, and starting an unrelated food
+        // does not inherit it (S32).
+        if (!mounted || !_canReturnFood) return;
+        await drafts.save(
+          EditorDraft(
+            kind: 'food',
+            targetId: food.id,
+            sourceUpdatedAt: food.updatedAt,
+            // Pointed at the food that now exists: restoring this must
+            // finish that food rather than write a second one.
+            payload: <String, Object?>{
+              ..._draft.toJson(),
+              'existing_id': food.id,
+            },
+          ),
+          at: DateTime.now().toUtc(),
+        );
+      }
       if (!mounted || !_canReturnFood) return;
       _restored = false;
       await _finishForIntent(food.id);

@@ -1496,6 +1496,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ),
             const SizedBox(height: HearthSpacing.sm),
           ],
+          // Why a package unit is not among the choices (S32).
+          //
+          // An option that is simply absent says nothing, and somebody who
+          // entered "10 oz" on the food reads its absence as the app having
+          // lost it. It did not: the conversion was never confirmed, and
+          // §5.5 is deliberate that a serving alone is enough to log with.
+          if (!alreadyLogged && (food?.awaitsPackageReview ?? false)) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 16,
+                  color: colors.textMuted,
+                ),
+                const SizedBox(width: HearthSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Package and weight portions need reviewed package '
+                    'details.',
+                    style: context.text.metadata.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: HearthSpacing.sm),
+          ],
           // Which unit the portion is entered in, before how many of it.
           if (units.length > 1) ...<Widget>[
             _PortionUnitPicker(

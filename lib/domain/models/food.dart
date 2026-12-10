@@ -351,6 +351,17 @@ class Food {
       packageNutrition!.isValid &&
       activePackageServing == null;
 
+  /// True when this food states a package size but no usable conversion
+  /// from it to a serving.
+  ///
+  /// Package and weight portions cannot be offered for such a food: there is
+  /// nothing to convert a can into. The portion step says so rather than
+  /// leaving somebody looking for a unit that is simply absent, which is
+  /// what S32 found — the absence of an option is not a message, and a
+  /// person reads it as the app having forgotten.
+  bool get awaitsPackageReview =>
+      packSize != null && activePackageServing == null;
+
   ServingOption? _servingById(String id) {
     for (final ServingOption option in servingOptions) {
       if (option.id == id) return option;
