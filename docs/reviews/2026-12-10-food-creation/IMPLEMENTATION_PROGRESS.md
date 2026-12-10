@@ -148,7 +148,7 @@ their Dart counterparts. `flutter analyze lib/ test/` clean.
 
 ---
 
-## Phase 2b — Screens · in progress
+## Phase 2b — Screens · complete
 
 | Piece | What landed | State |
 |---|---|---|
@@ -161,7 +161,7 @@ their Dart counterparts. `flutter analyze lib/ test/` clean.
 | S09 | A package and serving that disagree | **Done** |
 | S23 | Portion-first food detail | **Done** |
 | S08 | Visible validation | **Done in phase 1** |
-| S35 | Multipacks | **Not built** — see below |
+| S35 | Multipacks, and the four equivalences under them | **Done** |
 
 ### The return contract
 
@@ -261,13 +261,72 @@ right-aligned at both ends, so every label sat where nothing scans it; and
 at three times the text the pinned footer left about two lines for the
 conversion it was asking about.
 
+### S35, and the half of it that was not a screen
+
+Phase 2a built the whole equivalence model — package to mass, volume to
+volume, named counts, multipacks — and nothing outside its own file had ever
+written one. `FoodDraft` only ever built `PackageNutrition.manual`, and its
+validator hard-required a mass package against a volume serving. So a 16 oz
+bag of 28 g servings and a box of six bars were both unsayable through the
+only editor there is: the package field refused the amount, and the
+nutrition dropdown offered volume rows the food did not have. That is F10,
+and the screen could not exist until the draft could say the sentence.
+
+The draft speaks version 2 now. Two new fields — which relationship, and
+what state the amounts were measured in — decide which kinds each field
+accepts, which error is worth printing, and which stored version the confirm
+writes. **An ordinary weighed packet is still written as version 1, byte for
+byte**, and only the four new shapes become version 2; that ordering is the
+whole of the skew safety (rule 9). Had every confirm become version 2, a
+package linked on one phone would have sat inert on the other until its
+migration landed, looking exactly like the feature not working.
+
+Three things the model refuses, deliberately, and the draft refuses with it:
+
+- **Only one of the five implies a density.** A bag of chips has a mass on
+  both sides and a multipack has a count on one; dividing either produces a
+  real ratio that is not grams per millilitre, and putting it on a food
+  would convert every future portion wrongly.
+- **A drained or cooked measurement is recordable and still does not
+  convert.** R9's refusal was never that drained beans are unrecordable — it
+  was that a net weight including packing liquid must not silently answer
+  for a drained cup. Said out loud, the record is kept, shown, and inert.
+- **A multipack's outer count stays a plain piece**, not one of the five
+  container words. "2 containers" would otherwise be ambiguous between two
+  pots and two boxes of six, and `Unit.namesAPackage` is what decides which.
+
+S07 asks which relationship first, and every field below it then asks for
+the right thing — including the serving dropdown, which used to be
+volume-only whatever the package was. S35 is separate because a multipack is
+a different question: every other shape relates one measured package to one
+measured serving, and this one relates a **count** to a serving. The screen
+separates the inner container from the outer pack and states both figures
+with their own basis, which is the review's own rule — never call six pots
+one ordinary portion.
+
+The payoff is already wired: `activePackageCount` never cared which version
+wrote a record, so a recipe line of "2 packages" against a confirmed
+multipack resolves to twelve bars, and a whole-package line against a 16 oz
+bag resolves without inventing a density. Both have tests.
+
+Rendering caught two things the finders could not. The inner container began
+as the full serving row, six fields deep, which pushed the two figures the
+screen exists to show below the fold on an ordinary phone; it asks for the
+amount, the unit and the calories now, and the rest of the label stays where
+the label is read. And at three times the text on a 320pt phone the pinned
+footer left about two lines for the pack it was asking about — the same
+defect, and the same fix, as S34.
+
 ### Not built, and why
 
-- **S35 multipacks.** Phase 2a built the whole equivalence model — package
-  to mass, volume to volume, named counts, multipacks — and **no screen uses
-  any of it yet**. S07 still speaks version 1's single shape. S35 is a new
-  screen with its own draft state, validation and portion-list integration;
-  it is the largest single thing left in this phase and it is not started.
+- **A whole pack is not yet a portion unit at logging.** The relationship
+  answers a recipe line written in packs, and `portionUnitsFor` does not
+  offer "1 pack" in the log sheet's unit list — `PortionUnit` has a serving
+  kind and a raw-unit kind and no third one. That is a change to the logging
+  hot path with its own risk, and it is not what S35 asked for.
+- **A free-text container name.** The mockup types "pot". Units here are
+  curated on purpose — `unitId` is persisted, synced and matched against —
+  so the container is named by its measurement and the pack counts pieces.
 - **Brand and Store** stay side by side at three times the text. A reflowing
   two-up broke the Walmart round-trip in a way I could not explain.
 - **S09's journey end to end** is covered by unit tests on the state and a
