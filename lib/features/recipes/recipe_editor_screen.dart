@@ -346,6 +346,8 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       // Only a generated recipe carries these, and only the lines the real
       // chain cannot match will ever see them (spec §5.4).
       estimates: widget.imported?.estimates ?? const <AiEstimate>[],
+      // The same axis the matcher and the picker scope on (review F04).
+      kind: _kind,
     );
     if (applied == null || applied.isEmpty || !mounted) return;
 

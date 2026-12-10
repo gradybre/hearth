@@ -221,16 +221,23 @@ abstract final class IngredientMatcher {
   static List<Food> matchable(
     List<Food> library, {
     RecipeKind kind = RecipeKind.cooked,
-  }) {
-    final bool wantRestaurant = kind == RecipeKind.eatenOut;
-    return <Food>[
-      for (final Food food in library)
-        if (!food.isDeleted &&
-            !food.isModifier &&
-            (food.source == FoodSource.restaurant) == wantRestaurant)
-          food,
-    ];
-  }
+  }) => <Food>[
+    for (final Food food in library)
+      if (canMatch(food, kind: kind)) food,
+  ];
+
+  /// [matchable] for one food, for callers holding something other than a
+  /// plain list of them.
+  ///
+  /// Bulk review gets its candidates back from the nutrition chain as
+  /// `NutritionMatch`es, and had no way to apply this rule without unwrapping
+  /// and rewrapping every one — so it applied no rule at all, and a cooking
+  /// recipe's "chicken" could be answered there by a restaurant's chicken,
+  /// which is precisely what [matchable] exists to prevent one screen over.
+  static bool canMatch(Food food, {RecipeKind kind = RecipeKind.cooked}) =>
+      !food.isDeleted &&
+      !food.isModifier &&
+      (food.source == FoodSource.restaurant) == (kind == RecipeKind.eatenOut);
 
   static MatchSuggestion? _bestGuess(
     String key,
