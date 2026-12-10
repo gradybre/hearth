@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 
 import '../../support/app_harness.dart';
+import 'editor_navigation.dart';
 
 /// Adding a restaurant's food from inside the app (spec §5.2).
 ///
@@ -28,6 +29,7 @@ void main() {
       SwitchListTile,
       'From a restaurant',
     );
+    await revealPreference(tester, toggle);
     await tester.scrollUntilVisible(
       toggle,
       200,

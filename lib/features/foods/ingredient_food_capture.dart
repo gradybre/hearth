@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/label_reader.dart';
-import 'food_draft.dart';
 import '../plan/logging_intent.dart';
+import 'food_draft.dart';
 
 /// The recipe line a temporary food search or capture belongs to.
 /// This is route context only; it is never a food field or a saved draft.

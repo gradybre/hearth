@@ -27,12 +27,12 @@ import '../../domain/planning/portion_unit.dart';
 import '../../domain/planning/recent_log.dart';
 import '../../domain/planning/week.dart';
 import '../../domain/recipes/macro_calculator.dart';
+import '../foods/add_food_sheet.dart';
 import '../foods/external_food_results.dart';
 import '../foods/food_search_controller.dart';
 import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
 import 'logging_intent.dart';
-import '../foods/add_food_sheet.dart';
 
 String _nutritionBasis(
   String basis,

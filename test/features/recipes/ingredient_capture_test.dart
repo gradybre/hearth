@@ -10,6 +10,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import '../foods/editor_navigation.dart';
 import '../foods/label_scan_test.dart' show FakeCamera, FakeLabelReader;
 
 /// In-recipe barcode capture (spec §5.5, §10 phase 2).
@@ -354,14 +355,23 @@ void main() {
       // That food's own editor, with the grams it had and the units the label
       // states — and nothing saved until it is (CLAUDE.md rule 4).
       expect(find.text('Edit food'), findsOneWidget);
-      // Scrolled to rather than assumed on screen: these are two serving rows
-      // in a lazy ListView, so whether both are built at once depends on how
-      // tall the form above them happens to be, not on the servings.
+      // On "Serving & package" since S06: the editor leads with the one
+      // serving its figures describe, and the whole list is a tap away.
+      // Scrolled to rather than assumed on screen, because two serving rows
+      // is more than a phone shows at once.
+      await openServingAndPackage(tester);
       for (final String unit in <String>['g', 'cup']) {
         await tester.scrollUntilVisible(
           find.text(unit),
           200,
-          scrollable: find.byType(Scrollable).first,
+          // That screen's own list: the editor's is still mounted underneath
+          // a pushed route and comes first in the tree.
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('serving-package-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
         );
         expect(find.text(unit), findsOneWidget);
       }

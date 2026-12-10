@@ -6,10 +6,10 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/label_reader.dart';
-import 'food_draft.dart';
-import 'read_label_sheet.dart';
 import '../plan/logging_intent.dart';
+import 'food_draft.dart';
 import 'ingredient_food_capture.dart';
+import 'read_label_sheet.dart';
 
 /// The ways a food can come into the library (spec §5.5, review §6.2.6).
 ///

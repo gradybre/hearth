@@ -5,6 +5,8 @@ import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/units/unit.dart';
 
+import 'package:hearth/features/foods/serving_row.dart';
+
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
 
@@ -82,8 +84,16 @@ void main() {
 
     // By icon rather than by tooltip: `find.byTooltip` can resolve to the
     // tooltip's own overlay entry once the list has been scrolled, and a tap
-    // on that hit-tests through to nothing.
-    await tapVisible(tester, find.byIcon(Icons.expand_more));
+    // on that hit-tests through to nothing. Scoped to the serving row,
+    // because S06 put a second folding section on this screen and its
+    // chevron is the same icon.
+    await tapVisible(
+      tester,
+      find.descendant(
+        of: find.byType(ServingRow),
+        matching: find.byIcon(Icons.expand_more),
+      ),
+    );
 
     expect(find.text('Fiber (g)'), findsOneWidget);
     expect(find.text('Sodium (mg)'), findsOneWidget);
@@ -103,8 +113,16 @@ void main() {
     await tester.enterText(await field(tester, 'kcal'), '380');
     // By icon rather than by tooltip: `find.byTooltip` can resolve to the
     // tooltip's own overlay entry once the list has been scrolled, and a tap
-    // on that hit-tests through to nothing.
-    await tapVisible(tester, find.byIcon(Icons.expand_more));
+    // on that hit-tests through to nothing. Scoped to the serving row,
+    // because S06 put a second folding section on this screen and its
+    // chevron is the same icon.
+    await tapVisible(
+      tester,
+      find.descendant(
+        of: find.byType(ServingRow),
+        matching: find.byIcon(Icons.expand_more),
+      ),
+    );
 
     await tester.enterText(await field(tester, 'Fiber (g)'), '10');
     // Cholesterol left blank on purpose: nobody has said, and Hearth must not

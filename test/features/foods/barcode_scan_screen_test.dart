@@ -343,6 +343,9 @@ void main() {
       find.widgetWithText(TextField, 'Digestive biscuits'),
       findsOneWidget,
     );
+    // On the panel itself, not a screen behind it. The lookup's own row had
+    // no numbers on it, so leading with that one would show an empty panel
+    // to somebody whose figures had just been read (F09).
     expect(find.widgetWithText(TextField, '110'), findsWidgets);
   });
 

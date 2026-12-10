@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +27,7 @@ void main() {
     required LoggingIntent intent,
   }) async {
     final BuildContext context = tester.element(find.byType(Scaffold).first);
-    GoRouter.of(context).push('/food/new', extra: intent);
+    unawaited(GoRouter.of(context).push('/food/new', extra: intent));
     await pumpFrames(tester, frames: 14);
   }
 
@@ -164,7 +166,7 @@ void main() {
   ) async {
     final HearthDatabase db = await pumpHearthApp(tester);
     final BuildContext context = tester.element(find.byType(Scaffold).first);
-    GoRouter.of(context).push('/food/new');
+    unawaited(GoRouter.of(context).push('/food/new'));
     await pumpFrames(tester, frames: 14);
     await fillAndSave(tester, 'Greek yogurt');
 

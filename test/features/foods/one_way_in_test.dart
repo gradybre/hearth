@@ -19,6 +19,7 @@ import 'package:hearth/features/foods/food_scope.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
 /// One way in, and whose foods you are looking at (review §6.2.6, §7.5).
 ///
@@ -197,6 +198,7 @@ Future<void> makeItARestaurants(WidgetTester tester, String restaurant) async {
     SwitchListTile,
     'From a restaurant',
   );
+  await revealPreference(tester, toggle);
   await tester.scrollUntilVisible(
     toggle,
     200,

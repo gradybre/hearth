@@ -193,6 +193,17 @@ class ServingDraft {
   /// is an answer, and it can be the whole of what somebody has entered so
   /// far. [isBlank] deliberately ignores those, which is why this cannot be
   /// written in terms of it.
+  /// Whether this row states any nutrition at all.
+  ///
+  /// Not [isTouched], which an amount on its own satisfies: a lookup that
+  /// answers with a name and no macros leaves a row with "100" in it and
+  /// four empty boxes, and that row is touched and says nothing.
+  bool get statesNutrition =>
+      kcal.trim().isNotEmpty ||
+      protein.trim().isNotEmpty ||
+      carbs.trim().isNotEmpty ||
+      fat.trim().isNotEmpty;
+
   bool get isTouched =>
       !isUntouchedStarter &&
       (amount.trim().isNotEmpty ||
@@ -472,6 +483,7 @@ class FoodDraft {
     this.massDisplayMode = MassDisplayMode.automatic,
     this.servingsPerPackage = '',
     this.packageServingId,
+    this.preferredServingId,
     this.packageServingsApproximate = false,
     this.originalPackageNutrition,
     this.packageNutritionReviewed = false,
@@ -522,6 +534,7 @@ class FoodDraft {
         ? ''
         : _countText(food.packageNutrition!.servingsPerPackage!),
     packageServingId: food.packageNutrition?.servingOptionId,
+    preferredServingId: food.preferredServingId,
     packageServingsApproximate: food.packageNutrition?.isApproximate ?? false,
     originalPackageNutrition: food.packageNutrition,
     packageNutritionReviewed: food.packageNutrition != null,
@@ -655,6 +668,9 @@ class FoodDraft {
           ? ''
           : _countText(carried.servingsPerPackage!),
       packageServingId: carried?.servingOptionId,
+      // Like the display mode above: a preference the household already set
+      // is not something a fresh scan should reset (spec R4, R8).
+      preferredServingId: food.preferredServingId,
       packageServingsApproximate: carried?.isApproximate ?? false,
       originalPackageNutrition: carried,
       packageNutritionReviewed: carried != null,
@@ -966,6 +982,9 @@ class FoodDraft {
       massDisplayMode: massDisplayMode,
       servingsPerPackage: mergedServingsPerPackage,
       packageServingId: suggestedServingId,
+      // A label read fills rows in; it never overrides which one a screen
+      // was told to lead with.
+      preferredServingId: preferredServingId,
       packageServingsApproximate: mergedApproximate,
       originalPackageNutrition: originalPackageNutrition,
       packageNutritionReviewed: packageNutritionReviewed,
@@ -1046,6 +1065,29 @@ class FoodDraft {
   /// for a package relationship. A photo can suggest one; only
   /// [confirmPackageNutrition] activates it.
   final String? packageServingId;
+
+  /// The serving a screen leads with, when it is not the first one
+  /// (spec §5.6, F08, S07's "Show nutrition first for").
+  ///
+  /// Separate from the first row, which is the *baseline*: plan and repeat
+  /// arithmetic divide by it, so reordering servings to get a friendlier
+  /// display would silently restate every portion already recorded against
+  /// this food. Null is not "none" — it means the baseline leads, which is
+  /// what every food did before this existed.
+  final String? preferredServingId;
+
+  /// [preferredServingId], but only when it still names a serving that is
+  /// going to be saved.
+  ///
+  /// A row can be deleted after being chosen here. Saving the dangling id
+  /// would be harmless to read — [Food.preferredServing] falls back — but it
+  /// would be a lie in the record, and it would come back to life if a new
+  /// row were ever given the same id.
+  String? get usablePreferredServingId {
+    final String? id = preferredServingId;
+    if (id == null) return null;
+    return usableServings.any((ServingDraft s) => s.id == id) ? id : null;
+  }
 
   /// Whether the servings-per-package count is a printed "about" figure
   /// (spec R10), carried through to the confirmed relationship.
@@ -1634,6 +1676,7 @@ class FoodDraft {
       isZeroCalorie: isZeroCalorie,
       isModifier: isModifier,
       massDisplayMode: massDisplayMode,
+      preferredServingId: usablePreferredServingId,
       // Frozen at the last explicit confirm (spec R10, R13): the editable
       // package/nutrition fields above never reach a saved food on their
       // own, so an edit to an unrelated field can never activate or clear
@@ -1676,6 +1719,10 @@ class FoodDraft {
     /// Pass `null` explicitly to clear the current proposed serving; omit
     /// entirely to leave it as-is.
     Object? packageServingId = _unset,
+
+    /// Pass `null` explicitly to go back to leading with the baseline; omit
+    /// entirely to leave it as-is.
+    Object? preferredServingId = _unset,
     bool? packageServingsApproximate,
 
     /// Pass `null` explicitly to clear the confirmed relationship; omit
@@ -1711,6 +1758,9 @@ class FoodDraft {
     packageServingId: identical(packageServingId, _unset)
         ? this.packageServingId
         : packageServingId as String?,
+    preferredServingId: identical(preferredServingId, _unset)
+        ? this.preferredServingId
+        : preferredServingId as String?,
     packageServingsApproximate:
         packageServingsApproximate ?? this.packageServingsApproximate,
     originalPackageNutrition: identical(originalPackageNutrition, _unset)
@@ -1791,6 +1841,7 @@ class FoodDraft {
     massDisplayMode,
     servingsPerPackage,
     packageServingId,
+    preferredServingId,
     packageServingsApproximate,
     originalPackageNutrition?.toJson(),
     packageNutritionReviewed,
@@ -1825,6 +1876,7 @@ class FoodDraft {
     'mass_display_mode': massDisplayMode.toStorage(),
     'servings_per_package': servingsPerPackage,
     'package_serving_id': packageServingId,
+    'preferred_serving_id': preferredServingId,
     'package_servings_approximate': packageServingsApproximate,
     'original_package_nutrition': originalPackageNutrition?.toJson(),
     'package_nutrition_reviewed': packageNutritionReviewed,
@@ -1865,6 +1917,7 @@ class FoodDraft {
     ),
     servingsPerPackage: '${json['servings_per_package'] ?? ''}',
     packageServingId: json['package_serving_id'] as String?,
+    preferredServingId: json['preferred_serving_id'] as String?,
     packageServingsApproximate: json['package_servings_approximate'] == true,
     originalPackageNutrition: json['original_package_nutrition'] is Map
         ? PackageNutrition.fromJson(

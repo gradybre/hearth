@@ -13,6 +13,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
 /// A package-only read, through Save and back out again (spec R11).
 ///
@@ -133,11 +134,8 @@ void main() {
       reason: 'no panel was photographed, so no 100 g row was ever read',
     );
 
-    await tester.scrollUntilVisible(
-      find.widgetWithText(TextField, '10 oz'),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // The package size is on "Serving & package" since S06.
+    await openServingAndPackage(tester);
     expect(find.widgetWithText(TextField, '10 oz'), findsOneWidget);
   });
 }

@@ -9,6 +9,7 @@ import 'package:hearth/features/foods/food_library_screen.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
 /// A household's standing choices (spec §5.3).
 ///
@@ -92,6 +93,7 @@ void main() {
       await pumpFrames(tester);
 
       await tester.enterText(find.byType(TextField).first, 'Whole milk');
+      await revealPreference(tester, find.text('Use this by default'));
       await tester.tap(find.text('Use this by default'));
       await pumpFrames(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -362,6 +364,7 @@ void zeroCalorieTests() {
 
       // A blank draft opens on 100 g with no macros, which is exactly the
       // state where "is that zero, or is it missing?" is a real question.
+      await revealPreference(tester, find.text('This really is 0 calories'));
       expect(find.text('This really is 0 calories'), findsOneWidget);
     });
 
@@ -389,6 +392,7 @@ void zeroCalorieTests() {
       );
       await pumpFrames(tester);
 
+      await revealPreference(tester, find.text('This really is 0 calories'));
       expect(find.text('This really is 0 calories'), findsNothing);
     });
 
@@ -400,6 +404,7 @@ void zeroCalorieTests() {
 
       await tester.enterText(find.byType(TextField).first, 'Black coffee');
       await pumpFrames(tester);
+      await revealPreference(tester, find.text('This really is 0 calories'));
       await tester.tap(find.text('This really is 0 calories'));
       await pumpFrames(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -476,6 +481,7 @@ void editingExistingTests() {
     await tester.tap(find.text('Maverick Ranch 96/4 Ground Beef'));
     await pumpFrames(tester, frames: 12);
 
+    await revealPreference(tester, find.text('Use this by default'));
     await tester.tap(find.text('Use this by default'));
     await pumpFrames(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -512,6 +518,7 @@ void editingExistingTests() {
     await tester.tap(find.text('Whole milk'));
     await pumpFrames(tester, frames: 12);
 
+    await revealPreference(tester, find.text('Use this by default'));
     await tester.tap(find.text('Use this by default'));
     await pumpFrames(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));

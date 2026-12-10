@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/adapters/nutrition_source.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
-import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/domain/models/recipe.dart';
+import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart' show pumpFrames;
 import '../../support/fixtures.dart';
