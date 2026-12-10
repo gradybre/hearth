@@ -145,3 +145,58 @@ and follows the key-presence rule.
 **Verified:** 1596 domain · 1123 architecture + data · `supabase db reset`
 clean · `schema_guards.sql` clean · eleven SQL validator cases agreeing with
 their Dart counterparts. `flutter analyze lib/ test/` clean.
+
+---
+
+## Phase 2b — Screens · in progress
+
+| Piece | What landed | State |
+|---|---|---|
+| Return contract | `LoggingIntent` travels to the editor and back | **Done** |
+| Create from a meal | The log sheet offers the three ways in | **Done** |
+| S06 focused editor | Task first, settings folded, two-column nutrients | **Done** |
+| S07 serving & package | Its own screen, with the preferred-serving choice | **Done** |
+| S08/S09/S34 | Visible validation, package review at save | To do |
+| S23 | Portion-first food detail | To do |
+| S32/S35 | Valid serving with an unfinished package; multipacks | To do |
+
+### The return contract
+
+The editor saved a food and popped a bare id. Whether the day, the slot and
+plan-vs-log survived depended on whether whatever pushed it was still
+mounted — and anything re-deriving them at the far end would have recovered
+*today's*, so a breakfast added for last Tuesday would quietly have become
+this morning's. `LoggingIntent`, already written for the restaurant path,
+now travels to the food editor too, through a `LoggingIntentScope` that
+every route carrying one puts in scope. Threading it by hand through the
+three or four screens food creation runs across means four call sites that
+can each forget it, and forgetting it is silent: the food still saves and
+only the meal goes missing.
+
+The log sheet's own path deliberately carries **no** intent — it stays
+mounted beneath whatever it pushes, so the food comes back to the portion
+step already open. An intent as well would stack a second log sheet on the
+first: two portion steps for one meal.
+
+### What the split turned up
+
+Two defects that reading the code would not have found.
+
+- A package-only label read leaves a food with **no serving rows**, and the
+  new panel indexed `servings[0]`. A RangeError building the screen, caught
+  by the existing package-only tests.
+- A lookup answering with a name and no macros leaves a blank 100 g row that
+  a later label read adds its rows *after*. The panel led with the blank
+  one: an empty form in front of somebody whose figures had just been read.
+  That is **F09 by a route the review did not have**. The panel leads with
+  the first row that states nutrition now.
+
+### Known, not done
+
+Brand and Store stay side by side at three times the text, where "Everyday
+Pantry" shows "Every". A reflowing two-up broke the Walmart round-trip in a
+way I could not explain, so it is out rather than in-and-mysterious.
+
+**Verified:** 6676 green, 461 suites loaded, suite-coverage audit clean.
+`flutter analyze` clean but for one import that predates this work.
+Screens rendered into `implemented/`.
