@@ -43,6 +43,20 @@ class PackageReviewScreen extends StatelessWidget {
 
   final FoodDraft draft;
 
+  /// Whether the two amounts describe different food (S09, spec R9).
+  ///
+  /// A panel that says "drained" against a net weight that includes the
+  /// packing liquid is not an unconfirmed relationship — it is two claims
+  /// about different things, and confirming it would write a figure that is
+  /// wrong by however much liquid was in the can. So this state offers no
+  /// Confirm. The serving's own nutrition is unaffected and still saves,
+  /// which is the sentence somebody needs to read here.
+  bool get conflicts => draft.packageNutritionError != null;
+
+  /// The conflict in the draft's own words, which name the actual mismatch.
+  String get _conflict =>
+      draft.packageNutritionError ?? 'These amounts cannot be related.';
+
   /// The relationship's own figures, for the whole package.
   ///
   /// Shown because "about 3½ servings" is not a thing anybody can check,
@@ -120,7 +134,9 @@ class PackageReviewScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            draft.hasStalePackageNutrition
+                            conflicts
+                                ? 'These amounts describe different food'
+                                : draft.hasStalePackageNutrition
                                 ? 'The package or serving has changed'
                                 : 'Package servings are not confirmed yet',
                             style: context.text.body.copyWith(
@@ -129,8 +145,11 @@ class PackageReviewScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: HearthSpacing.xxs),
                           Text(
-                            'Check the relationship below, then save in one '
-                            'action.',
+                            conflicts
+                                ? '$_conflict Your serving nutrition can '
+                                      'still be saved.'
+                                : 'Check the relationship below, then save '
+                                      'in one action.',
                             style: context.text.metadata.copyWith(
                               color: colors.textSecondary,
                             ),
@@ -144,7 +163,13 @@ class PackageReviewScreen extends StatelessWidget {
                     _Fact(label: 'One label serving', value: _servingLabel),
                     const Divider(height: HearthSpacing.lg),
                     _Fact(label: 'Servings per package', value: _countLabel),
-                    if (whole != null) ...<Widget>[
+                    // Not in the conflict state. That figure is computed
+                    // through the very relationship this screen is saying
+                    // does not hold — it is wrong by however much liquid was
+                    // in the can, and printing it under "these amounts
+                    // describe different food" invites somebody to believe
+                    // it anyway.
+                    if (whole != null && !conflicts) ...<Widget>[
                       const Divider(height: HearthSpacing.lg),
                       NutritionLine(
                         figure:
@@ -174,15 +199,21 @@ class PackageReviewScreen extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: HearthSpacing.lg),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        key: const Key('package-review-edit'),
-                        onPressed: () =>
-                            Navigator.of(context).pop(PackageReviewChoice.edit),
-                        child: const Text('Edit package details'),
+                    // The quiet way back to the fields. In the conflict
+                    // state the same destination is the prominent action
+                    // below, and two of them would be two answers to one
+                    // question.
+                    if (!conflicts)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: const Key('package-review-edit'),
+                          onPressed: () =>
+                              Navigator.of(context)
+                                  .pop(PackageReviewChoice.edit),
+                          child: const Text('Edit package details'),
+                        ),
                       ),
-                    ),
                     if (reflow) ...<Widget>[
                       const SizedBox(height: HearthSpacing.lg),
                       _actions(context),
@@ -208,25 +239,49 @@ class PackageReviewScreen extends StatelessWidget {
   Widget _actions(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: <Widget>[
-      // The declining answer first and quieter, because the conversion is
-      // usually right and confirming is usually what somebody came here to do.
+      // The declining answer first and quieter when there is something to
+      // confirm, because the conversion is usually right and confirming is
+      // usually what somebody came here to do. In the conflict state it is
+      // the only answer that saves, so it leads instead.
       SizedBox(
         width: double.infinity,
-        child: OutlinedButton(
-          key: const Key('package-review-without'),
-          onPressed: () =>
-              Navigator.of(context).pop(PackageReviewChoice.saveWithout),
-          child: const Text('Save without this conversion'),
-        ),
+        child: conflicts
+            ? OutlinedButton(
+                key: const Key('package-review-edit-amounts'),
+                onPressed: () =>
+                    Navigator.of(context).pop(PackageReviewChoice.edit),
+                child: const Text('Correct the package or serving'),
+              )
+            : OutlinedButton(
+                key: const Key('package-review-without'),
+                onPressed: () =>
+                    Navigator.of(context).pop(PackageReviewChoice.saveWithout),
+                child: const Text('Save without this conversion'),
+              ),
       ),
       const SizedBox(height: HearthSpacing.sm),
       SizedBox(
         width: double.infinity,
-        child: FilledButton(
-          key: const Key('package-review-confirm'),
-          onPressed: () =>
-              Navigator.of(context).pop(PackageReviewChoice.confirm),
-          child: const Text('Confirm & save food'),
+        child: conflicts
+            ? FilledButton(
+                key: const Key('package-review-without'),
+                onPressed: () =>
+                    Navigator.of(context).pop(PackageReviewChoice.saveWithout),
+                child: const Text('Save without package conversion'),
+              )
+            : FilledButton(
+                key: const Key('package-review-confirm'),
+                onPressed: () =>
+                    Navigator.of(context).pop(PackageReviewChoice.confirm),
+                child: const Text('Confirm & save food'),
+              ),
+      ),
+      const SizedBox(height: HearthSpacing.xs),
+      Text(
+        'Package details stay in a draft for later.',
+        textAlign: TextAlign.center,
+        style: context.text.metadata.copyWith(
+          color: context.colors.textSecondary,
         ),
       ),
     ],

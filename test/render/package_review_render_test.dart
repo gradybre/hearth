@@ -27,6 +27,9 @@ const List<Scene> _devices = <Scene>[
   Scene(name: 'package-review-small-3x', size: Size(320, 568), textScale: 3),
 ];
 
+/// The same screen when the two amounts describe different food (S09).
+const List<Scene> _conflict = <Scene>[Scene(name: 'package-conflict-phone')];
+
 FoodDraft _draft() {
   final Food beans = aFood(
     'Black beans, low sodium',
@@ -81,6 +84,47 @@ void main() {
       // scroll view past the reflow threshold rather than being drawn twice.
       expect(find.text('Confirm & save food'), findsOneWidget);
       expect(find.text('Save without this conversion'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await writeScene(tester, scene);
+    });
+  }
+
+  for (final Scene scene in _conflict) {
+    testWidgets('${scene.name}: two amounts that disagree', (
+      WidgetTester tester,
+    ) async {
+      await pumpHearthApp(
+        tester,
+        size: scene.size,
+        brightness: scene.brightness,
+        textScale: scene.textScale,
+      );
+      final BuildContext context = tester.element(find.byType(Scaffold).first);
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<PackageReviewChoice>(
+            builder: (BuildContext _) => PackageReviewScreen(
+              draft: _draft().copyWith(
+                packageReviewNotes: const <String>[
+                  'The label serving is drained; this needs manual '
+                      'confirmation.',
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester, frames: 14);
+
+      // No Confirm: confirming would write a figure wrong by however much
+      // liquid was in the can.
+      expect(find.text('Confirm & save food'), findsNothing);
+      expect(find.text('Save without package conversion'), findsOneWidget);
+      expect(find.text('Correct the package or serving'), findsOneWidget);
+      // Nor the figure computed through the relationship being disputed: it
+      // is wrong by however much liquid was in the can, and printing it here
+      // would invite somebody to believe it anyway.
+      expect(find.textContaining('385'), findsNothing);
       expect(tester.takeException(), isNull);
       await writeScene(tester, scene);
     });

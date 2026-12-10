@@ -310,7 +310,15 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
     if (_draft.isValid &&
         _restaurantError == null &&
         (_draft.packageNutritionNeedsConfirmation ||
-            _draft.hasStalePackageNutrition)) {
+            _draft.hasStalePackageNutrition ||
+            // And the case where the two amounts cannot be related at all
+            // (S09): a "drained" panel against a net weight that includes
+            // the packing liquid. The save went through before, quietly
+            // dropping the relationship, because `toFood` declines to write
+            // one it cannot validate. Quietly is the problem — somebody
+            // typed those fields, and nothing said where they went.
+            (_draft.hasEnteredPackageFields &&
+                _draft.packageNutritionError != null))) {
       final PackageReviewChoice? choice = await Navigator.of(context)
           .push<PackageReviewChoice>(
             MaterialPageRoute<PackageReviewChoice>(
