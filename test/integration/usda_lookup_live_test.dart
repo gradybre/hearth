@@ -105,6 +105,58 @@ void main() {
     skip: skip,
   );
 
+  test('a staple is answered with the vegetable, not what is made from it', () async {
+    // FDC's own relevance for this query is unusable: it answers with two
+    // branded packets and then sweet potato tots, bread, pie, chips and paste.
+    // The vegetable's entries begin at position 12 of 50 and its raw entry at
+    // 26 — well past the seven results `NutritionLookup` gives one source — so
+    // the household searched for a sweet potato and was shown none.
+    //
+    // Restricting the query to the curated datasets is not the fix by itself:
+    // asked for Foundation and SR Legacy alone, FDC leads with "Sweet potato
+    // leaves, raw" and four jars of baby food. What makes it work is reading
+    // the name — which is why every assertion here is about the top of the
+    // list rather than about the list containing something somewhere.
+    final List<NutritionMatch> results = await usda.search(
+      'sweet potato',
+      limit: 20,
+    );
+
+    expect(results, isNotEmpty);
+    expect(
+      results.take(5).map((NutritionMatch m) => m.food.name),
+      everyElement(contains(RegExp('sweet potato', caseSensitive: false))),
+      reason: 'the first results must be sweet potatoes, not tots or pie',
+    );
+    // `everyElement`, not `any`: the first version of this asserted that at
+    // least one of the five was not junk, which the pre-fix ordering — two
+    // branded "SWEET POTATO" packets, then tots and bread — satisfied. It
+    // could not fail for the bug it was written to catch.
+    expect(
+      results.take(5).map((NutritionMatch m) => m.food.name),
+      everyElement(
+        isNot(
+          matches(
+            RegExp(
+              'leaves|babyfood|baby food|chips|pie|bread|tots|paste',
+              caseSensitive: false,
+            ),
+          ),
+        ),
+      ),
+      reason: 'nothing made from a sweet potato belongs in the first five',
+    );
+    // And the vegetable itself leads: a branded packet at the top is the
+    // complaint, not the fix. `isGeneric` is the curated side of USDA.
+    expect(
+      results.first.isGeneric,
+      isTrue,
+      reason:
+          'a search for an ingredient should lead with the ingredient, '
+          'not with a shop\'s packet of it: got "${results.first.food.name}"',
+    );
+  }, skip: skip);
+
   test('an empty query never reaches the function', () async {
     expect(await usda.search('   '), isEmpty);
   }, skip: skip);

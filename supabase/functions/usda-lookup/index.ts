@@ -14,6 +14,7 @@
 // this project's USDA quota.
 
 import { type Match, toMatch } from './narrow.ts';
+import { combinePasses, CURATED_DATA_TYPES, type Pass } from './rank.ts';
 
 const FDC = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -45,10 +46,17 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   try {
-    const matches = barcode
-      ? await byBarcode(barcode, key)
-      : await search(query, limit, key);
-    return json({ matches });
+    if (barcode) return json({ matches: await byBarcode(barcode, key) });
+
+    const merged = await searchText(query, limit, key);
+    if ('failed' in merged) {
+      // Both passes failed, so this is upstream being unreachable rather than
+      // a food that is not there. 502 and an empty list: the client reads that
+      // as "this source had nothing" and the chain moves on.
+      console.error(`both FDC passes failed for "${query}": ${merged.failed}`);
+      return json({ error: merged.failed, matches: [] }, 502);
+    }
+    return json({ matches: merged.matches });
   } catch (error) {
     // Upstream being unreachable is not this function's failure, and the
     // client treats a 502 as "this source had nothing" and moves on.
@@ -64,6 +72,55 @@ async function byBarcode(barcode: string, key: string): Promise<Match[]> {
   const found = await search(barcode, 25, key, 'Branded');
   const exact = found.filter((m) => m.barcode === barcode);
   return exact.length > 0 ? [exact[0]] : [];
+}
+
+/// Text search, in two passes.
+///
+/// The unrestricted pass is the answer FDC would have given on its own. The
+/// curated pass is here because that answer buries the ingredient: a search for
+/// "sweet potato" puts tots, bread, pie and chips above the vegetable, whose
+/// own entries start at position 12. `rank.ts` explains the ordering and why
+/// restricting the query to the curated datasets is not enough by itself.
+///
+/// Two requests per search rather than one. That is the cost, and it is paid
+/// concurrently so the user waits for the slower of the two rather than the sum.
+///
+/// Neither pass may take the other down with it. The first version of this
+/// caught only the curated pass, so a 429 or a timeout on the unrestricted one
+/// rejected the pair and threw away curated rows already in hand — the better
+/// rows, discarded because the worse request failed. `combinePasses` holds that
+/// policy because `index.ts` cannot be imported to test it.
+async function searchText(
+  query: string,
+  limit: number,
+  key: string,
+): Promise<{ matches: Match[] } | { failed: string }> {
+  const [curated, general] = await Promise.all([
+    attempt(
+      'curated',
+      () => search(query, limit, key, CURATED_DATA_TYPES.join(',')),
+    ),
+    attempt('general', () => search(query, limit, key)),
+  ]);
+
+  return combinePasses(curated, general, query, limit);
+}
+
+/// Run one pass, and say so in the logs if it failed.
+///
+/// Without the log a renamed dataset or a spent quota silently reverts this
+/// function to the behaviour it had before the curated pass existed: green
+/// tests, nothing in the logs, and the feature entirely dead.
+async function attempt(
+  label: string,
+  run: () => Promise<Match[]>,
+): Promise<Pass> {
+  try {
+    return { ok: true, matches: await run() };
+  } catch (error) {
+    console.error(`FDC ${label} pass failed: ${error}`);
+    return { ok: false, error: `${label}: ${error}` };
+  }
 }
 
 async function search(
