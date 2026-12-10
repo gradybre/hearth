@@ -1,0 +1,299 @@
+{
+  "screens": [
+    {
+      "id": "s01",
+      "name": "Log: at home",
+      "file": "mockups/s01-log-at-home.png",
+      "width": 390,
+      "height": 1069.28125,
+      "overflow": []
+    },
+    {
+      "id": "s02",
+      "name": "Log: no results",
+      "file": "mockups/s02-log-no-results.png",
+      "width": 390,
+      "height": 920.078125,
+      "overflow": []
+    },
+    {
+      "id": "s03",
+      "name": "Food: choose capture method",
+      "file": "mockups/s03-food-choose-capture-method.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s04",
+      "name": "Food: barcode recovery",
+      "file": "mockups/s04-food-barcode-recovery.png",
+      "width": 390,
+      "height": 916.5625,
+      "overflow": []
+    },
+    {
+      "id": "s05",
+      "name": "Food: label and package photos",
+      "file": "mockups/s05-food-label-and-package-photos.png",
+      "width": 390,
+      "height": 947.03125,
+      "overflow": []
+    },
+    {
+      "id": "s06",
+      "name": "Food: focused editor",
+      "file": "mockups/s06-food-focused-editor.png",
+      "width": 390,
+      "height": 1272.546875,
+      "overflow": []
+    },
+    {
+      "id": "s07",
+      "name": "Food: serving and package",
+      "file": "mockups/s07-food-serving-and-package.png",
+      "width": 390,
+      "height": 1276.09375,
+      "overflow": []
+    },
+    {
+      "id": "s08",
+      "name": "Food: save validation",
+      "file": "mockups/s08-food-save-validation.png",
+      "width": 390,
+      "height": 1098.84375,
+      "overflow": []
+    },
+    {
+      "id": "s09",
+      "name": "Food: package needs review",
+      "file": "mockups/s09-food-package-needs-review.png",
+      "width": 390,
+      "height": 933.140625,
+      "overflow": []
+    },
+    {
+      "id": "s10",
+      "name": "Log: portion after creation",
+      "file": "mockups/s10-log-portion-after-creation.png",
+      "width": 390,
+      "height": 1187.53125,
+      "overflow": []
+    },
+    {
+      "id": "s11",
+      "name": "Recipe: choose how to add",
+      "file": "mockups/s11-recipe-choose-how-to-add.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s12",
+      "name": "Recipe: link import",
+      "file": "mockups/s12-recipe-link-import.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s13",
+      "name": "Recipe: photo import",
+      "file": "mockups/s13-recipe-photo-import.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s14",
+      "name": "Recipe: focused editor",
+      "file": "mockups/s14-recipe-focused-editor.png",
+      "width": 390,
+      "height": 1266.296875,
+      "overflow": []
+    },
+    {
+      "id": "s15",
+      "name": "Recipe: review nutrition",
+      "file": "mockups/s15-recipe-review-nutrition.png",
+      "width": 390,
+      "height": 1235.0625,
+      "overflow": []
+    },
+    {
+      "id": "s16",
+      "name": "Recipe: scoped food choice",
+      "file": "mockups/s16-recipe-scoped-food-choice.png",
+      "width": 390,
+      "height": 1145.84375,
+      "overflow": []
+    },
+    {
+      "id": "s17",
+      "name": "Restaurant: choose destination",
+      "file": "mockups/s17-restaurant-choose-destination.png",
+      "width": 390,
+      "height": 924.09375,
+      "overflow": []
+    },
+    {
+      "id": "s18",
+      "name": "Restaurant: single item",
+      "file": "mockups/s18-restaurant-single-item.png",
+      "width": 390,
+      "height": 870.4375,
+      "overflow": []
+    },
+    {
+      "id": "s19",
+      "name": "Restaurant: build a bowl",
+      "file": "mockups/s19-restaurant-build-a-bowl.png",
+      "width": 390,
+      "height": 1265.640625,
+      "overflow": []
+    },
+    {
+      "id": "s20",
+      "name": "Restaurant: review order",
+      "file": "mockups/s20-restaurant-review-order.png",
+      "width": 390,
+      "height": 1160.25,
+      "overflow": []
+    },
+    {
+      "id": "s21",
+      "name": "Library: foods",
+      "file": "mockups/s21-library-foods.png",
+      "width": 390,
+      "height": 1124.78125,
+      "overflow": []
+    },
+    {
+      "id": "s22",
+      "name": "Library: homemade recipes",
+      "file": "mockups/s22-library-homemade-recipes.png",
+      "width": 390,
+      "height": 1009.640625,
+      "overflow": []
+    },
+    {
+      "id": "s23",
+      "name": "Food: portion-first detail",
+      "file": "mockups/s23-food-portion-first-detail.png",
+      "width": 390,
+      "height": 1195.15625,
+      "overflow": []
+    },
+    {
+      "id": "s24",
+      "name": "Foods: matching preferences",
+      "file": "mockups/s24-foods-matching-preferences.png",
+      "width": 390,
+      "height": 1009.796875,
+      "overflow": []
+    },
+    {
+      "id": "s25",
+      "name": "Food: duplicate review",
+      "file": "mockups/s25-food-duplicate-review.png",
+      "width": 390,
+      "height": 958.515625,
+      "overflow": []
+    },
+    {
+      "id": "s26",
+      "name": "Food: save retry",
+      "file": "mockups/s26-food-save-retry.png",
+      "width": 390,
+      "height": 918.921875,
+      "overflow": []
+    },
+    {
+      "id": "s27",
+      "name": "Recipe: AI handoff",
+      "file": "mockups/s27-recipe-ai-handoff.png",
+      "width": 390,
+      "height": 849.421875,
+      "overflow": []
+    },
+    {
+      "id": "s28",
+      "name": "Restaurant: add menu information",
+      "file": "mockups/s28-restaurant-add-menu-information.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s29",
+      "name": "Restaurant: single-item portion",
+      "file": "mockups/s29-restaurant-single-item-portion.png",
+      "width": 390,
+      "height": 950.953125,
+      "overflow": []
+    },
+    {
+      "id": "s30",
+      "name": "Restaurant: bowl portion",
+      "file": "mockups/s30-restaurant-bowl-portion.png",
+      "width": 390,
+      "height": 975.640625,
+      "overflow": []
+    },
+    {
+      "id": "s31",
+      "name": "Food: saved, continue after interruption",
+      "file": "mockups/s31-food-saved-continue-after-interruption.png",
+      "width": 390,
+      "height": 844,
+      "overflow": []
+    },
+    {
+      "id": "s32",
+      "name": "Log: valid serving, package unfinished",
+      "file": "mockups/s32-log-valid-serving-package-unfinished.png",
+      "width": 390,
+      "height": 1053.234375,
+      "overflow": []
+    },
+    {
+      "id": "s33",
+      "name": "Food: editor from the library",
+      "file": "mockups/s33-food-editor-from-the-library.png",
+      "width": 390,
+      "height": 1182.25,
+      "overflow": []
+    },
+    {
+      "id": "s34",
+      "name": "Food: confirm package at Save",
+      "file": "mockups/s34-food-confirm-package-at-save.png",
+      "width": 390,
+      "height": 1033.53125,
+      "overflow": []
+    },
+    {
+      "id": "s35",
+      "name": "Food: multipack portions",
+      "file": "mockups/s35-food-multipack-portions.png",
+      "width": 390,
+      "height": 1004.453125,
+      "overflow": []
+    },
+    {
+      "id": "s36",
+      "name": "Restaurant: saved orders",
+      "file": "mockups/s36-restaurant-saved-orders.png",
+      "width": 390,
+      "height": 1014.046875,
+      "overflow": []
+    }
+  ],
+  "errors": [],
+  "narrowViewportOverflow": [],
+  "interactions": {
+    "oneCan": "≈385 calories",
+    "focus": "invalid-amount",
+    "createFromLog": true
+  }
+}

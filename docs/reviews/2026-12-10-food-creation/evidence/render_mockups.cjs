@@ -1,0 +1,54 @@
+const { chromium } = require('playwright');
+const fs=require('fs');
+const path=require('path');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1200,height:1000},deviceScaleFactor:2});
+ const lucidePath=process.env.HEARTH_REVIEW_LUCIDE || '/Users/brendan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/lucide/dist/umd/lucide.min.js';
+ await page.addInitScript({path:lucidePath});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('file://'+root+'/hearth-creation-preview.html');
+ await page.evaluate(()=>document.fonts.ready);
+ const screens=await page.evaluate(()=>window.hearthPreview.screens);
+ const manifest=[];
+ for(const s of screens){
+  await page.evaluate(id=>window.hearthPreview.show(id),s.id);
+  const slug=s.id+'-'+s.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+  const box=await page.locator('#review-phone').boundingBox();
+  const overflow=await page.locator('#review-phone').evaluate(el=>[...el.querySelectorAll('*')].filter(x=>x.tagName!=='OPTION'&&x.getClientRects().length>0&&(x.getBoundingClientRect().right>el.getBoundingClientRect().right+1||x.getBoundingClientRect().left<el.getBoundingClientRect().left-1)).map(x=>x.tagName+':'+x.textContent.slice(0,45)));
+  await page.locator('#review-phone').screenshot({path:root+'/mockups/'+slug+'.png'});
+  manifest.push({...s,file:'mockups/'+slug+'.png',width:box.width,height:box.height,overflow});
+ }
+ await page.evaluate(()=>window.hearthPreview.desktop());
+ await page.locator('#review-phone').screenshot({path:root+'/mockups/desktop-recipe-editor.png'});
+ await page.evaluate(()=>{window.hearthPreview.show('s06');document.querySelector('#hearth-review').style.colorScheme='dark';});
+ await page.locator('#review-phone').screenshot({path:root+'/mockups/dark-food-editor.png'});
+ await page.evaluate(()=>{document.querySelector('#hearth-review').style.colorScheme='light';window.hearthPreview.large();});
+ await page.locator('#review-phone').screenshot({path:root+'/mockups/small-large-text-food-editor.png'});
+ await page.evaluate(()=>window.hearthPreview.show('s10'));
+ await page.locator('#portion-amount').fill('1');
+ const oneCan=await page.locator('#portion-cal').innerText();
+ if(!oneCan.includes('385')) throw Error('Portion calculation failed: '+oneCan);
+ await page.evaluate(()=>window.hearthPreview.show('s08'));
+ await page.locator('[data-focus]').click();
+ await page.locator('.footer .primary').click();
+ if(await page.locator('h1').innerText()!=='New food')throw Error('Invalid save should not navigate');
+ const focused=await page.evaluate(()=>document.activeElement.id);
+ if(focused!=='invalid-amount')throw Error('Error focus failed');
+ await page.evaluate(()=>window.hearthPreview.show('s01'));
+ await page.locator('button[data-go="s03"]').click();
+ if(await page.locator('h1').innerText()!=='Add a food')throw Error('Create flow failed');
+ await page.evaluate(()=>window.hearthPreview.show('s09'));
+ await page.locator('.footer .primary').click();
+ if(await page.locator('#review-phone').getAttribute('data-screen')!=='s32')throw Error('Incomplete package must use valid label portion');
+ await page.evaluate(()=>window.hearthPreview.show('s23'));
+ await page.locator('#detail-basis').selectOption({index:1});
+ if(!(await page.locator('#portion-cal').innerText()).includes('385'))throw Error('Whole can display failed');
+ await page.setViewportSize({width:320,height:568});
+ const narrow=[];
+ for(const s of screens){await page.evaluate(id=>window.hearthPreview.show(id),s.id);const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);if(overflow)narrow.push(s.id);}
+ fs.writeFileSync(root+'/mockups/manifest.json',JSON.stringify({screens:manifest,errors,narrowViewportOverflow:narrow,interactions:{oneCan,focus:focused,createFromLog:true}},null,2));
+ console.log(JSON.stringify({screens:manifest.length,errors,overflow:manifest.filter(x=>x.overflow.length),narrow,interactions:'passed'}));
+ await browser.close();
+})();
