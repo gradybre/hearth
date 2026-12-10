@@ -102,7 +102,38 @@ Core entities (Postgres tables, RLS-scoped):
 - **recipe_collection** — id, collection_id, recipe_id (many-to-many; a recipe can live in multiple collections)
 - **food_profile** — id, user_id, calories_per_meal_prefs, protein_targets, preferred_meal_types[] (bowls, soups, rice bowls, etc.), dietary_preferences[], dislikes[], allergies[], default_macro_targets, learned_signals (derived). Seeded by a 10–20 question onboarding pass (skippable/resumable) and then **adapts over time** from what the user actually logs and what they search/ask in the AI generation chat.
 - **ingredient_match** — id, household_id, ingredient_string (normalized, e.g., "evoo"), food_id; remembers user-confirmed ingredient-string → food mappings so a correction never has to be made twice.
-- **food** — id, household_id (nullable = global), name, brand, store_tag, barcode, serving_options[], macros (kcal, protein_g, carb_g, fat_g per serving), macros_overridden (bool), mass_display_mode (automatic / ounces / weight), package_nutrition (nullable reviewed package/serving relationship), source (OFF / USDA / manual), is_deleted (soft delete)
+- **food** — id, household_id (nullable = global), name, brand, store_tag, barcode, serving_options[], macros (kcal, protein_g, carb_g, fat_g per serving), macros_overridden (bool), mass_display_mode (automatic / ounces / weight), package_nutrition (nullable reviewed package/serving relationship), preferred_serving_id (nullable), source (OFF / USDA / manual), is_deleted (soft delete)
+  - **`preferred_serving_id` is a display choice and never the denominator.**
+    The nutrition denominator is the first serving by sort order, and that is
+    what the plan and repeat maths divide by. Keeping the two apart is the
+    point: before this existed, the only way to change which portion a food
+    offered first was to reorder its servings, which §5.5 pins to pack
+    convention and which moved the denominator with it. Null means no
+    preference, read as the first serving; a preference naming a serving that
+    has since gone falls back rather than reading as "no portions".
+  - **`serving_options[].stated_nutrients` records which of the four majors
+    somebody entered.** Those four default to zero, so without it "I did not
+    enter this" and "this food has none of it" are the same stored value —
+    the distinction the minor three (§5.6) already had by being nullable.
+    **Null means no record was kept and is read as all four stated**, which
+    is every row written before this existed; the empty string is the
+    different answer. No historical zero is reinterpreted and no frozen
+    `macro_snapshot` is touched by it. Deliberately recorded beside the
+    figures rather than by making the four nullable: that would be a table
+    rebuild on the client, which applies new constraints to every row it
+    copies and can leave a device unable to open its own database.
+  - **`package_nutrition` is versioned, and more than one version is live at
+    once.** Version 1 states one relation — a mass package against a volume
+    serving. Version 2 says which of five relations it means (adding
+    package↔mass, volume↔volume, named counts and multipacks), whether a
+    human has confirmed it, and which state it was measured in. A plain
+    mass/volume link is still **written as version 1**, so it keeps applying
+    on a phone that has not updated; only the new shapes are version 2, and
+    an older build holds those inert rather than acting on rules it does not
+    have. Validation is per version and version 1's rules never change.
+    Converting on a record's own say-so is narrower than validity: only a
+    confirmed, as-packaged record does it, so R9's rule about packing liquid
+    survives somebody being able to *record* a drained measurement.
 - **personal_food** — user or household scoped foods created via manual entry / failed barcode
 - **meal_plan_day** — id, user_id, date, notes
 - **meal_plan_entry** — id, meal_plan_day_id, meal_slot (preworkout/breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)

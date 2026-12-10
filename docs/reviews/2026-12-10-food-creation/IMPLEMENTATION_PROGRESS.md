@@ -110,3 +110,38 @@ functions into one is risk with nothing to show.
 **Phase 1 verification:** 3870 green across `test/features` and `test/app`,
 the a11y sweeps included. `flutter analyze lib/` clean. 20 new tests in this
 last commit; 44 across the phase.
+
+---
+
+## Phase 2a — Data contracts · complete
+
+| Contract | Shape | State |
+|---|---|---|
+| 1 · Preferred display serving | `foods.preferred_serving_id`, nullable | **Done** |
+| 3 · Per-nutrient presence | `food_serving_options.stated_nutrients`, nullable | **Done** |
+| 2 · Broader equivalences | `package_nutrition` payload v2, no schema change | **Done** |
+| §4 spec amendment | All three written up, with their reading rules | **Done** |
+
+`schemaVersion` 31 → 32 in both declarations, schema dumped, migration tests
+regenerated, replay green from every historical version. Hosted migration
+written and proved against local Postgres; **nothing pushed to prod**.
+
+**Two bugs found by the new tests, one of them mine:**
+
+- `gramsPerMillilitre` gated on `appliesAutomatically`, so a confirmed record
+  measured *drained* produced 0.599 g/ml — the exact case R9 exists to
+  refuse. Now gated on `convertsOnItsOwn`.
+- `isValid` opened with `version != _currentVersion`. Bumping the version
+  would have silently deactivated every package relationship in prod, and it
+  would have looked like the new feature working.
+
+**One caveat, proved against Postgres rather than reasoned about:** an older
+phone's edit erases a `stated_nutrients` record, because `upsert_food`
+replaces serving rows wholesale. Benign — the field reverts to null, which
+every build reads as "all four stated", today's behaviour. It never yields a
+wrong figure. `preferred_serving_id` is unaffected: it lives on the food row
+and follows the key-presence rule.
+
+**Verified:** 1596 domain · 1123 architecture + data · `supabase db reset`
+clean · `schema_guards.sql` clean · eleven SQL validator cases agreeing with
+their Dart counterparts. `flutter analyze lib/ test/` clean.
