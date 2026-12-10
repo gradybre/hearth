@@ -372,4 +372,103 @@ void main() {
       },
     );
   }
+
+  group('reading a portion other than the label one (S23)', () {
+    // The screen stated one serving and stopped. A food is bought as a can,
+    // cooked by the cup and weighed in grams, and checking any of those
+    // meant opening the editor -- where the figures are fields, and a glance
+    // is one slip from an edit.
+    Food beans() => Food(
+      id: _foodId,
+      householdId: 'h1',
+      name: 'Black beans',
+      source: FoodSource.manual,
+      packSize: Quantity.of(14.5, Units.ounce),
+      servingOptions: <ServingOption>[
+        ServingOption(
+          id: 'cup',
+          label: '1/2 cup',
+          amount: Quantity.of(0.5, Units.cup),
+          macros: const Macros(kcal: 110, proteinG: 7, carbG: 20, fatG: 0.5),
+        ),
+      ],
+    );
+
+    testWidgets('the portions on offer are the ones you can log in', (
+      WidgetTester tester,
+    ) async {
+      await _openFood(tester, load: beans);
+
+      // Not a list this screen invented: a portion you can check here and
+      // cannot then log would be an answer nobody can act on.
+      expect(find.text('Show nutrition for'), findsOneWidget);
+      expect(find.byKey(const Key('detail-portion')), findsOneWidget);
+    });
+
+    testWidgets('a package size is stated before any portion of it', (
+      WidgetTester tester,
+    ) async {
+      await _openFood(tester, load: beans);
+
+      // What somebody standing at a cupboard actually has in their hand.
+      expect(find.text('Package'), findsOneWidget);
+      expect(find.text('14.5 oz'), findsOneWidget);
+    });
+
+    testWidgets('no package size, no strip', (WidgetTester tester) async {
+      // Nothing to say, so nothing said. A strip reading "Package: --" is
+      // the app describing an absence as a fact.
+      await _openFood(tester, load: _food);
+
+      expect(find.text('Package'), findsNothing);
+    });
+
+    testWidgets('the default-serving claim is not made of a raw unit', (
+      WidgetTester tester,
+    ) async {
+      await _openFood(tester, load: beans);
+      expect(find.text('Current default serving'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('detail-portion')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ml').last);
+      await tester.pumpAndSettle();
+
+      // "Default serving" says which of this food's servings is the
+      // baseline. A millilitre is not one of them, and letting the word
+      // drift onto a raw unit would make a true sentence about something
+      // else. A volume serving offers volume units, not grams: half a cup
+      // has no stated weight and §5.5 forbids inventing one.
+      expect(find.text('Current default serving'), findsNothing);
+      expect(find.text('Per ml'), findsOneWidget);
+    });
+
+    testWidgets('switching the portion rescales the figures', (
+      WidgetTester tester,
+    ) async {
+      await _openFood(tester, load: beans);
+      expect(find.textContaining('110'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('detail-portion')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ml').last);
+      await tester.pumpAndSettle();
+
+      // 110 kcal in half a cup is about 0.9 in a millilitre. Volume against
+      // volume needs no density, so this conversion is one the food really
+      // does state -- unlike grams, which half a cup says nothing about.
+      expect(find.textContaining('110'), findsNothing);
+      expect(find.textContaining('0.9'), findsWidgets);
+    });
+
+    testWidgets('the way to the editor is named', (WidgetTester tester) async {
+      await _openFood(tester, load: beans);
+
+      // Opening the editor was the only way to read another portion, which
+      // put every such glance one slip from an edit. It is the way to make
+      // one deliberately now.
+      expect(find.byKey(const Key('detail-edit-food')), findsOneWidget);
+      expect(find.text('Edit food'), findsOneWidget);
+    });
+  });
 }
