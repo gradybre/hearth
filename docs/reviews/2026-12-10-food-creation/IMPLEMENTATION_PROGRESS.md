@@ -10,7 +10,7 @@ all three additive data contracts land in Phase 2.
 | Phase | What it is | State |
 |---|---|---|
 | 0 | Shared UI vocabulary | **Done** — 84 tests green |
-| 1 | Correct misleading behaviour (F01–F07) | **In progress** — 4 of 7 done |
+| 1 | Correct misleading behaviour (F01–F07) | **Done** |
 | 2a | Data contracts + migration | Not started |
 | 2b | Serving-first editor, create-from-log | Not started |
 | 3 | Homemade creation and matching | Not started |
@@ -52,7 +52,7 @@ that is Phases 1–4.
 
 ---
 
-## Phase 1 — Correct misleading behaviour · in progress
+## Phase 1 — Correct misleading behaviour · complete
 
 | Finding | What was wrong | State |
 |---|---|---|
@@ -61,10 +61,10 @@ that is Phases 1–4.
 | — | `DefaultSweep` swept eaten-out recipes against the cooked shelf | **Done** (not in the review) |
 | Q2 | The picker remembered every pick silently; review asked first | **Done** |
 | F04 | Bulk review searched without kind, and discarded which sources were down | **Done** |
-| F07 | The log sheet searches food names only, never brands | Next |
-| F01 | A refused save only set a flag — no summary, no scroll, no focus | Next |
-| F02 | A typed-but-invalid serving row vanishes at save | Next |
-| Q1 | §5.2 forbids typed restaurant menus the app already allows | Spec, at phase end |
+| F07 | The log sheet searches food names only, never brands | **Done** |
+| F01 | A refused save only set a flag — no summary, no scroll, no focus | **Done** |
+| F02 | A typed-but-invalid serving row vanishes at save | **Done** |
+| Q1 | §5.2 forbids typed restaurant menus the app already allows | **Done** (spec) |
 
 **Found while fixing, worth knowing:**
 
@@ -81,3 +81,32 @@ that is Phases 1–4.
 
 **Verified so far:** 1163 green across recipes + adapters · 1270 green across
 recipes + foods · 770 across domain + matching. `flutter analyze lib/` clean.
+
+**Spec amendments landed with Phase 1** (§5.2 and §5.3):
+
+1. The restaurant/household split holds **everywhere a food is offered**, not
+   only where one is matched automatically. The old "for matching" wording is
+   why three paths crossed the line.
+2. A household may **transcribe** a published nutrition table into a
+   restaurant food of its own; the never-typed rule is about *global* rows,
+   which one person's typo would hand to every household.
+3. Precedence is remembered → unambiguous default → previously-used →
+   best guess, and remembering is an opt-in tick. Unmatching still forgets
+   unconditionally, which is deliberate.
+4. Three new rules the findings imply: an unreachable source is named and
+   distinguished from a food nobody owns; nothing typed is discarded to make a
+   save succeed; a refused save says what is blocking it and goes there.
+
+The §4 additive-contract amendment is **not** here — it belongs with Phase 2a,
+written against contracts that exist.
+
+**Not changed, with the reason recorded in the code:** `hasMore` counts a
+search page before library duplicates are dropped. I had that down as a
+defect; it is the correct question, and counting the drawn rows would hide
+external results. `LibraryNutritionSource` and the food picker keep their own
+ranking — both already match name and brand, and folding three ranking
+functions into one is risk with nothing to show.
+
+**Phase 1 verification:** 3870 green across `test/features` and `test/app`,
+the a11y sweeps included. `flutter analyze lib/` clean. 20 new tests in this
+last commit; 44 across the phase.
