@@ -157,3 +157,46 @@ additive column in the same change, not a second ritual.
 
 Push to prod happens at ship time, not in this phase. Nothing here touches a
 log, a plan or a frozen snapshot.
+
+---
+
+## What building it changed, and one caveat you should know
+
+Agreed and built as designed. Three things worth recording.
+
+**The density getter was gated on the wrong predicate.** `gramsPerMillilitre`
+first read `appliesAutomatically`, so a *confirmed* record whose basis was
+`drained` produced 0.599 g/ml — the precise case R9 exists to refuse. One of
+the new tests caught it. It now reads `convertsOnItsOwn`, which is also what
+`Food.activePackageServing` gates on, so neither the density route nor the
+package-count route can be reached by an unconfirmed or
+not-measured-as-packaged record.
+
+**Version 1 is what a plain package link still writes.** Not a late change of
+mind: it is the whole of the skew safety. `PackageNutrition.manual` writes
+version 1 byte for byte as before, and only the four new equivalences get
+version 2 — so an ordinary package link made on the new phone keeps applying
+on the phone that has not updated. Had every new record become version 2,
+every one of them would have sat inert over there for no visible reason. A
+version-1 record carrying version-2 keys is refused by both validators, in
+Dart and in SQL, because that is the one shape that would be read under the
+wrong rules.
+
+**The caveat: an older phone's edit erases a presence record.** Serving rows
+are replaced wholesale by `upsert_food` — by design, and that is what lets a
+modifier become an ordinary food again. An older build rewriting a food sends
+serving rows with no `stated_nutrients` on them, so the record is dropped. I
+proved this against local Postgres rather than reasoning about it.
+
+The failure is benign in the one direction that matters: the field reverts to
+null, which every build reads as "all four stated", which is today's
+behaviour. It never produces a wrong figure — it loses the knowledge that a
+figure was never entered, and re-entering it restores that. `preferred_serving_id`
+is **not** affected, because it lives on the food row and follows the
+key-presence rule, which I also proved: an older build's silent write changed
+the food's name and left the preference standing.
+
+**Verified:** 1596 domain tests, 1123 across architecture and data, the
+historical migration replay from every version to 32, `supabase db reset`
+clean, `schema_guards.sql` clean, and eleven validator cases run directly
+against Postgres agreeing with the Dart ones. Nothing pushed to prod.

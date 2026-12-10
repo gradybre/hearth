@@ -11,6 +11,7 @@ import '../../domain/units/unit.dart';
 import '../local/hearth_database.dart';
 import 'food_payload.dart';
 import 'quantity_mapper.dart';
+import 'stated_nutrients_codec.dart';
 
 /// Maps foods between the domain model and the two tables that store them.
 abstract final class FoodMapper {
@@ -46,6 +47,7 @@ abstract final class FoodMapper {
     updatedAt: food.updatedAt,
     massDisplayMode: MassDisplayMode.fromStorage(food.massDisplayMode),
     packageNutrition: decodePackageNutrition(food.packageNutrition),
+    preferredServingId: food.preferredServingId,
     servingOptions: <ServingOption>[
       for (final FoodServingOptionRow row in servings)
         ServingOption(
@@ -72,6 +74,7 @@ abstract final class FoodMapper {
             sodiumMg: row.sodiumMg,
             cholesterolMg: row.cholesterolMg,
           ),
+          statedNutrients: decodeStatedNutrients(row.statedNutrients),
         ),
     ],
   );
@@ -101,6 +104,7 @@ abstract final class FoodMapper {
         packageNutrition: Value<String?>(
           encodePackageNutrition(food.packageNutrition),
         ),
+        preferredServingId: Value<String?>(food.preferredServingId),
         updatedAt: updatedAt,
       );
 
@@ -133,6 +137,9 @@ abstract final class FoodMapper {
             // composite foreign key anyway.
             isModifier: Value<bool>(food.isModifier),
             sortOrder: Value<int>(i),
+            statedNutrients: Value<String?>(
+              encodeStatedNutrients(food.servingOptions[i].statedNutrients),
+            ),
           ),
       ];
 
@@ -207,6 +214,34 @@ abstract final class FoodMapper {
     // An unknown future value reads as automatic rather than failing, and is
     // never written back over a known explicit setting by this path.
     return MassDisplayMode.fromStorage(value is String ? value : null);
+  }
+
+  /// The preferred serving a payload states, or [fallback] when it says
+  /// nothing (spec §4, contract 1).
+  ///
+  /// The same presence rule as the two beside it, and for the same reason: a
+  /// build that has never heard of this field omits the key, and its ordinary
+  /// edits must not clear a preference the household expressed on the other
+  /// phone. An explicit null *is* a clearing, and is honoured.
+  static String? preferredServingIdFrom(
+    Map<String, Object?> json, {
+    String? fallback,
+  }) {
+    if (!json.containsKey('preferred_serving_id')) return fallback;
+    final Object? value = json['preferred_serving_id'];
+    return value is String && value.trim().isNotEmpty ? value : null;
+  }
+
+  /// Which majors a serving payload says were stated, or null for silence.
+  ///
+  /// No fallback parameter, and deliberately: a serving row is replaced
+  /// wholesale by a sync rather than merged field by field, so there is no
+  /// stored value here to preserve. Silence therefore means what it means
+  /// everywhere else in this contract — no record kept, read as all four.
+  static Set<StatedNutrient>? statedNutrientsFrom(Map<String, Object?> json) {
+    if (!json.containsKey('stated_nutrients')) return null;
+    final Object? value = json['stated_nutrients'];
+    return value is String ? decodeStatedNutrients(value) : null;
   }
 
   /// The relationship a payload states, or [fallback] when it says nothing.

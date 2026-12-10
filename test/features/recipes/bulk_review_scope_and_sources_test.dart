@@ -96,6 +96,12 @@ void main() {
           },
         ),
       );
+
+      // Asked for and offered back, and refused where the candidates are
+      // chosen rather than at apply time. Without this line the test would
+      // pass just as happily if the stub were never asked at all — which is
+      // how two of these passed for the wrong reason while I wrote them.
+      expect(harness.source.queries, contains('chicken'));
       expect(find.text('0 of 1 resolved'), findsOneWidget);
     });
   });

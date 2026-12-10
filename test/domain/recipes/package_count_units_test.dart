@@ -360,13 +360,36 @@ void main() {
     test('a prepared or drained panel is never read as the package, and '
         'cannot be made one', () {
       // R9: a net weight including packing liquid cannot state a drained
-      // serving's weight. `asPackaged` is the only basis that activates, and
-      // the factory takes no other — so there is no way to build a food
-      // whose drained panel answers "2 cans". Pinned here because the count
-      // route leans on that guard rather than repeating it.
-      expect(PackageNutritionBasis.values, <PackageNutritionBasis>[
-        PackageNutritionBasis.asPackaged,
-      ]);
+      // serving's weight. `asPackaged` is the only basis that activates, so
+      // there is no way to build a food whose drained panel answers "2 cans".
+      // Pinned here because the count route leans on that guard rather than
+      // repeating it.
+      //
+      // Said as the property rather than by counting the enum's members,
+      // which is what this asserted until version 2 added the three bases a
+      // person can now record having measured in. Those are stored and
+      // shown; `convertsOnItsOwn` is what keeps them out of here, and it
+      // survives the enum growing again.
+      expect(
+        PackageNutritionBasis.values,
+        contains(PackageNutritionBasis.asPackaged),
+      );
+      for (final PackageNutritionBasis basis in PackageNutritionBasis.values) {
+        if (basis == PackageNutritionBasis.asPackaged) continue;
+        expect(
+          PackageNutrition.equivalence(
+            relation: PackageEquivalence.packageToServing,
+            status: PackageEquivalenceStatus.confirmed,
+            servingsPerPackage: 3.5,
+            servingOptionId: 'serving-cup',
+            servingAmount: Quantity.of(0.5, Units.cup),
+            packageAmount: Quantity.of(15, Units.ounce),
+            basis: basis,
+          ).convertsOnItsOwn,
+          isFalse,
+          reason: '$basis must not drive a conversion',
+        );
+      }
       final PackageNutrition unknownBasis = PackageNutrition.fromJson(
         <String, dynamic>{
           'version': 1,

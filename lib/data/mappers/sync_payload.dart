@@ -111,6 +111,10 @@ abstract final class SyncPayload {
       json,
       fallback: existing?.packageNutrition,
     ),
+    preferredServingId: FoodMapper.preferredServingIdFrom(
+      json,
+      fallback: existing?.preferredServingId,
+    ),
     packSize: packSizeFrom(
       switch (json['pack_canonical']) {
         final num n => n.toDouble(),
@@ -155,6 +159,7 @@ abstract final class SyncPayload {
             sodiumMg: _double(o['sodium_mg']),
             cholesterolMg: _double(o['cholesterol_mg']),
           ),
+          statedNutrients: FoodMapper.statedNutrientsFrom(o),
         ),
     ],
   );

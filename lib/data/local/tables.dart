@@ -149,6 +149,19 @@ class Foods extends Table {
   /// A standing choice, matched to recipe lines naming the same thing (§5.3).
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
 
+  /// Which serving to lead with on screen (spec §4, Phase 2a contract 1).
+  ///
+  /// Deliberately **not** `defaultServing`, which is the first declared row
+  /// and the denominator the plan and repeat maths divide by. Those are two
+  /// jobs one field was doing badly: the only way to change what a food
+  /// offers first was to reorder its servings, which §5.5 pins to pack
+  /// convention and which moves the denominator with it.
+  ///
+  /// Nullable, and that is the whole trick — every row already in prod means
+  /// "no preference expressed", which reads as today's behaviour exactly.
+  /// There is no backfill, so there is nothing to get wrong.
+  TextColumn get preferredServingId => text().nullable()();
+
   /// Confirmed to carry no macros — black coffee, sparkling water (§5.5).
   BoolColumn get isZeroCalorie =>
       boolean().withDefault(const Constant(false))();
@@ -207,6 +220,26 @@ class FoodServingOptions extends Table {
   RealColumn get sodiumMg => real().nullable()();
   RealColumn get cholesterolMg => real().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// Which of the four major nutrients somebody actually stated (spec §5.6,
+  /// Phase 2a contract 3).
+  ///
+  /// The four above carry `withDefault(0)`, so "I did not enter this" and
+  /// "this food has none of it" are the same stored value — for the four
+  /// nutrients that matter most. The minor three got this right by being
+  /// nullable with no default.
+  ///
+  /// Nullable here means **no record was kept**, which is read exactly as
+  /// today: all four stated. Nothing historical is reinterpreted — a zero
+  /// entered in March stays a declared zero, and a frozen `macro_snapshot`
+  /// is never touched by any of this.
+  ///
+  /// Recorded beside the values rather than by making them nullable, because
+  /// that would be a `TableMigration` rebuild of this table, and the note on
+  /// [isModifier] records what a rebuild here can do: apply a new constraint
+  /// to every row it copies and leave a device unable to open its own
+  /// database. Presence alongside cannot do that.
+  TextColumn get statedNutrients => text().nullable()();
 
   /// Carried from the food this belongs to and never authored on its own.
   ///

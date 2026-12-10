@@ -3534,6 +3534,17 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _preferredServingIdMeta =
+      const VerificationMeta('preferredServingId');
+  @override
+  late final GeneratedColumn<String> preferredServingId =
+      GeneratedColumn<String>(
+        'preferred_serving_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _isZeroCalorieMeta = const VerificationMeta(
     'isZeroCalorie',
   );
@@ -3631,6 +3642,7 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
     source,
     macrosOverridden,
     isDefault,
+    preferredServingId,
     isZeroCalorie,
     isModifier,
     isDeleted,
@@ -3762,6 +3774,15 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
         isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
       );
     }
+    if (data.containsKey('preferred_serving_id')) {
+      context.handle(
+        _preferredServingIdMeta,
+        preferredServingId.isAcceptableOrUnknown(
+          data['preferred_serving_id']!,
+          _preferredServingIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_zero_calorie')) {
       context.handle(
         _isZeroCalorieMeta,
@@ -3882,6 +3903,10 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_default'],
       )!,
+      preferredServingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}preferred_serving_id'],
+      ),
       isZeroCalorie: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_zero_calorie'],
@@ -3943,6 +3968,19 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
   /// A standing choice, matched to recipe lines naming the same thing (§5.3).
   final bool isDefault;
 
+  /// Which serving to lead with on screen (spec §4, Phase 2a contract 1).
+  ///
+  /// Deliberately **not** `defaultServing`, which is the first declared row
+  /// and the denominator the plan and repeat maths divide by. Those are two
+  /// jobs one field was doing badly: the only way to change what a food
+  /// offers first was to reorder its servings, which §5.5 pins to pack
+  /// convention and which moves the denominator with it.
+  ///
+  /// Nullable, and that is the whole trick — every row already in prod means
+  /// "no preference expressed", which reads as today's behaviour exactly.
+  /// There is no backfill, so there is nothing to get wrong.
+  final String? preferredServingId;
+
   /// Confirmed to carry no macros — black coffee, sparkling water (§5.5).
   final bool isZeroCalorie;
 
@@ -3990,6 +4028,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     required this.source,
     required this.macrosOverridden,
     required this.isDefault,
+    this.preferredServingId,
     required this.isZeroCalorie,
     required this.isModifier,
     required this.isDeleted,
@@ -4038,6 +4077,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     map['source'] = Variable<String>(source);
     map['macros_overridden'] = Variable<bool>(macrosOverridden);
     map['is_default'] = Variable<bool>(isDefault);
+    if (!nullToAbsent || preferredServingId != null) {
+      map['preferred_serving_id'] = Variable<String>(preferredServingId);
+    }
     map['is_zero_calorie'] = Variable<bool>(isZeroCalorie);
     map['is_modifier'] = Variable<bool>(isModifier);
     map['is_deleted'] = Variable<bool>(isDeleted);
@@ -4089,6 +4131,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       source: Value(source),
       macrosOverridden: Value(macrosOverridden),
       isDefault: Value(isDefault),
+      preferredServingId: preferredServingId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(preferredServingId),
       isZeroCalorie: Value(isZeroCalorie),
       isModifier: Value(isModifier),
       isDeleted: Value(isDeleted),
@@ -4124,6 +4169,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       source: serializer.fromJson<String>(json['source']),
       macrosOverridden: serializer.fromJson<bool>(json['macrosOverridden']),
       isDefault: serializer.fromJson<bool>(json['isDefault']),
+      preferredServingId: serializer.fromJson<String?>(
+        json['preferredServingId'],
+      ),
       isZeroCalorie: serializer.fromJson<bool>(json['isZeroCalorie']),
       isModifier: serializer.fromJson<bool>(json['isModifier']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
@@ -4152,6 +4200,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       'source': serializer.toJson<String>(source),
       'macrosOverridden': serializer.toJson<bool>(macrosOverridden),
       'isDefault': serializer.toJson<bool>(isDefault),
+      'preferredServingId': serializer.toJson<String?>(preferredServingId),
       'isZeroCalorie': serializer.toJson<bool>(isZeroCalorie),
       'isModifier': serializer.toJson<bool>(isModifier),
       'isDeleted': serializer.toJson<bool>(isDeleted),
@@ -4178,6 +4227,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     String? source,
     bool? macrosOverridden,
     bool? isDefault,
+    Value<String?> preferredServingId = const Value.absent(),
     bool? isZeroCalorie,
     bool? isModifier,
     bool? isDeleted,
@@ -4207,6 +4257,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     source: source ?? this.source,
     macrosOverridden: macrosOverridden ?? this.macrosOverridden,
     isDefault: isDefault ?? this.isDefault,
+    preferredServingId: preferredServingId.present
+        ? preferredServingId.value
+        : this.preferredServingId,
     isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
     isModifier: isModifier ?? this.isModifier,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -4244,6 +4297,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
           ? data.macrosOverridden.value
           : this.macrosOverridden,
       isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      preferredServingId: data.preferredServingId.present
+          ? data.preferredServingId.value
+          : this.preferredServingId,
       isZeroCalorie: data.isZeroCalorie.present
           ? data.isZeroCalorie.value
           : this.isZeroCalorie,
@@ -4280,6 +4336,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
           ..write('source: $source, ')
           ..write('macrosOverridden: $macrosOverridden, ')
           ..write('isDefault: $isDefault, ')
+          ..write('preferredServingId: $preferredServingId, ')
           ..write('isZeroCalorie: $isZeroCalorie, ')
           ..write('isModifier: $isModifier, ')
           ..write('isDeleted: $isDeleted, ')
@@ -4308,6 +4365,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     source,
     macrosOverridden,
     isDefault,
+    preferredServingId,
     isZeroCalorie,
     isModifier,
     isDeleted,
@@ -4335,6 +4393,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
           other.source == this.source &&
           other.macrosOverridden == this.macrosOverridden &&
           other.isDefault == this.isDefault &&
+          other.preferredServingId == this.preferredServingId &&
           other.isZeroCalorie == this.isZeroCalorie &&
           other.isModifier == this.isModifier &&
           other.isDeleted == this.isDeleted &&
@@ -4360,6 +4419,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
   final Value<String> source;
   final Value<bool> macrosOverridden;
   final Value<bool> isDefault;
+  final Value<String?> preferredServingId;
   final Value<bool> isZeroCalorie;
   final Value<bool> isModifier;
   final Value<bool> isDeleted;
@@ -4384,6 +4444,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     this.source = const Value.absent(),
     this.macrosOverridden = const Value.absent(),
     this.isDefault = const Value.absent(),
+    this.preferredServingId = const Value.absent(),
     this.isZeroCalorie = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -4409,6 +4470,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     this.source = const Value.absent(),
     this.macrosOverridden = const Value.absent(),
     this.isDefault = const Value.absent(),
+    this.preferredServingId = const Value.absent(),
     this.isZeroCalorie = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -4436,6 +4498,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     Expression<String>? source,
     Expression<bool>? macrosOverridden,
     Expression<bool>? isDefault,
+    Expression<String>? preferredServingId,
     Expression<bool>? isZeroCalorie,
     Expression<bool>? isModifier,
     Expression<bool>? isDeleted,
@@ -4462,6 +4525,8 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
       if (source != null) 'source': source,
       if (macrosOverridden != null) 'macros_overridden': macrosOverridden,
       if (isDefault != null) 'is_default': isDefault,
+      if (preferredServingId != null)
+        'preferred_serving_id': preferredServingId,
       if (isZeroCalorie != null) 'is_zero_calorie': isZeroCalorie,
       if (isModifier != null) 'is_modifier': isModifier,
       if (isDeleted != null) 'is_deleted': isDeleted,
@@ -4489,6 +4554,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     Value<String>? source,
     Value<bool>? macrosOverridden,
     Value<bool>? isDefault,
+    Value<String?>? preferredServingId,
     Value<bool>? isZeroCalorie,
     Value<bool>? isModifier,
     Value<bool>? isDeleted,
@@ -4514,6 +4580,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
       source: source ?? this.source,
       macrosOverridden: macrosOverridden ?? this.macrosOverridden,
       isDefault: isDefault ?? this.isDefault,
+      preferredServingId: preferredServingId ?? this.preferredServingId,
       isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
       isModifier: isModifier ?? this.isModifier,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -4575,6 +4642,9 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     if (isDefault.present) {
       map['is_default'] = Variable<bool>(isDefault.value);
     }
+    if (preferredServingId.present) {
+      map['preferred_serving_id'] = Variable<String>(preferredServingId.value);
+    }
     if (isZeroCalorie.present) {
       map['is_zero_calorie'] = Variable<bool>(isZeroCalorie.value);
     }
@@ -4618,6 +4688,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
           ..write('source: $source, ')
           ..write('macrosOverridden: $macrosOverridden, ')
           ..write('isDefault: $isDefault, ')
+          ..write('preferredServingId: $preferredServingId, ')
           ..write('isZeroCalorie: $isZeroCalorie, ')
           ..write('isModifier: $isModifier, ')
           ..write('isDeleted: $isDeleted, ')
@@ -4784,6 +4855,17 @@ class $FoodServingOptionsTable extends FoodServingOptions
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _statedNutrientsMeta = const VerificationMeta(
+    'statedNutrients',
+  );
+  @override
+  late final GeneratedColumn<String> statedNutrients = GeneratedColumn<String>(
+    'stated_nutrients',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isModifierMeta = const VerificationMeta(
     'isModifier',
   );
@@ -4815,6 +4897,7 @@ class $FoodServingOptionsTable extends FoodServingOptions
     sodiumMg,
     cholesterolMg,
     sortOrder,
+    statedNutrients,
     isModifier,
   ];
   @override
@@ -4926,6 +5009,15 @@ class $FoodServingOptionsTable extends FoodServingOptions
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('stated_nutrients')) {
+      context.handle(
+        _statedNutrientsMeta,
+        statedNutrients.isAcceptableOrUnknown(
+          data['stated_nutrients']!,
+          _statedNutrientsMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_modifier')) {
       context.handle(
         _isModifierMeta,
@@ -4997,6 +5089,10 @@ class $FoodServingOptionsTable extends FoodServingOptions
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      statedNutrients: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stated_nutrients'],
+      ),
       isModifier: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_modifier'],
@@ -5031,6 +5127,26 @@ class FoodServingOptionRow extends DataClass
   final double? cholesterolMg;
   final int sortOrder;
 
+  /// Which of the four major nutrients somebody actually stated (spec §5.6,
+  /// Phase 2a contract 3).
+  ///
+  /// The four above carry `withDefault(0)`, so "I did not enter this" and
+  /// "this food has none of it" are the same stored value — for the four
+  /// nutrients that matter most. The minor three got this right by being
+  /// nullable with no default.
+  ///
+  /// Nullable here means **no record was kept**, which is read exactly as
+  /// today: all four stated. Nothing historical is reinterpreted — a zero
+  /// entered in March stays a declared zero, and a frozen `macro_snapshot`
+  /// is never touched by any of this.
+  ///
+  /// Recorded beside the values rather than by making them nullable, because
+  /// that would be a `TableMigration` rebuild of this table, and the note on
+  /// [isModifier] records what a rebuild here can do: apply a new constraint
+  /// to every row it copies and leave a device unable to open its own
+  /// database. Presence alongside cannot do that.
+  final String? statedNutrients;
+
   /// Carried from the food this belongs to and never authored on its own.
   ///
   /// It exists so the hosted `check (kcal >= 0 or is_modifier)` can see the
@@ -5055,6 +5171,7 @@ class FoodServingOptionRow extends DataClass
     this.sodiumMg,
     this.cholesterolMg,
     required this.sortOrder,
+    this.statedNutrients,
     required this.isModifier,
   });
   @override
@@ -5082,6 +5199,9 @@ class FoodServingOptionRow extends DataClass
       map['cholesterol_mg'] = Variable<double>(cholesterolMg);
     }
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || statedNutrients != null) {
+      map['stated_nutrients'] = Variable<String>(statedNutrients);
+    }
     map['is_modifier'] = Variable<bool>(isModifier);
     return map;
   }
@@ -5110,6 +5230,9 @@ class FoodServingOptionRow extends DataClass
           ? const Value.absent()
           : Value(cholesterolMg),
       sortOrder: Value(sortOrder),
+      statedNutrients: statedNutrients == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statedNutrients),
       isModifier: Value(isModifier),
     );
   }
@@ -5134,6 +5257,7 @@ class FoodServingOptionRow extends DataClass
       sodiumMg: serializer.fromJson<double?>(json['sodiumMg']),
       cholesterolMg: serializer.fromJson<double?>(json['cholesterolMg']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      statedNutrients: serializer.fromJson<String?>(json['statedNutrients']),
       isModifier: serializer.fromJson<bool>(json['isModifier']),
     );
   }
@@ -5155,6 +5279,7 @@ class FoodServingOptionRow extends DataClass
       'sodiumMg': serializer.toJson<double?>(sodiumMg),
       'cholesterolMg': serializer.toJson<double?>(cholesterolMg),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'statedNutrients': serializer.toJson<String?>(statedNutrients),
       'isModifier': serializer.toJson<bool>(isModifier),
     };
   }
@@ -5174,6 +5299,7 @@ class FoodServingOptionRow extends DataClass
     Value<double?> sodiumMg = const Value.absent(),
     Value<double?> cholesterolMg = const Value.absent(),
     int? sortOrder,
+    Value<String?> statedNutrients = const Value.absent(),
     bool? isModifier,
   }) => FoodServingOptionRow(
     id: id ?? this.id,
@@ -5192,6 +5318,9 @@ class FoodServingOptionRow extends DataClass
         ? cholesterolMg.value
         : this.cholesterolMg,
     sortOrder: sortOrder ?? this.sortOrder,
+    statedNutrients: statedNutrients.present
+        ? statedNutrients.value
+        : this.statedNutrients,
     isModifier: isModifier ?? this.isModifier,
   );
   FoodServingOptionRow copyWithCompanion(FoodServingOptionsCompanion data) {
@@ -5218,6 +5347,9 @@ class FoodServingOptionRow extends DataClass
           ? data.cholesterolMg.value
           : this.cholesterolMg,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      statedNutrients: data.statedNutrients.present
+          ? data.statedNutrients.value
+          : this.statedNutrients,
       isModifier: data.isModifier.present
           ? data.isModifier.value
           : this.isModifier,
@@ -5241,6 +5373,7 @@ class FoodServingOptionRow extends DataClass
           ..write('sodiumMg: $sodiumMg, ')
           ..write('cholesterolMg: $cholesterolMg, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('statedNutrients: $statedNutrients, ')
           ..write('isModifier: $isModifier')
           ..write(')'))
         .toString();
@@ -5262,6 +5395,7 @@ class FoodServingOptionRow extends DataClass
     sodiumMg,
     cholesterolMg,
     sortOrder,
+    statedNutrients,
     isModifier,
   );
   @override
@@ -5282,6 +5416,7 @@ class FoodServingOptionRow extends DataClass
           other.sodiumMg == this.sodiumMg &&
           other.cholesterolMg == this.cholesterolMg &&
           other.sortOrder == this.sortOrder &&
+          other.statedNutrients == this.statedNutrients &&
           other.isModifier == this.isModifier);
 }
 
@@ -5301,6 +5436,7 @@ class FoodServingOptionsCompanion
   final Value<double?> sodiumMg;
   final Value<double?> cholesterolMg;
   final Value<int> sortOrder;
+  final Value<String?> statedNutrients;
   final Value<bool> isModifier;
   final Value<int> rowid;
   const FoodServingOptionsCompanion({
@@ -5318,6 +5454,7 @@ class FoodServingOptionsCompanion
     this.sodiumMg = const Value.absent(),
     this.cholesterolMg = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.statedNutrients = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5336,6 +5473,7 @@ class FoodServingOptionsCompanion
     this.sodiumMg = const Value.absent(),
     this.cholesterolMg = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.statedNutrients = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5358,6 +5496,7 @@ class FoodServingOptionsCompanion
     Expression<double>? sodiumMg,
     Expression<double>? cholesterolMg,
     Expression<int>? sortOrder,
+    Expression<String>? statedNutrients,
     Expression<bool>? isModifier,
     Expression<int>? rowid,
   }) {
@@ -5376,6 +5515,7 @@ class FoodServingOptionsCompanion
       if (sodiumMg != null) 'sodium_mg': sodiumMg,
       if (cholesterolMg != null) 'cholesterol_mg': cholesterolMg,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (statedNutrients != null) 'stated_nutrients': statedNutrients,
       if (isModifier != null) 'is_modifier': isModifier,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5396,6 +5536,7 @@ class FoodServingOptionsCompanion
     Value<double?>? sodiumMg,
     Value<double?>? cholesterolMg,
     Value<int>? sortOrder,
+    Value<String?>? statedNutrients,
     Value<bool>? isModifier,
     Value<int>? rowid,
   }) {
@@ -5414,6 +5555,7 @@ class FoodServingOptionsCompanion
       sodiumMg: sodiumMg ?? this.sodiumMg,
       cholesterolMg: cholesterolMg ?? this.cholesterolMg,
       sortOrder: sortOrder ?? this.sortOrder,
+      statedNutrients: statedNutrients ?? this.statedNutrients,
       isModifier: isModifier ?? this.isModifier,
       rowid: rowid ?? this.rowid,
     );
@@ -5464,6 +5606,9 @@ class FoodServingOptionsCompanion
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (statedNutrients.present) {
+      map['stated_nutrients'] = Variable<String>(statedNutrients.value);
+    }
     if (isModifier.present) {
       map['is_modifier'] = Variable<bool>(isModifier.value);
     }
@@ -5490,6 +5635,7 @@ class FoodServingOptionsCompanion
           ..write('sodiumMg: $sodiumMg, ')
           ..write('cholesterolMg: $cholesterolMg, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('statedNutrients: $statedNutrients, ')
           ..write('isModifier: $isModifier, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -17647,6 +17793,7 @@ typedef $$FoodsTableCreateCompanionBuilder = FoodsCompanion Function({
   Value<String> source,
   Value<bool> macrosOverridden,
   Value<bool> isDefault,
+  Value<String?> preferredServingId,
   Value<bool> isZeroCalorie,
   Value<bool> isModifier,
   Value<bool> isDeleted,
@@ -17672,6 +17819,7 @@ typedef $$FoodsTableUpdateCompanionBuilder = FoodsCompanion Function({
   Value<String> source,
   Value<bool> macrosOverridden,
   Value<bool> isDefault,
+  Value<String?> preferredServingId,
   Value<bool> isZeroCalorie,
   Value<bool> isModifier,
   Value<bool> isDeleted,
@@ -17817,6 +17965,11 @@ class $$FoodsTableFilterComposer
 
   ColumnFilters<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17990,6 +18143,11 @@ class $$FoodsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isZeroCalorie => $composableBuilder(
     column: $table.isZeroCalorie,
     builder: (column) => ColumnOrderings(column),
@@ -18087,6 +18245,11 @@ class $$FoodsTableAnnotationComposer
 
   GeneratedColumn<bool> get isDefault =>
       $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get isZeroCalorie => $composableBuilder(
     column: $table.isZeroCalorie,
@@ -18214,6 +18377,7 @@ class $$FoodsTableTableManager
                 Value<String> source = const Value.absent(),
                 Value<bool> macrosOverridden = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
+                Value<String?> preferredServingId = const Value.absent(),
                 Value<bool> isZeroCalorie = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -18238,6 +18402,7 @@ class $$FoodsTableTableManager
                 source: source,
                 macrosOverridden: macrosOverridden,
                 isDefault: isDefault,
+                preferredServingId: preferredServingId,
                 isZeroCalorie: isZeroCalorie,
                 isModifier: isModifier,
                 isDeleted: isDeleted,
@@ -18264,6 +18429,7 @@ class $$FoodsTableTableManager
                 Value<String> source = const Value.absent(),
                 Value<bool> macrosOverridden = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
+                Value<String?> preferredServingId = const Value.absent(),
                 Value<bool> isZeroCalorie = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -18288,6 +18454,7 @@ class $$FoodsTableTableManager
                 source: source,
                 macrosOverridden: macrosOverridden,
                 isDefault: isDefault,
+                preferredServingId: preferredServingId,
                 isZeroCalorie: isZeroCalorie,
                 isModifier: isModifier,
                 isDeleted: isDeleted,
@@ -18399,6 +18566,7 @@ typedef $$FoodServingOptionsTableCreateCompanionBuilder =
       Value<double?> sodiumMg,
       Value<double?> cholesterolMg,
       Value<int> sortOrder,
+      Value<String?> statedNutrients,
       Value<bool> isModifier,
       Value<int> rowid,
     });
@@ -18418,6 +18586,7 @@ typedef $$FoodServingOptionsTableUpdateCompanionBuilder =
       Value<double?> sodiumMg,
       Value<double?> cholesterolMg,
       Value<int> sortOrder,
+      Value<String?> statedNutrients,
       Value<bool> isModifier,
       Value<int> rowid,
     });
@@ -18527,6 +18696,11 @@ class $$FoodServingOptionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => ColumnFilters(column),
@@ -18630,6 +18804,11 @@ class $$FoodServingOptionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => ColumnOrderings(column),
@@ -18715,6 +18894,11 @@ class $$FoodServingOptionsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => column,
@@ -18791,6 +18975,7 @@ class $$FoodServingOptionsTableTableManager
                 Value<double?> sodiumMg = const Value.absent(),
                 Value<double?> cholesterolMg = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> statedNutrients = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodServingOptionsCompanion(
@@ -18808,6 +18993,7 @@ class $$FoodServingOptionsTableTableManager
                 sodiumMg: sodiumMg,
                 cholesterolMg: cholesterolMg,
                 sortOrder: sortOrder,
+                statedNutrients: statedNutrients,
                 isModifier: isModifier,
                 rowid: rowid,
               ),
@@ -18827,6 +19013,7 @@ class $$FoodServingOptionsTableTableManager
                 Value<double?> sodiumMg = const Value.absent(),
                 Value<double?> cholesterolMg = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> statedNutrients = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodServingOptionsCompanion.insert(
@@ -18844,6 +19031,7 @@ class $$FoodServingOptionsTableTableManager
                 sodiumMg: sodiumMg,
                 cholesterolMg: cholesterolMg,
                 sortOrder: sortOrder,
+                statedNutrients: statedNutrients,
                 isModifier: isModifier,
                 rowid: rowid,
               ),

@@ -51,6 +51,32 @@ typedef ActivePackageCount = ({ServingOption serving, double perPackage});
 ///
 /// A food carries several: "1 cup", "100 g", "1 slice" (spec §5.5).
 @immutable
+/// One of the four major nutrients, for saying which were stated.
+///
+/// The minor three need no member here: they are already nullable, and null
+/// has always meant unknown for them (spec §5.6).
+enum StatedNutrient {
+  kcal,
+  protein,
+  carb,
+  fat;
+
+  static StatedNutrient? byName(String name) {
+    for (final StatedNutrient n in StatedNutrient.values) {
+      if (n.name == name) return n;
+    }
+    return null;
+  }
+
+  /// Every one of them: what a record of "no record kept" is read as.
+  static const Set<StatedNutrient> all = <StatedNutrient>{
+    StatedNutrient.kcal,
+    StatedNutrient.protein,
+    StatedNutrient.carb,
+    StatedNutrient.fat,
+  };
+}
+
 class ServingOption {
   const ServingOption({
     required this.id,
@@ -58,12 +84,33 @@ class ServingOption {
     required this.amount,
     required this.macros,
     this.isReference = false,
+    this.statedNutrients,
   });
 
   final String id;
 
   /// How the portion reads in the UI: "1 slice", "100 g".
   final String label;
+
+  /// Which of the four majors somebody actually entered, or null for a row
+  /// kept before anybody recorded the difference (spec §4, contract 3).
+  ///
+  /// **Null is not "none".** It means no record was kept, and it reads as
+  /// today: all four stated. That distinction is the whole contract — a zero
+  /// entered in March is a declared zero and must stay one, so nothing
+  /// historical is reinterpreted by this field existing.
+  ///
+  /// Use [statesNutrient] rather than reading this directly, so the
+  /// null-means-all rule lives in one place.
+  final Set<StatedNutrient>? statedNutrients;
+
+  /// Whether this serving actually claims a figure for [nutrient].
+  ///
+  /// True whenever no record was kept, which is every row saved before this
+  /// contract and is deliberately the generous reading: showing "—" for a
+  /// figure somebody did enter would be the worse mistake of the two.
+  bool statesNutrient(StatedNutrient nutrient) =>
+      statedNutrients?.contains(nutrient) ?? true;
 
   /// Whether this is a source's per-100 reference rather than a portion.
   ///
@@ -116,6 +163,7 @@ class Food {
     this.updatedAt,
     this.massDisplayMode = MassDisplayMode.automatic,
     this.packageNutrition,
+    this.preferredServingId,
   });
 
   final String id;
@@ -276,7 +324,12 @@ class Food {
   /// list is harmless.
   ServingOption? get activePackageServing {
     final PackageNutrition? relation = packageNutrition;
-    if (relation == null || !relation.isValid) return null;
+    // `convertsOnItsOwn`, not `isValid`. A version-2 record can be perfectly
+    // well-formed and still have no business driving a conversion: one
+    // nobody has confirmed yet, or one measured drained rather than as
+    // packaged. Both are worth storing and showing; neither answers "2 cans"
+    // (spec R9, non-negotiable 4).
+    if (relation == null || !relation.convertsOnItsOwn) return null;
     final ServingOption? serving = _servingById(relation.servingOptionId!);
     if (serving == null) return null;
     final bool stillMatches = relation.matches(
@@ -425,9 +478,34 @@ class Food {
       (!isZeroCalorie &&
           servingOptions.every((ServingOption o) => o.macros.isZero));
 
-  /// The serving option to offer first — the first declared one.
+  /// Which serving to lead with on screen, when somebody has said (spec §4,
+  /// contract 1). Null means they have not, which is every food saved before
+  /// this existed.
+  final String? preferredServingId;
+
+  /// The serving option the maths divides by — the first declared one.
+  ///
+  /// Not the one a screen leads with; see [preferredServing]. Keeping these
+  /// apart is the point of contract 1: the only way to change what a food
+  /// offered first used to be to reorder its servings, which §5.5 pins to
+  /// pack convention and which moved this denominator with it.
   ServingOption? get defaultServing =>
       servingOptions.isEmpty ? null : servingOptions.first;
+
+  /// The serving to show and to enter against, which is [defaultServing]
+  /// unless somebody chose otherwise.
+  ///
+  /// Falls back rather than returning null when [preferredServingId] names a
+  /// serving that is no longer there: a preference pointing at a deleted row
+  /// is a stale preference, not a food with no portions.
+  ServingOption? get preferredServing {
+    final String? id = preferredServingId;
+    if (id == null) return defaultServing;
+    for (final ServingOption option in servingOptions) {
+      if (option.id == id) return option;
+    }
+    return defaultServing;
+  }
 
   /// The first serving measured in [kind], if any.
   ServingOption? servingForKind(UnitKind kind) {
