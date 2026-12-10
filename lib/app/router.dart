@@ -256,6 +256,10 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
               // Typed ingredient capture and standalone scans both keep their
               // draft for review before anything is written (CLAUDE.md rule 4).
               initialDraft: IngredientFoodRouteExtra.draftFrom(state.extra),
+              // And the meal it is being created for, when it is. Never
+              // re-derived at this end: a breakfast added for last Tuesday
+              // must not become this morning's.
+              intent: IngredientFoodRouteExtra.intentFrom(state.extra),
             ),
           ),
     ),
@@ -269,6 +273,7 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
               // Keep the food's existing servings beside the captured label,
               // whether the caller supplies a wrapped or legacy bare reading.
               initialLabel: IngredientFoodRouteExtra.labelFrom(state.extra),
+              intent: IngredientFoodRouteExtra.intentFrom(state.extra),
             ),
           ),
     ),

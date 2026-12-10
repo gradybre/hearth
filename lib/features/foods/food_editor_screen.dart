@@ -28,6 +28,8 @@ import 'read_label_sheet.dart';
 import 'read_walmart_link_sheet.dart';
 import 'walmart_link_controller.dart';
 import 'walmart_link_field.dart';
+import '../plan/log_sheet.dart';
+import '../plan/logging_intent.dart';
 
 /// Create or edit a food (spec §5.5).
 ///
@@ -41,10 +43,23 @@ class FoodEditorScreen extends ConsumerStatefulWidget {
     this.foodId,
     this.initialDraft,
     this.initialLabel,
+    this.intent,
     super.key,
   });
 
   final String? foodId;
+
+  /// The meal this food is being created for, when it is (spec §5.2,
+  /// S01–S05).
+  ///
+  /// When set, a successful save hands the new food straight to the log sheet
+  /// for that day and slot, so the portion is chosen in the meal it was
+  /// created for. The alternative — and what happened before — is being
+  /// returned to a library screen to find the food you just made.
+  ///
+  /// The same contract the restaurant path has used all along, extended
+  /// rather than duplicated.
+  final LoggingIntent? intent;
 
   /// A food already filled in — from a barcode lookup, or from a miss that
   /// carries only the number. Ignored when [foodId] is set: an existing food
@@ -352,7 +367,11 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
           await drafts.clear(kind: 'food', targetId: widget.foodId);
           if (!mounted || !_canReturnFood) return;
           _restored = false;
-          Navigator.of(context).pop(id);
+          // The food they chose is an existing one, and it is just as much
+          // the answer to "what am I logging" as a new one would be. Taking
+          // the duplicate instead of writing a second copy must not cost
+          // somebody the meal they were in the middle of.
+          await _finishForIntent(id);
           return;
         }
       }
@@ -363,7 +382,7 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
       await drafts.clear(kind: 'food', targetId: widget.foodId);
       if (!mounted || !_canReturnFood) return;
       _restored = false;
-      Navigator.of(context).pop(food.id);
+      await _finishForIntent(food.id);
     } catch (_) {
       if (_canReturnFood) {
         setState(
@@ -384,6 +403,35 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
   /// Three answers rather than two: go back, save a second copy, or use the
   /// one already there. The third is the obvious one and was the one missing
   /// (review N05).
+  /// Leaves the editor, and onto the meal the food was created for.
+  ///
+  /// With no intent this is the old behaviour exactly: pop, returning the id,
+  /// for whoever pushed us. With one, the log sheet opens here, on this
+  /// context, pointed at the food that was just saved — the same shape the
+  /// recipe editor uses for a restaurant variation, and for the same reason.
+  ///
+  /// The sheet is awaited before the pop, so the editor's own context is
+  /// still alive underneath it. Cancelling the sheet writes no meal and still
+  /// leaves the food saved, which is the right pair of outcomes: the food was
+  /// reviewed and the portion was not.
+  ///
+  /// The day and the slot come from the intent that travelled here, never
+  /// from the clock.
+  Future<void> _finishForIntent(String foodId) async {
+    if (widget.intent case final LoggingIntent intent) {
+      await showLogSheet(
+        context,
+        date: intent.date,
+        slot: intent.slot,
+        initialFoodId: foodId,
+        initialIntent: intent,
+      );
+      if (!mounted) return;
+    }
+    if (!_canReturnFood) return;
+    Navigator.of(context).pop(foodId);
+  }
+
   Future<_DuplicateChoice?> _confirmDuplicate(List<Food> duplicates) {
     final HearthColors colors = context.colors;
 

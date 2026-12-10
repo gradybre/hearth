@@ -59,10 +59,20 @@ Future<void> showLogSheet(
   ResolvedEntry? existing,
   DateTime Function()? clock,
   String? initialRecipeId,
+  String? initialFoodId,
   LoggingIntent? initialIntent,
 }) {
-  if (existing != null && (initialRecipeId != null || initialIntent != null)) {
+  if (existing != null &&
+      (initialRecipeId != null ||
+          initialFoodId != null ||
+          initialIntent != null)) {
     throw ArgumentError('An existing meal cannot also preselect a new recipe.');
+  }
+  // One or the other. A sheet told to open on both would have to pick, and
+  // whichever it picked would be the caller's bug rendered as a working
+  // screen.
+  if (initialRecipeId != null && initialFoodId != null) {
+    throw ArgumentError('A sheet opens on one food or one recipe, not both.');
   }
   return showModalBottomSheet<void>(
     context: context,
@@ -74,6 +84,7 @@ Future<void> showLogSheet(
       existing: existing,
       clock: clock,
       initialRecipeId: initialRecipeId,
+      initialFoodId: initialFoodId,
       initialIntent: initialIntent,
     ),
   );
@@ -86,6 +97,7 @@ class _LogSheet extends ConsumerStatefulWidget {
     this.existing,
     this.clock,
     this.initialRecipeId,
+    this.initialFoodId,
     this.initialIntent,
   });
 
@@ -94,6 +106,15 @@ class _LogSheet extends ConsumerStatefulWidget {
   final ResolvedEntry? existing;
   final DateTime Function()? clock;
   final String? initialRecipeId;
+
+  /// A food the sheet should open already pointing at (spec §5.2, S01–S05).
+  ///
+  /// The symmetric twin of [initialRecipeId], and the thing that makes
+  /// create-from-log finish: the food editor saves a new food and hands the
+  /// id straight back here, so the portion is chosen in the meal it was
+  /// created for rather than the person being returned to a library screen
+  /// and left to find it again.
+  final String? initialFoodId;
   final LoggingIntent? initialIntent;
 
   @override
@@ -117,6 +138,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// What the user is about to log: a recipe, a food, or the entry they opened.
   Recipe? _recipe;
   Food? _food;
+
   late double _servings = widget.existing?.entry.servings ?? 1;
 
   /// Which of the food's servings [_servings] counts (spec R12).
@@ -502,6 +524,18 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
           slot: widget.slot,
           today: _now,
         );
+    // The food the caller opened on, through the same path a food saved from
+    // the wider search already uses.
+    //
+    // Not by looking it up in [foodLibraryProvider], which is what I wrote
+    // first and what `_useSavedFood`'s own comment had already explained the
+    // problem with: a food created seconds ago has not reached that stream,
+    // and a sheet waiting on it sits showing the picker instead of the food.
+    // In a test it never arrives at all. Reading it back through the
+    // repository is both correct and already written.
+    if (widget.initialFoodId case final String id) {
+      unawaited(_useSavedFood(id));
+    }
     // A correction opens in the unit it was typed in. The food it belongs to
     // may not have arrived yet, so this is read by entry id and matched to a
     // unit once the library resolves.
@@ -1019,7 +1053,8 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     }
   }
 
-  /// Uses a food that was just saved from a wider search.
+  /// Uses a food that was just saved from a wider search, or the one
+  /// [_LogSheet.initialFoodId] opened this sheet on.
   ///
   /// Read back through the repository rather than picked out of
   /// [foodLibraryProvider]: the save has only just landed, and waiting for the

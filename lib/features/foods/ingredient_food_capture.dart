@@ -4,6 +4,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/label_reader.dart';
 import 'food_draft.dart';
+import '../plan/logging_intent.dart';
 
 /// The recipe line a temporary food search or capture belongs to.
 /// This is route context only; it is never a food field or a saved draft.
@@ -25,14 +26,44 @@ class IngredientFoodCapture {
 @immutable
 class IngredientFoodRouteExtra {
   const IngredientFoodRouteExtra({
-    required this.capture,
+    this.capture,
     this.draft,
     this.label,
+    this.intent,
   });
 
-  final IngredientFoodCapture capture;
+  /// Nullable since the extra gained [intent].
+  ///
+  /// A food created from a meal has a draft and an intent and no ingredient
+  /// capture at all — there is no recipe line it came from. Before, the only
+  /// way to carry two things was to also have a capture, and the bare
+  /// `draft ?? label` fallback could carry exactly one.
+  final IngredientFoodCapture? capture;
   final FoodDraft? draft;
   final LabelReading? label;
+
+  /// The meal this food is being created for, when it is being created from
+  /// one (spec §5.2, S01–S05).
+  ///
+  /// Carried through the route rather than left to the calling sheet staying
+  /// mounted. Before this, `external_food_results.dart` pushed `/food/new`
+  /// and got back a bare food id: the date, the slot and plan-vs-log survived
+  /// only because the sheet underneath happened to still be there. Anything
+  /// that re-derived them at the far end would have recovered *today's*, so a
+  /// breakfast added for last Tuesday would quietly have become this
+  /// morning's — the exact failure `LoggingIntent` was written for on the
+  /// restaurant path.
+  final LoggingIntent? intent;
+
+  /// The intent an extra carries, if any.
+  ///
+  /// A bare `LoggingIntent` is accepted too, so a caller with nothing to
+  /// capture need not wrap one.
+  static LoggingIntent? intentFrom(Object? extra) => switch (extra) {
+    IngredientFoodRouteExtra(:final intent) => intent,
+    LoggingIntent() => extra,
+    _ => null,
+  };
 
   static FoodDraft? draftFrom(Object? extra) => switch (extra) {
     IngredientFoodRouteExtra(:final draft) => draft,
@@ -47,8 +78,8 @@ class IngredientFoodRouteExtra {
   };
 
   static Widget wrapRoute(Object? extra, Widget child) =>
-      extra is IngredientFoodRouteExtra
-      ? IngredientFoodCaptureScope(capture: extra.capture, child: child)
+      extra is IngredientFoodRouteExtra && extra.capture != null
+      ? IngredientFoodCaptureScope(capture: extra.capture!, child: child)
       : child;
 }
 
@@ -71,15 +102,19 @@ class IngredientFoodCaptureScope extends InheritedWidget {
     BuildContext context, {
     FoodDraft? draft,
     LabelReading? label,
+    LoggingIntent? intent,
   }) {
     final capture = of(context);
-    return capture == null
-        ? draft ?? label
-        : IngredientFoodRouteExtra(
-            capture: capture,
-            draft: draft,
-            label: label,
-          );
+    // One thing and no capture goes bare, exactly as it always did, so every
+    // existing caller and every test that reads a bare extra is unaffected.
+    if (capture == null && intent == null) return draft ?? label;
+    if (capture == null && draft == null && label == null) return intent;
+    return IngredientFoodRouteExtra(
+      capture: capture,
+      draft: draft,
+      label: label,
+      intent: intent,
+    );
   }
 
   @override
