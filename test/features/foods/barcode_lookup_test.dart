@@ -8,6 +8,7 @@ import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/units/quantity.dart';
 import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/foods/barcode_lookup_controller.dart';
+import 'package:hearth/features/foods/barcode_scan_screen.dart';
 
 /// A source that answers for exactly the barcodes it was given.
 class StubSource implements NutritionSource {
@@ -315,5 +316,46 @@ void main() {
 
       expect(container.read(barcodeLookupProvider), isA<BarcodeMissing>());
     });
+  });
+
+  group('what a scan says when a source never answered', () {
+    test('does not claim nobody was asked', () {
+      // A library miss, Open Food Facts down, USDA answering a clean empty
+      // list: somebody *was* asked, and said no. The old sentence told the
+      // user the opposite, which is the one sentence this whole state exists
+      // to deliver.
+      expect(
+        unreachableDetail('048707820026'),
+        isNot(contains('nobody was asked')),
+      );
+    });
+
+    test('says the question is unsettled, whoever answered', () {
+      expect(
+        unreachableDetail('048707820026'),
+        contains('at least one database never answered'),
+      );
+    });
+
+    test('warns that a guess typed in now is kept', () {
+      // The permanent cost: a scan is saved against the barcode.
+      final String detail = unreachableDetail('048707820026');
+      expect(detail, contains('048707820026'));
+      expect(detail, contains('that is the answer Hearth keeps for it'));
+    });
+
+    test(
+      'names the sources when it knows them, and does not when it does not',
+      () {
+        expect(
+          unreachableTitle(<String>['Open Food Facts', 'USDA']),
+          'Could not reach Open Food Facts and USDA',
+        );
+        expect(
+          unreachableTitle(<String>[]),
+          'Could not reach the food databases',
+        );
+      },
+    );
   });
 }

@@ -168,4 +168,32 @@ void main() {
       expect(icon.size, greaterThan(14));
     });
   });
+
+  group('the warning is announced, not just present', () {
+    testWidgets('the live region carries the sentence as its own label', (
+      WidgetTester tester,
+    ) async {
+      // `liveRegion: true` on a node with no label of its own is inert: the
+      // platform builds the announcement from the live node's label, and the
+      // sentence used to sit on the Text's separate child node. It was always
+      // reachable by swiping; it was never announced when it appeared, which
+      // is the entire reason for marking it live.
+      await pumpResults(
+        tester,
+        matches: <NutritionMatch>[],
+        unreachable: <String>['USDA'],
+      );
+
+      final Iterable<Semantics> live = tester
+          .widgetList<Semantics>(find.byType(Semantics))
+          .where((Semantics s) => s.properties.liveRegion ?? false);
+
+      expect(live, isNotEmpty, reason: 'the warning should be a live region');
+      expect(
+        live.any((Semantics s) => (s.properties.label ?? '').contains('USDA')),
+        isTrue,
+        reason: 'a live region with no label of its own announces nothing',
+      );
+    });
+  });
 }

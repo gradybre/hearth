@@ -805,13 +805,8 @@ class _ResultPanel extends ConsumerWidget {
           ) =>
             _Message(
               icon: Icons.cloud_off_outlined,
-              title:
-                  'Could not reach '
-                  '${unreachable.isEmpty ? 'the food databases' : joinWithAnd(unreachable)}',
-              detail:
-                  'So this is not a "nobody has it" — nobody was asked. Try '
-                  'again in a moment. If you add $barcode by hand now, that '
-                  'is the answer Hearth keeps for it.',
+              title: unreachableTitle(unreachable),
+              detail: unreachableDetail(barcode),
               // Retry leads and manual entry follows, the reverse of
               // [BarcodeMissing]: here trying again is likely to work, and
               // typing it in is the move that is hard to take back.
@@ -1292,6 +1287,28 @@ class _SourceBadge extends StatelessWidget {
     );
   }
 }
+
+/// The headline when one or more sources never answered a scan.
+///
+/// Pure so the wording can be held by a test: it is the sentence that decides
+/// whether somebody types a guess in against a barcode, and a scan is saved
+/// against the barcode, so that guess becomes the household's answer for the
+/// product for good.
+String unreachableTitle(List<String> unreachable) =>
+    'Could not reach '
+    '${unreachable.isEmpty ? 'the food databases' : joinWithAnd(unreachable)}';
+
+/// The sentence under [unreachableTitle].
+///
+/// Deliberately "at least one database never answered" and not "nobody was
+/// asked". One source can be down while another answers plainly — a library
+/// miss, Open Food Facts timing out, USDA returning a clean empty list — and
+/// in that case somebody *was* asked, so the shorter claim is simply false.
+/// What is true in every case is that the question is not settled.
+String unreachableDetail(String barcode) =>
+    'So this is not a settled "nobody has it" — at least one database never '
+    'answered. Try again in a moment. If you add $barcode by hand now, that '
+    'is the answer Hearth keeps for it.';
 
 class _Message extends StatelessWidget {
   const _Message({

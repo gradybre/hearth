@@ -169,32 +169,41 @@ class _SourcesUnreachable extends StatelessWidget {
     final HearthColors colors = context.colors;
     final String sentence = 'Could not reach ${joinWithAnd(names)}, $message';
 
+    // `label` and `ExcludeSemantics`, not `liveRegion` alone. A live region is
+    // announced from the annotated node's *own* label, and without one this
+    // node has none — the sentence sits on the Text's separate child node, so
+    // the announcement never happens and the flag is inert. The text stays
+    // reachable by swiping either way; what this restores is it being read out
+    // when it appears, which is the whole point of marking it live.
     return Semantics(
       liveRegion: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          // The icon carries the meaning with the words, so the state does not
-          // depend on being able to tell this text from the muted text above
-          // it. Sized against the text so it keeps pace with dynamic type.
-          Padding(
-            padding: const EdgeInsets.only(top: HearthSpacing.xxs),
-            child: Icon(
-              Icons.cloud_off_outlined,
-              size: MediaQuery.textScalerOf(context).scale(14),
-              color: colors.textSecondary,
-            ),
-          ),
-          const SizedBox(width: HearthSpacing.sm),
-          Expanded(
-            child: Text(
-              sentence,
-              style: context.text.metadata.copyWith(
+      label: sentence,
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // The icon carries the meaning with the words, so the state does not
+            // depend on being able to tell this text from the muted text above
+            // it. Sized against the text so it keeps pace with dynamic type.
+            Padding(
+              padding: const EdgeInsets.only(top: HearthSpacing.xxs),
+              child: Icon(
+                Icons.cloud_off_outlined,
+                size: MediaQuery.textScalerOf(context).scale(14),
                 color: colors.textSecondary,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: HearthSpacing.sm),
+            Expanded(
+              child: Text(
+                sentence,
+                style: context.text.metadata.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

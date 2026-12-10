@@ -84,7 +84,7 @@ class OpenFoodFactsSource implements NutritionSource {
       <String, String>{'fields': fields},
     );
 
-    final Map<String, Object?>? body = await _get(uri);
+    final Map<String, Object?>? body = await _get(uri, absenceIsAnswer: true);
     if (body == null) return null;
     // status 0 means "no such product", which is an ordinary outcome that
     // hands off to the next source rather than an error.
@@ -118,12 +118,18 @@ class OpenFoodFactsSource implements NutritionSource {
       'page_size': '$limit',
     });
 
-    final Map<String, Object?>? body = await _get(uri);
+    // Nothing from this endpoint is a "no such thing": it reports no matches
+    // as a 200 with an empty list, so every other status is a fault.
+    final Map<String, Object?>? body = await _get(uri, absenceIsAnswer: false);
     if (body == null) return const <NutritionMatch>[];
 
-    // Search-a-licious calls them hits, not products.
+    // Search-a-licious calls them hits, not products. A 200 without them is
+    // not this service saying the shelf is empty — it is not this service's
+    // answer at all, so it is reported the same way a dead host is.
     final Object? hits = body['hits'];
-    if (hits is! List<Object?>) return const <NutritionMatch>[];
+    if (hits is! List<Object?>) {
+      throw const NutritionSourceUnavailable('answered without a hit list');
+    }
 
     final List<Map<String, Object?>> products = <Map<String, Object?>>[
       for (final Object? hit in hits)
@@ -169,6 +175,7 @@ class OpenFoodFactsSource implements NutritionSource {
         Uri.https(host, '/api/v2/product/$code.json', <String, String>{
           'fields': servingFields,
         }),
+        absenceIsAnswer: true,
       );
     } on NutritionSourceUnavailable {
       // Swallowed deliberately, and only here. This runs after the search has
@@ -189,12 +196,21 @@ class OpenFoodFactsSource implements NutritionSource {
 
   /// The body, or null when the service answered that there is no such thing.
   ///
+  /// [absenceIsAnswer] says whether a 404 from this particular endpoint means
+  /// "no such product" (the product host) or that the route has moved (the
+  /// search host, which reports no matches as a 200). Getting that backwards
+  /// on the search host turns a broken service into a permanently empty
+  /// shelf, which is the failure this file exists to make impossible.
+  ///
   /// Throws [NutritionSourceUnavailable] for everything else. Being
   /// unreachable must not stop the chain — standing in a supermarket aisle is
   /// the worst possible place to be shown a network error — but it is a
   /// different fact from "no such product", and only the caller can decide
   /// what to do about the difference.
-  Future<Map<String, Object?>?> _get(Uri uri) async {
+  Future<Map<String, Object?>?> _get(
+    Uri uri, {
+    required bool absenceIsAnswer,
+  }) async {
     final http.Response response;
     try {
       response = await _client
@@ -204,10 +220,17 @@ class OpenFoodFactsSource implements NutritionSource {
       throw NutritionSourceUnavailable('$error');
     }
 
-    // The only status that is an answer rather than a failure: this host says
-    // 404 for a barcode it has never seen, which is the manual-entry path.
-    // A 429 or a 503 says nothing at all about the food.
-    if (response.statusCode == 404) return null;
+    // 404 is an answer on one of these hosts and a fault on the other, which
+    // is why the caller has to say which it is asking. The product endpoint
+    // returns 404 for a barcode it has never seen — a real "no such product",
+    // and the manual-entry path. The search service says "no matches" with a
+    // 200 and an empty list, so a 404 there means the route has moved, and
+    // reading it as "nothing found" would report an empty shelf for every
+    // query indefinitely with nothing saying the source was broken. This file
+    // already records that service changing underneath it once.
+    //
+    // A 429 or a 503 says nothing at all about the food on either host.
+    if (response.statusCode == 404 && absenceIsAnswer) return null;
     if (response.statusCode != 200) {
       throw NutritionSourceUnavailable('HTTP ${response.statusCode}');
     }

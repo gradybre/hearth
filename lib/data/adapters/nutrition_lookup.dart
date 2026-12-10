@@ -34,19 +34,32 @@ class NutritionLookup {
     final List<String> variants = BarcodeVariants.of(barcode);
     final List<String> unreachable = <String>[];
     for (final NutritionSource source in sources) {
-      try {
-        for (final String variant in variants) {
+      // Per variant, not per source. A transient failure on the first form of
+      // the number used to abandon the rest, which threw away the whole
+      // reason for trying more than one: the form that failed may not be the
+      // form the database stores. Each form gets asked on its own.
+      NutritionSourceUnavailable? failure;
+      for (final String variant in variants) {
+        try {
           final NutritionMatch? match = await source.byBarcode(variant);
           if (match != null) {
             return BarcodeOutcome(match, unreachable: unreachable);
           }
+        } on NutritionSourceUnavailable catch (error) {
+          failure = error;
         }
-      } on NutritionSourceUnavailable catch (error) {
-        // The next source still gets its turn: one host being down is no
-        // reason to stop asking the others. But the miss this may add up to
-        // is a different miss from everybody having answered.
+      }
+      if (failure != null) {
+        // Recorded once per source however many forms failed, and only when
+        // none of them produced a hit. A source that answered about one form
+        // and never answered about another has not settled the question: the
+        // code it never answered about could be the one it holds.
+        //
+        // The next source still gets its turn either way: one host being down
+        // is no reason to stop asking the others. But the miss this may add
+        // up to is a different miss from everybody having answered.
         unreachable.add(source.displayName);
-        _log(source, error);
+        _log(source, failure);
       }
     }
     return BarcodeOutcome(null, unreachable: unreachable);

@@ -68,11 +68,31 @@ class UsdaNutritionSource implements NutritionSource {
       throw NutritionSourceUnavailable('$error');
     }
 
+    // The envelope, not the contents. `invoke` only throws on a non-2xx
+    // status, so a 200 whose body never came from this function at all — a
+    // captive portal's sign-in page, a proxy answering with nothing — arrives
+    // here as a String rather than a Map, which is routine for a phone on
+    // shop wifi. That is not the function answering with nothing; it is
+    // something else answering instead, and reading it as an empty shelf is
+    // the exact bug this file was changed to remove.
+    //
+    // It also keeps one network fault from getting two different answers: a
+    // body labelled JSON that does not parse already arrives as a throw
+    // (`functions_client` rethrows the `FormatException` on a success
+    // status), so a body that is not the contract has to be unreachable too.
+    // A row that is individually unreadable is a different matter and still
+    // just a dropped row — see [_toMatch].
     final Object? data = response.data;
-    if (data is! Map) return const <NutritionMatch>[];
+    if (data is! Map) {
+      throw NutritionSourceUnavailable(
+        'answered 200 with a ${data.runtimeType}, not an object',
+      );
+    }
 
     final Object? matches = data['matches'];
-    if (matches is! List) return const <NutritionMatch>[];
+    if (matches is! List) {
+      throw const NutritionSourceUnavailable('answered without a match list');
+    }
 
     return <NutritionMatch>[
       for (final Object? raw in matches)

@@ -63,6 +63,48 @@ class StubSource implements NutritionSource {
   }
 }
 
+/// A source that answers differently depending on the form of the number.
+///
+/// Both forms of a UPC-A are asked about separately, and a host can fail on
+/// one and answer on the other — a rate limit lands on a single request, not
+/// on a product.
+class VariantSource implements NutritionSource {
+  VariantSource(this.displayName, {required this.downFor, this.hitFor});
+
+  @override
+  final String displayName;
+
+  /// The exact codes this source cannot answer about.
+  final Set<String> downFor;
+
+  /// The code it holds, if any.
+  final String? hitFor;
+
+  final List<String> asked = <String>[];
+
+  @override
+  Future<NutritionMatch?> byBarcode(String barcode) async {
+    asked.add(barcode);
+    if (downFor.contains(barcode)) {
+      throw const NutritionSourceUnavailable('rate limited on this one');
+    }
+    if (barcode == hitFor) {
+      final Food food = aFood(
+        id: 'off:$barcode',
+        name: 'Baked beans',
+        barcode: barcode,
+        source: FoodSource.openFoodFacts,
+      );
+      return NutritionMatch(food: food, source: food.source, confidence: 1);
+    }
+    return null;
+  }
+
+  @override
+  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async =>
+      const <NutritionMatch>[];
+}
+
 /// A source that throws something that is *not* an availability problem.
 class BrokenSource implements NutritionSource {
   @override
@@ -685,6 +727,67 @@ void unavailableTests() {
         expect(outcome.isMiss, isTrue);
         expect(outcome.isInconclusive, isFalse);
         expect(outcome.unreachable, isEmpty);
+      });
+    });
+
+    group('one form of the number failing', () {
+      // UPC-A is EAN-13 with a leading zero, so a 12-digit code is asked
+      // about twice. A failure on the first form used to abandon the second,
+      // which threw away the entire reason for trying both.
+      const String scanned = '048707820026';
+      const String padded = '0048707820026';
+
+      test('does not abandon the other form', () async {
+        final VariantSource off = VariantSource(
+          'Open Food Facts',
+          downFor: <String>{scanned},
+          hitFor: padded,
+        );
+
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          off,
+        ]).byBarcode(scanned);
+
+        expect(off.asked, <String>[scanned, padded]);
+        expect(outcome.match, isNotNull);
+        expect(
+          outcome.match!.food.barcode,
+          padded,
+          reason: 'the form that failed was not the form the host stores',
+        );
+      });
+
+      test('a hit means the source is not also reported unreachable', () async {
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource(
+            'Open Food Facts',
+            downFor: <String>{scanned},
+            hitFor: padded,
+          ),
+        ]).byBarcode(scanned);
+
+        expect(outcome.unreachable, isEmpty);
+      });
+
+      test('is still unsettled when no form produced an answer', () async {
+        // One form answered plainly and the other never answered. The code it
+        // never answered about could be the one it holds, so this is not a
+        // settled miss.
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource('Open Food Facts', downFor: <String>{padded}),
+        ]).byBarcode(scanned);
+
+        expect(outcome.isInconclusive, isTrue);
+        expect(outcome.isMiss, isFalse);
+        expect(outcome.unreachable, <String>['Open Food Facts']);
+      });
+
+      test('names a source once however many forms failed', () async {
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource('Open Food Facts', downFor: <String>{scanned, padded}),
+        ]).byBarcode(scanned);
+
+        expect(outcome.unreachable, <String>['Open Food Facts']);
       });
     });
   });

@@ -27,6 +27,23 @@ UsdaNutritionSource sourceReturning(Map<String, Object?> payload) {
   return UsdaNutritionSource(client);
 }
 
+/// A function whose 2xx body is not the contract.
+///
+/// `invoke` only throws on a non-2xx status, so a 200 carrying something the
+/// function never sent — a captive portal's sign-in page, a proxy answering
+/// with nothing — arrives as a perfectly ordinary [FunctionResponse] whose
+/// `data` is a String.
+UsdaNutritionSource sourceReturningData(Object? data) {
+  final _MockClient client = _MockClient();
+  final _MockFunctions functions = _MockFunctions();
+
+  when(() => client.functions).thenReturn(functions);
+  when(() => functions.invoke(any(), body: any(named: 'body')))
+      .thenAnswer((_) async => FunctionResponse(data: data, status: 200));
+
+  return UsdaNutritionSource(client);
+}
+
 /// A function that fails the way the real one does.
 ///
 /// `functions.invoke` throws rather than handing back a body for anything
@@ -294,14 +311,64 @@ void main() {
       },
     );
 
-    test('a bad body is read as nothing, not as being unreachable', () async {
-      // The function answered. Mangling its shape is a bug in this file or a
-      // contract change, and either way the source was reachable.
+    test('a body without a match list is not an empty shelf', () async {
+      // Rewritten deliberately. This used to assert the opposite — that a
+      // body which is not the contract reads as "asked and has nothing" —
+      // on the reasoning that the function had answered. But a 200 whose
+      // body is not the contract is not this function's answer at all, and
+      // calling it an empty shelf is the defect this file exists to remove.
       final UsdaNutritionSource source = sourceReturning(<String, Object?>{
         'matches': 'not a list',
       });
 
-      expect(await source.search('cheddar'), isEmpty);
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('a sign-in page answering 200 is not an empty shelf', () async {
+      // Shop wifi. The portal answers every request with HTML and a 200, so
+      // `data` is a String. Read as a miss, this told the user that every
+      // food in USDA's catalogue does not exist.
+      final UsdaNutritionSource source = sourceReturningData(
+        '<html><body>Sign in to continue</body></html>',
+      );
+
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('an empty body answering 200 is not an empty shelf', () async {
+      // `functions_client` hands back "" for a JSON response with no bytes.
+      final UsdaNutritionSource source = sourceReturningData('');
+
+      await expectLater(
+        source.byBarcode('048707820026'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the same network fault is not answered two different ways', () async {
+      // A body labelled JSON that does not parse already arrives as a throw
+      // from the client. A body that is not the contract has to be the same
+      // kind of answer, or one captive portal is a miss and another is an
+      // outage depending only on a content-type header.
+      final UsdaNutritionSource portal = sourceReturningData('<html></html>');
+      final UsdaNutritionSource mangled = sourceThrowing(
+        const FormatException('Unexpected character'),
+      );
+
+      await expectLater(
+        portal.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+      await expectLater(
+        mangled.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
     });
   });
 }

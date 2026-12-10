@@ -739,4 +739,54 @@ void hydrationTests() {
       expect((await scanned(quantity: 'family size'))?.food.packSize, isNull);
     });
   });
+
+  group('404 means different things on the two hosts', () {
+    // The product host returns 404 for a barcode it has never seen. The
+    // search service reports no matches as a 200 with an empty list, so a 404
+    // there means the route has moved — and this file already records that
+    // service changing underneath it once.
+    test('a 404 from the product host is a miss', () async {
+      final OpenFoodFactsSource source = sourceReturning(
+        <String, Object?>{},
+        status: 404,
+      );
+
+      expect(await source.byBarcode('5000157024671'), isNull);
+    });
+
+    test('a 404 from the search host is not an empty shelf', () async {
+      final OpenFoodFactsSource source = sourceReturning(
+        <String, Object?>{},
+        status: 404,
+      );
+
+      await expectLater(
+        source.search('beans'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('a 200 without a hit list is not an empty shelf either', () async {
+      // Not this service's answer, so it is reported the way a dead host is
+      // rather than as a shelf with nothing on it.
+      final OpenFoodFactsSource source = sourceReturning(<String, Object?>{
+        'count': 0,
+      });
+
+      await expectLater(
+        source.search('beans'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('an empty hit list is still an empty shelf', () async {
+      // The other direction, pinned: this service answering with nothing is a
+      // real answer and must not be dressed up as an outage.
+      final OpenFoodFactsSource source = sourceReturning(<String, Object?>{
+        'hits': <Object?>[],
+      });
+
+      expect(await source.search('beans'), isEmpty);
+    });
+  });
 }
