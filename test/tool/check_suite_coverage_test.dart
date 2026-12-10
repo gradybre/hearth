@@ -28,8 +28,8 @@ void main() {
         e.path.replaceAll(r'\', '/'),
   ]..sort();
 
-  File reportNaming(List<String> paths) {
-    final File f = File('${tmp.path}/report.json');
+  File reportNaming(List<String> paths, {String name = 'report.json'}) {
+    final File f = File('${tmp.path}/$name');
     f.writeAsStringSync(
       paths
           .map(
@@ -47,11 +47,13 @@ void main() {
     return f;
   }
 
-  ProcessResult run(String reportPath) => Process.runSync('dart', <String>[
+  ProcessResult runAll(List<String> args) => Process.runSync('dart', <String>[
     'run',
     'tool/check_suite_coverage.dart',
-    reportPath,
+    ...args,
   ]);
+
+  ProcessResult run(String reportPath) => runAll(<String>[reportPath]);
 
   test('a report naming every suite on disk passes', () {
     final ProcessResult r = run(reportNaming(onDiskSuites()).path);
@@ -97,5 +99,101 @@ void main() {
       2,
       reason: 'an unverified suite must not read as a verified one',
     );
+  });
+
+  group('a run split across several reports', () {
+    // CI runs the suite in pieces: the main run excludes the `render` and
+    // `live` tags and the gallery runs `test/render` on its own. No single
+    // report names everything that ran, so a check reading one of them would
+    // invent a shortfall and go red on a complete run.
+    test('passes when the union covers the tree, though neither half does', () {
+      final List<String> all = onDiskSuites();
+      final int split = all.length ~/ 2;
+      final File first = reportNaming(all.sublist(0, split), name: 'a.json');
+      final File second = reportNaming(all.sublist(split), name: 'b.json');
+
+      // Proof the split is load-bearing: each half alone must fail, or this
+      // test would pass without the union doing any work.
+      expect(run(first.path).exitCode, 1, reason: 'first half alone');
+      expect(run(second.path).exitCode, 1, reason: 'second half alone');
+
+      final ProcessResult r = runAll(<String>[first.path, second.path]);
+      expect(r.exitCode, 0, reason: 'the union is complete:\n${r.stderr}');
+    });
+
+    test('and still fails when a suite is in neither', () {
+      final List<String> all = onDiskSuites();
+      final String dropped = all.firstWhere(
+        (String p) => p.endsWith('domain_purity_test.dart'),
+        orElse: () => all.first,
+      );
+      final List<String> kept = all.where((String p) => p != dropped).toList();
+      final int split = kept.length ~/ 2;
+
+      final ProcessResult r = runAll(<String>[
+        reportNaming(kept.sublist(0, split), name: 'a.json').path,
+        reportNaming(kept.sublist(split), name: 'b.json').path,
+      ]);
+
+      expect(r.exitCode, 1);
+      expect(r.stderr.toString(), contains(dropped));
+    });
+  });
+
+  group('suites deliberately not run here', () {
+    // The `live` suites cannot run in CI: they need a hosted project,
+    // credentials, and permission to wipe what they find. Before this they
+    // were loaded and then skipped, which let the check pass while proving
+    // nothing about them. Excusing them by name is the more honest green.
+    test('are excused, and named in the output rather than hidden', () {
+      final List<String> all = onDiskSuites();
+      final List<String> withoutLive = all
+          .where((String p) => !p.startsWith('test/integration'))
+          .toList();
+      expect(
+        withoutLive.length,
+        lessThan(all.length),
+        reason: 'test/integration should exist for this test to mean anything',
+      );
+
+      // Without the flag it is a shortfall, which is what makes the flag the
+      // thing under test rather than scenery.
+      expect(run(reportNaming(withoutLive).path).exitCode, 1);
+
+      final ProcessResult r = runAll(<String>[
+        reportNaming(withoutLive).path,
+        '--not-run=test/integration',
+      ]);
+
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      expect(
+        r.stdout.toString(),
+        contains('test/integration'),
+        reason:
+            'an exclusion nobody sees is how a check quietly stops applying; '
+            'it has to print what it let through',
+      );
+    });
+
+    test('but an exclusion matching nothing is an error, not a no-op', () {
+      // A stale exclusion left behind after suites move or go away is a
+      // check that has stopped applying while still reading green. Treated
+      // as a broken input, like an unreadable report.
+      final ProcessResult r = runAll(<String>[
+        reportNaming(onDiskSuites()).path,
+        '--not-run=test/nothing_lives_here',
+      ]);
+
+      expect(r.exitCode, 2);
+      expect(r.stderr.toString(), contains('test/nothing_lives_here'));
+    });
+
+    test('and an empty exclusion is refused outright', () {
+      final ProcessResult r = runAll(<String>[
+        reportNaming(onDiskSuites()).path,
+        '--not-run=',
+      ]);
+      expect(r.exitCode, 2);
+    });
   });
 }

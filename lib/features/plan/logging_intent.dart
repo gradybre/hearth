@@ -55,6 +55,7 @@ class LoggingIntent {
   String get action => eaten ? 'Save and log $_slot' : 'Save and add to $_slot';
 
   String get _slot => switch (slot) {
+    MealSlot.preworkout => 'preworkout',
     MealSlot.breakfast => 'breakfast',
     MealSlot.lunch => 'lunch',
     MealSlot.dinner => 'dinner',

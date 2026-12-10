@@ -1,0 +1,32 @@
+# The two tags that exist, declared so they can be excluded by name.
+#
+# Both were already opt-in, but by an environment variable read *inside* the
+# test body — `HEARTH_RENDER` for the gallery, `HEARTH_LIVE` for the suites
+# that talk to a hosted project. A `skip:` decided that late still pays for
+# the suite to be compiled and loaded first, and 34 of the 445 suites in this
+# repo were being loaded only to skip every test in them: 46 seconds of a
+# 16-minute run, spent to reach a foregone conclusion.
+#
+# Declaring them here lets `--exclude-tags` keep those suites out of the run
+# altogether. The environment guards stay exactly as they are — they are what
+# makes a *local* `flutter test` safe for someone who has credentials in
+# `config/`, and they are belt to this file's braces.
+#
+# `tool/check_suite_coverage.dart` is the reason this needs saying out loud.
+# It fails when a suite on disk never appears in the run's report, which is
+# precisely what excluding a tag causes. CI therefore passes it every report
+# — the main run's and the gallery's — plus `--not-run=test/integration` for
+# the live suites it genuinely cannot run, and the guard prints those by name.
+# Nothing is excluded silently; that is the whole arrangement.
+tags:
+  render:
+    # test/render — writes design artefacts for visual review rather than
+    # asserting much. CI runs these on their own, with HEARTH_RENDER=1, so
+    # the scenes cannot quietly stop rendering (docs/ORCHESTRATION.md §6:
+    # a check nothing runs is not a gate, it is a thing to forget).
+
+  live:
+    # test/integration — needs a hosted Supabase project, credentials in
+    # config/, and a willingness to have its data wiped. Not runnable in CI
+    # by construction, and run locally with:
+    #   HEARTH_LIVE=1 flutter test --tags live test/integration

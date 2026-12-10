@@ -17,13 +17,29 @@ import '../../support/swept_surfaces.dart';
 
 Food _rice() =>
     aFoodPer100g('Rice', id: 'rice', kcal: 200, protein: 10, carbs: 30, fat: 5);
-Recipe _recipe({bool missing = false}) => aRecipe(
+
+/// [missing] adds one unmatched line beside the matched rice — a partial
+/// recipe. [allMissing] drops the rice, so every line is a data gap and
+/// nothing can be counted. [nothingToCount] keeps every line but marks each
+/// one no-match-needed, which is not a gap at all: the total really is zero.
+Recipe _recipe({
+  bool missing = false,
+  bool allMissing = false,
+  bool nothingToCount = false,
+}) => aRecipe(
   id: 'recipe',
   title: 'Rice supper',
   servings: 4,
   ingredients: <RecipeIngredient>[
-    anIngredient('Rice', amount: 400, unit: Units.gram, foodId: 'rice'),
-    if (missing) anIngredient('Sauce', amount: 100, unit: Units.gram),
+    if (nothingToCount) ...<RecipeIngredient>[
+      anIngredient('Water', needsNoMatch: true),
+      anIngredient('Ice', needsNoMatch: true),
+    ] else ...<RecipeIngredient>[
+      if (!allMissing)
+        anIngredient('Rice', amount: 400, unit: Units.gram, foodId: 'rice'),
+      if (missing || allMissing)
+        anIngredient('Sauce', amount: 100, unit: Units.gram),
+    ],
   ],
 );
 
@@ -32,11 +48,17 @@ Future<void> _open(
   bool frozen = false,
   bool missingSnapshot = false,
   bool missing = false,
+  bool allMissing = false,
+  bool nothingToCount = false,
   Size size = const Size(500, 1600),
   double scale = 1,
 }) async {
   final Food food = _rice();
-  final Recipe recipe = _recipe(missing: missing);
+  final Recipe recipe = _recipe(
+    missing: missing,
+    allMissing: allMissing,
+    nothingToCount: nothingToCount,
+  );
   MealPlanEntry entry = const MealPlanEntry(
     id: 'entry',
     dayId: 'day',
@@ -175,6 +197,42 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('800 kcal'), findsNothing);
+  });
+
+  // The two lines were decided by independent `if`s: one on `isIncomplete`,
+  // the other on whether anything resolved. A recipe where *every* line is a
+  // gap satisfies both, so the sheet said "Known nutrition" and "Nutrition
+  // unavailable" one under the other and left the reader to pick.
+  testWidgets('a wholly unmatched recipe does not also claim known nutrition', (
+    WidgetTester tester,
+  ) async {
+    await _open(tester, allMissing: true);
+    expect(
+      find.text('Nutrition unavailable · no ingredients could be counted'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Known nutrition · some ingredients are not counted'),
+      findsNothing,
+    );
+  });
+
+  // Same distinction as `ResolvedEntry.hasKnownNutrition`: no line resolved is
+  // not the same as nothing known. Water and ice are deliberate exclusions,
+  // not gaps, so the honest answer is zero rather than "unavailable".
+  testWidgets('a recipe with nothing to count reads as zero, not unavailable', (
+    WidgetTester tester,
+  ) async {
+    await _open(tester, nothingToCount: true);
+    expect(
+      find.text('Nutrition unavailable · no ingredients could be counted'),
+      findsNothing,
+    );
+    expect(
+      find.text('Known nutrition · some ingredients are not counted'),
+      findsNothing,
+    );
+    expect(find.textContaining('Your portion · 0 kcal'), findsOneWidget);
   });
 
   testWidgets('basis wording and portion actions stay reachable at 3×', (

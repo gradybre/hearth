@@ -164,6 +164,49 @@ void main() {
     expect(find.text('Morning oats'), findsNothing);
   });
 
+  testWidgets('the other meals show every slot the count promised', (
+    WidgetTester tester,
+  ) async {
+    // The expansion used to iterate a hardcoded list of three slots while
+    // the count beside the link was "everything that is not dinner". So a
+    // slot added to the enum was counted and never drawn: the link offered
+    // four other meals and opened on three, with nothing failing anywhere.
+    final MealPlanEntry preworkout = _entry(
+      'preworkout',
+      'preworkout',
+      slot: MealSlot.preworkout,
+    );
+    final Map<DateTime, List<MealPlanEntry>> week = _week();
+    week[_monday] = <MealPlanEntry>[preworkout, ...week[_monday]!];
+
+    await _open(
+      tester,
+      recipes: <Recipe>[
+        ..._recipes(),
+        aRecipe(id: 'preworkout', title: 'Banana and honey'),
+      ],
+      week: week,
+    );
+
+    // Three other meals on the Monday: preworkout, breakfast and lunch.
+    expect(find.text('View other meals (3)'), findsOneWidget);
+
+    await SweepTools(tester).reach(_key('week-other-meals'));
+
+    // All three are drawn, and the new one above breakfast.
+    final Finder preworkoutMeal = find.text('Banana and honey');
+    final Finder breakfast = find.text('Morning oats');
+    expect(preworkoutMeal, findsOneWidget);
+    expect(breakfast, findsOneWidget);
+    expect(find.text('Midday soup'), findsOneWidget);
+    expect(find.text('Preworkout'), findsWidgets);
+    expect(
+      tester.getTopLeft(preworkoutMeal).dy,
+      lessThan(tester.getTopLeft(breakfast).dy),
+      reason: 'preworkout is eaten before breakfast, so it is shown first',
+    );
+  });
+
   testWidgets(
     'opening and cooking use the full saved recipe without editing the plan',
     (WidgetTester tester) async {

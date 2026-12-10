@@ -44,7 +44,8 @@ import 'plan_view_control.dart';
 ///
 /// This is the screen the success bar is judged on, so the shape follows the
 /// daily loop rather than the data model: what's left today at the top, then
-/// the four slots, then one tap to confirm anything already planned.
+/// the slots in the order they are eaten, then one tap to confirm anything
+/// already planned.
 class DayScreen extends ConsumerWidget {
   const DayScreen({super.key});
 
@@ -118,7 +119,7 @@ class DayScreen extends ConsumerWidget {
               const SizedBox(height: HearthSpacing.lg),
               // The primary action, directly under the figure it changes.
               // Logging used to be a 24pt `+` at the end of a meal's heading
-              // — four of them, each the smallest control on the screen, on
+              // — one per slot, each the smallest control on the screen, on
               // the screen the success bar is measured on. The `+`s are
               // still there for somebody who has already scrolled to the
               // meal they mean; this is the way in for somebody who has just
@@ -323,6 +324,12 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
     );
 
     return InkCard(
+      padding: !expanded && !compact
+          ? const EdgeInsets.symmetric(
+              horizontal: HearthSpacing.lg,
+              vertical: HearthSpacing.sm,
+            )
+          : null,
       child: Semantics(
         label: compact ? 'Daily totals' : null,
         container: compact,
@@ -424,17 +431,12 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                     showContributors(_supportedMinor(kind)),
               ),
             ] else if (compact)
-              // The three macros and the three minor nutrients, in two
-              // lines. Only where the headline has been given up: board
-              // A2 draws the collapsed card as the figure, the bar, the
-              // totals and a way to the rest, and the rest is one tap
-              // behind "Nutrition details" rather than spread under it.
               _CompactSummary(progress: progress, onSelect: showContributors),
-            if (compact && !planned.isZero) ...<Widget>[
+            if (!expanded && compact && !planned.isZero) ...<Widget>[
               const SizedBox(height: HearthSpacing.sm),
               plannedLabel,
             ],
-            const SizedBox(height: HearthSpacing.sm),
+            if (expanded || compact) const SizedBox(height: HearthSpacing.sm),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -446,7 +448,17 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                 // disclosure when they are not, because a collapsed card
                 // that still explains its targets is explaining numbers
                 // it is not displaying.
-                if (expanded || compact)
+                //
+                // **Unless there are none**, and then it says so whatever
+                // state the card is in. With no targets the headline is a
+                // bare "400 kcal" and the bar is gone, and that is the same
+                // card a day with targets draws minus two things — so a
+                // household whose targets stopped resolving got no bar, no
+                // comparison and nothing saying why, on the one screen the
+                // app is judged on. The rule above is about not explaining
+                // numbers that are not on screen; "Set targets" explains
+                // nothing, it is the missing door.
+                if (expanded || compact || targets == null)
                   TargetSourceAction(
                     resolution: rendered.targetResolution,
                     hasTargets: targets != null,
@@ -491,6 +503,11 @@ class _RemainingCardState extends ConsumerState<_RemainingCard> {
                 ),
               ],
             ),
+            if (!expanded && !compact)
+              _DailyMacroColumns(
+                progress: progress,
+                onSelect: showContributors,
+              ),
           ],
         ),
       ),
@@ -771,15 +788,16 @@ class _CompactSummary extends StatelessWidget {
     );
   }
 
-  static _Readout _macro(MacroProgress macro) {
+  static _Readout _macro(MacroProgress macro, {bool includeLabel = true}) {
     final String label = MacroRings.labelFor(macro.kind);
+    final String prefix = includeLabel ? '$label ' : '';
     final String unit = MacroRings.unitFor(macro.kind);
     if (macro.availability != SavedNutritionAvailability.complete) {
       return _Readout(
         nutrient: _supportedMacro(macro.kind),
         text: macro.hasKnownIntake
-            ? '$label ${macro.consumed.round()}$unit known'
-            : '$label —',
+            ? '$prefix${macro.consumed.round()}$unit known'
+            : '$prefix—',
         spoken: macro.hasKnownIntake
             ? '$label, ${macro.consumed.round()} $unit known subtotal. Incomplete saved nutrition.'
             : '$label, saved nutrition unavailable.',
@@ -788,8 +806,8 @@ class _CompactSummary extends StatelessWidget {
     return _Readout(
       nutrient: _supportedMacro(macro.kind),
       text: macro.hasTarget
-          ? '$label ${macro.consumed.round()}/${macro.target.round()}$unit'
-          : '$label ${macro.consumed.round()}$unit',
+          ? '$prefix${macro.consumed.round()}/${macro.target.round()}$unit'
+          : '$prefix${macro.consumed.round()}$unit',
       // Spoken in words. A slash is punctuation and an unspaced unit is not a
       // word — the rings say "Protein: 20 of 150 g" and this has to say the
       // same thing, or the compact view is a downgrade for anyone listening
@@ -846,6 +864,39 @@ class _CompactSummary extends StatelessWidget {
       spoken:
           '${kind.label}, ${floor ? 'at least ' : ''}$amount${nutrient.canCompare ? ' of ${nutrient.target.round()}' : ''} ${kind.unit}.'
           '${floor ? ' Not a full count.' : ''}',
+    );
+  }
+}
+
+/// Everyday macro totals beneath the daily calorie headline.
+class _DailyMacroColumns extends StatelessWidget {
+  const _DailyMacroColumns({required this.progress, required this.onSelect});
+
+  final DayProgress progress;
+  final ValueChanged<SupportedNutrient> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final kind in [MacroKind.protein, MacroKind.carbs, MacroKind.fat])
+        Expanded(child: _cell(context, progress.forKind(kind))),
+    ],
+  );
+
+  Widget _cell(BuildContext context, MacroProgress macro) {
+    final readout = _CompactSummary._macro(macro, includeLabel: false);
+    return _TotalAction(
+      nutrient: readout.nutrient,
+      onSelect: onSelect,
+      label: readout.spoken,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(MacroRings.labelFor(macro.kind), style: context.text.metadata),
+          Text(readout.text, style: context.text.label),
+        ],
+      ),
     );
   }
 }
@@ -952,6 +1003,99 @@ SupportedNutrient _supportedMinor(MinorNutrient kind) => switch (kind) {
   MinorNutrient.cholesterol => SupportedNutrient.cholesterol,
 };
 
+/// Repeated labels keep the columns readable even after earlier meals scroll away.
+class _MealColumns extends StatelessWidget {
+  const _MealColumns({
+    required this.slot,
+    required this.total,
+    required this.add,
+    super.key,
+  });
+  final MealSlot slot;
+  final Macros? total;
+  final Widget add;
+
+  static const labels = ['kcal', 'Protein', 'Carbs', 'Fat'];
+
+  @override
+  Widget build(BuildContext context) {
+    final macros = total;
+    final values = macros == null
+        ? const ['—', '—', '—', '—']
+        : [
+            groupedFigure(macros.kcal.round()),
+            '${macros.proteinG.round()} g',
+            '${macros.carbG.round()} g',
+            '${macros.fatG.round()} g',
+          ];
+    final title = Text(
+      slot.label,
+      style: context.text.label.copyWith(color: context.colors.accent),
+    );
+    final style = context.text.body.copyWith(
+      fontWeight: FontWeight.w600,
+      fontFeatures: [const FontFeature.tabularFigures()],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth <
+            20 * MediaQuery.textScalerOf(context).scale(16)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: title),
+                  add,
+                ],
+              ),
+              Wrap(
+                spacing: HearthSpacing.md,
+                children: [
+                  for (int i = 0; i < labels.length; i++)
+                    Text(
+                      i == 0
+                          ? '${values[i]} kcal'
+                          : '${labels[i]} ${values[i]}',
+                      style: style,
+                    ),
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: 2, child: title),
+            for (int i = 0; i < labels.length; i++)
+              Expanded(
+                child: Semantics(
+                  label:
+                      '${labels[i]}, ${macros == null ? 'unavailable' : values[i]}',
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        labels[i],
+                        textAlign: TextAlign.end,
+                        style: context.text.metadata.copyWith(
+                          color: context.colors.textSecondary,
+                        ),
+                      ),
+                      Text(values[i], textAlign: TextAlign.end, style: style),
+                    ],
+                  ),
+                ),
+              ),
+            SizedBox(width: HearthTouch.minTarget, child: add),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _SlotSection extends ConsumerWidget {
   const _SlotSection({
     required this.slot,
@@ -970,72 +1114,76 @@ class _SlotSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final HearthColors colors = context.colors;
-    final Macros slotTotal = Macros.sum(
-      entries.map((ResolvedEntry e) => e.contribution),
+    final known = entries.where((e) => e.hasKnownNutrition);
+    final incomplete = entries.any((e) => e.hasNutritionGap);
+    final total = known.isEmpty
+        ? null
+        : Macros.sum(known.map((e) => e.contribution));
+    final mixed =
+        entries.any((e) => e.isPending) && entries.any((e) => !e.isPending);
+    final add = IconButton(
+      onPressed: () => showLogSheet(context, date: date, slot: slot),
+      tooltip: 'Add to ${slot.label.toLowerCase()}',
+      icon: Icon(Icons.add, color: colors.accent),
+      constraints: const BoxConstraints(
+        minWidth: HearthTouch.minTarget,
+        minHeight: HearthTouch.minTarget,
+      ),
+      padding: EdgeInsets.zero,
     );
-    final int missing = EntryResolver.missingSnapshotCount(entries);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        // The slot, small and in the accent, above the meal rather
-        // than as a heading over it. Board A2 draws "Breakfast" as a
-        // label on the meal's own row; a serif heading the size of the
-        // dish made four of them compete with the four dishes.
-        //
-        // The per-slot calorie total went with it. A2 does not draw
-        // one, and the day's own figure is three inches above.
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                slot.label,
-                // 15, not metadata's 12: A2 draws "Breakfast" at 11.9
-                // logical pixels of ascender on a 390pt phone, which is
-                // this token. At 12 the slot read as a footnote under
-                // the meal above it rather than a label over this one.
-                style: context.text.label.copyWith(color: colors.accent),
-              ),
-            ),
-            // Compact density shrank this to 40×40 — under the 44pt
-            // floor §6.3 sets, on the one control that adds a meal to a
-            // named slot. Smaller than the stock icon button, but not
-            // smaller than a thumb.
-            IconButton(
-              onPressed: () => showLogSheet(context, date: date, slot: slot),
-              tooltip: 'Add to ${slot.label.toLowerCase()}',
-              icon: Icon(Icons.add, color: colors.accent),
-              constraints: const BoxConstraints(
-                minWidth: HearthTouch.minTarget,
-                minHeight: HearthTouch.minTarget,
-              ),
-              padding: EdgeInsets.zero,
-            ),
-          ],
-        ),
-        if (missing > 0)
-          Text(
-            entries.length == missing
-                ? 'Saved nutrition unavailable'
-                : '${slotTotal.kcal.round()} kcal known · incomplete',
-            style: context.text.metadata.copyWith(color: colors.textMuted),
-          ),
         if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: HearthSpacing.xs),
-            child: Text(
-              'Nothing yet',
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: HearthSpacing.md,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      slot.label,
+                      style: context.text.label.copyWith(color: colors.accent),
+                    ),
+                    Text(
+                      'Nothing yet',
+                      style: context.text.metadata.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              add,
+            ],
+          )
+        else ...[
+          _MealColumns(
+            key: ValueKey('meal-totals-${slot.name}'),
+            slot: slot,
+            total: total,
+            add: add,
+          ),
+          if (mixed || incomplete)
+            Text(
+              [
+                if (mixed) 'Logged + planned',
+                if (incomplete)
+                  total == null
+                      ? 'Meal totals unavailable'
+                      : 'Known meal subtotal · incomplete',
+              ].join(' · '),
               style: context.text.metadata.copyWith(color: colors.textMuted),
             ),
-          )
-        else
-          for (final ResolvedEntry entry in entries)
-            _EntryRow(
-              entry: entry,
-              date: date,
-              recipe: recipes[entry.entry.refId],
-              food: foods[entry.entry.refId],
-            ),
+        ],
+        for (final ResolvedEntry entry in entries)
+          _EntryRow(
+            entry: entry,
+            date: date,
+            recipe: recipes[entry.entry.refId],
+            food: foods[entry.entry.refId],
+          ),
       ],
     );
   }
@@ -1394,8 +1542,10 @@ class _EntryRow extends ConsumerWidget {
         !recipe!.isEatenOut;
     final String calories = entry.isSavedNutritionMissing
         ? 'Saved nutrition unavailable'
-        : entry.isUncostable
+        : !entry.hasKnownNutrition
         ? 'Nutrition unavailable'
+        : entry.hasNutritionGap
+        ? '${entry.contribution.kcal.round()} kcal known'
         : '${entry.contribution.kcal.round()} kcal';
 
     // The one-tap log on a planned meal, which is the control board
@@ -1493,58 +1643,107 @@ class _EntryRow extends ConsumerWidget {
                                   // The dish in the serif, as A2 draws
                                   // it: on this screen the meal is the
                                   // subject of its row.
-                                  Text(_label, style: text.listTitle),
-                                  const SizedBox(height: HearthSpacing.xs),
-                                  // What state the meal is in, in a
-                                  // word. Board A2 prints "Logged" with
-                                  // a check and "Planned" plain, under
-                                  // the dish — the circle this replaced
-                                  // was a 60pt target on the left of
-                                  // every row saying the same thing in
-                                  // a shape.
+                                  // Two lines of the dish, and an
+                                  // ellipsis after that. A packaged
+                                  // food's full name — "Kirkland
+                                  // Signature Organic Roasted Chicken
+                                  // Breast Strips" — runs to three
+                                  // lines of serif at 390 points, which
+                                  // made its row 173 points against a
+                                  // short name's 121, and four of those
+                                  // in one slot is more than a screen
+                                  // for one meal.
                                   //
-                                  // Logged is pressable, and that is
-                                  // not decoration: unlogging has no
-                                  // other door. A2 draws it as text
-                                  // because nothing in its picture has
-                                  // to be undone.
-                                  if (logged)
-                                    _LoggedMark(
-                                      buttonKey: ValueKey<String>(
-                                        'meal-log-${entry.entry.id}',
-                                      ),
-                                      label: _label,
-                                      onPressed: () => feedback.run(
-                                        () => _toggleLogged(feedback),
-                                      ),
-                                    )
-                                  else
-                                    Text(
-                                      'Planned',
-                                      // Italic, as A2 draws it: the one
-                                      // word on this screen describing a
-                                      // meal that has not happened yet.
-                                      style: text.label.copyWith(
-                                        color: colors.textMuted,
-                                        fontStyle: FontStyle.italic,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  const SizedBox(height: HearthSpacing.xxs),
-                                  // The calories, and not the portion.
-                                  // A2 draws neither, but a slot holds
-                                  // more than one thing — oatmeal and a
-                                  // banana, each logged on its own row —
-                                  // and the figure that decides whether
-                                  // this app replaces MacrosFirst has to
-                                  // be readable per row, not only summed
-                                  // at the top. The portion is in the
-                                  // row's spoken label and behind Open.
+                                  // Nothing is actually lost: the whole
+                                  // name is in this row's spoken label
+                                  // a few lines above, and behind Open.
+                                  // And the cap grows with the text
+                                  // rather than staying put, because
+                                  // §6.3 asks for dynamic type honoured
+                                  // — at the reflow size the name gets
+                                  // four lines, not the same two.
                                   Text(
-                                    calories,
-                                    style: text.metadata.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
+                                    _label,
+                                    style: text.listTitle,
+                                    maxLines: reflow ? 4 : 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: HearthSpacing.xs),
+                                  // The state and the calories on one
+                                  // line — "Logged · 240 kcal".
+                                  //
+                                  // They had a line each, which cost
+                                  // every row a line whether or not its
+                                  // name was long. A `Wrap` and not a
+                                  // `Row`: at enlarged text the figure
+                                  // drops under the word instead of
+                                  // overflowing, so the line back is
+                                  // paid only where the width genuinely
+                                  // demands it.
+                                  Wrap(
+                                    spacing: HearthSpacing.sm,
+                                    runSpacing: HearthSpacing.xxs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: <Widget>[
+                                      // What state the meal is in, in a
+                                      // word. Board A2 prints "Logged"
+                                      // with a check and "Planned"
+                                      // plain, under the dish — the
+                                      // circle this replaced was a 60pt
+                                      // target on the left of every row
+                                      // saying the same thing in a
+                                      // shape.
+                                      //
+                                      // Logged is pressable, and that
+                                      // is not decoration: unlogging
+                                      // has no other door. It keeps its
+                                      // own button node and its own
+                                      // target here; sharing a line
+                                      // changes where it sits and
+                                      // nothing else about it.
+                                      if (logged)
+                                        _LoggedMark(
+                                          buttonKey: ValueKey<String>(
+                                            'meal-log-${entry.entry.id}',
+                                          ),
+                                          label: _label,
+                                          onPressed: () => feedback.run(
+                                            () => _toggleLogged(feedback),
+                                          ),
+                                        )
+                                      else
+                                        Text(
+                                          'Planned',
+                                          // Italic, as A2 draws it: the
+                                          // one word on this screen
+                                          // describing a meal that has
+                                          // not happened yet.
+                                          style: text.label.copyWith(
+                                            color: colors.textMuted,
+                                            fontStyle: FontStyle.italic,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                      // The calories, and not the
+                                      // portion. A2 draws neither, but
+                                      // a slot holds more than one
+                                      // thing — oatmeal and a banana,
+                                      // each logged on its own row —
+                                      // and the figure that decides
+                                      // whether this app replaces
+                                      // MacrosFirst has to be readable
+                                      // per row, not only summed at the
+                                      // top. The portion is in the
+                                      // row's spoken label and behind
+                                      // Open.
+                                      Text(
+                                        calories,
+                                        style: text.metadata.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   // What the portion line used to carry
                                   // besides the portion. A2 has no line

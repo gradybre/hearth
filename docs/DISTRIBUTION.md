@@ -39,10 +39,17 @@ So the Apple Developer Program is required by the app's own capabilities,
 independent of how builds are delivered. Brendan is already enrolled, and
 the proof is in the build rather than in anyone's memory: the signed
 `Runner.app` embeds *iOS Team Provisioning Profile:
-com.brendangrady.hearth*, valid to **2027-09-01**, with the App Groups
+com.brendangrady.hearth*, valid to **2027-12-04**, with the App Groups
 entitlement signed. A free personal team could not have produced it, and
 would have given a profile good for **seven days** — both phones dying
 mid-week, every week, needing the Mac to revive.
+
+That date is not a constant, and this doc had it wrong for a day. It was
+2027-09-01 until registering the second phone on 2026-12-04 reissued the
+profile and pushed the expiry a year out from the reissue. So read it from
+the build — `security cms -D -i <Runner.app>/embedded.mobileprovision` —
+and treat any date written in a doc, this one included, as the day somebody
+last looked.
 
 The consequence worth writing down is the reverse one: the membership
 cannot lapse without the share extension becoming unsignable and both
@@ -51,14 +58,55 @@ phones losing the app at the next reinstall.
 ## What each phone needs, once
 
 - **Developer Mode** on — Settings → Privacy & Security → Developer Mode.
-  It reboots the phone.
+  It reboots the phone and asks again after the reboot. Until it is on, the
+  phone reports `connected (no DDI)` and nothing can mount the developer
+  disk image on it.
 - **One cable session with the Mac**: trust the computer, register the
   device against the team, and tick *Connect via network* in Xcode's
   Devices window.
+- **A signed-in Xcode and a current Program License Agreement** — on the
+  Mac, not the phone. Registration is the only step here that has to reach
+  Apple, which makes it the only one that can fail for reasons the phone
+  cannot show you. Both were missing on 2026-12-04 and cost three rounds,
+  each with a message pointing somewhere other than the cause:
+  - `0xe8008012 … This provisioning profile cannot be installed on this
+    device` / `ApplicationVerificationFailed`, on install. That is an
+    unregistered UDID and not a Developer Mode problem — the phone said
+    `connected`, Developer Mode was on, and the install still refused,
+    because the profile embedded in the bundle lists devices and hers was
+    not among them.
+  - `error: No Accounts: Add a new account in Accounts settings`. Xcode had
+    no Apple ID signed in at all. Builds for the already-registered phone
+    kept working off the cached profiles in
+    `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`, so nothing
+    looked wrong until a *new* device needed one issued. A signed-out Xcode
+    is an expired profile with a delay on it: the cache works right up to an
+    expiry that nothing can then renew.
+  - `PLA Update available: You currently don't have access to this
+    membership resource`. An unaccepted Program License Agreement gates the
+    membership API while leaving every already-issued profile working.
+    Accepted at developer.apple.com/account — it is a legal agreement, so it
+    is Brendan's to accept and nobody else's, and it cannot be done from the
+    command line.
 
-Brendan's phone is already paired — `xcrun devicectl list devices` knows it
-by name and UDID — so it needs Developer Mode and the network tick, not a
-fresh pairing. His partner's phone needs the full one-time trip.
+With both in place, registering a phone is one command. It adds the
+connected device and reissues **both** profiles — the app's and the share
+extension's, which needs its own because of App Groups:
+
+```bash
+xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
+  -configuration Release -destination 'id=<udid>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+```
+
+Then rebuild before installing. **A bundle that was already built cannot be
+installed on a newly registered phone**: the profile is embedded at build
+time, so the `.app` the other phone accepted lists the old device set and
+the new phone rejects it. `tool/install_to_phones.sh prod` rebuilds and
+installs to every phone it finds, which is also what keeps them on one SHA.
+
+Both phones have now been through this — Brendan's in November, his
+partner's on 2026-12-04 — and the reissued profiles carry three devices.
 
 After that, installs are wireless whenever the phones and the Mac are on
 the same network.
@@ -116,16 +164,27 @@ Settings carries a diagnostics line reading `Hearth <version> · data
 constant over `package_info_plus` is written down in `lib/core/build_info.dart`
 and is not revisited here.
 
-Two gaps remain:
+Both gaps that were recorded here are closed, and one of them closed with a
+lesson attached:
 
-- **`pubspec.yaml` has never moved off `1.0.0+1`.** It advances per
-  phone-facing release. The drift guard means that is two lines in one
-  commit, not a thing to remember.
-- **The commit SHA is not shown.** Version alone cannot distinguish two
-  builds of the same version, which is exactly what iterating against two
-  phones produces. The short SHA is passed at build time by the install
-  script and joins the diagnostics line, so "has her phone got the fix?"
-  becomes answerable by looking rather than by remembering.
+- **`pubspec.yaml` advances per phone-facing release**, and does:
+  `1.0.1+2`, `1.0.2+3`, `1.0.3+4`, each with a build kept under `releases/`.
+  This said it "has never moved off `1.0.0+1`" for three releases after that
+  stopped being true.
+- **The commit SHA is shown.** The short SHA is passed at build time by the
+  install script and joins the diagnostics line, so "has her phone got the
+  fix?" is answerable by looking rather than by remembering.
+
+The lesson is in the first bullet's old second sentence, which claimed the
+drift guard made the bump "two lines in one commit, not a thing to remember."
+It is two lines, and on `1.0.3+4` only one of them was written. The guard did
+its job — `build_info_test` went red rather than letting a phone report a
+version that did not exist — but it went red fifteen minutes and forty-three
+seconds into a twenty-minute suite, and the fix cost a second full CI cycle.
+A guard that catches a mistake is not the same as a mistake that cannot be
+made, and the honest version of that sentence is: it is two lines, people
+forget the second one, and the only question is how fast they find out. That
+is why the architecture guards now run first and on their own.
 
 ## Rollback is a copy you kept, not a command
 
@@ -394,6 +453,28 @@ off-provider copy. The two protect against different failures and neither
 substitutes for the other. Whether the monthly cost is worth it for two
 people's meal logs is Brendan's call, and nothing here has been enabled.
 
+**It was disagreed with. Decided 2026-12-07: no PITR.** The paragraph above
+was written without a price next to it, and the price is the whole of what
+settled it — $100/month for seven days of retention, charged per project and
+explicitly outside the spend cap, with a Small compute add-on required
+underneath. That is around $1,200 a year to narrow the exposure from hours
+to minutes on two people's meal logs. The framing at the top of this section
+— an add-on on something already being paid for, so a narrower decision than
+it reads — was true and still misleading, because it invited the question
+without the figure that answers it. These numbers are the day somebody last
+looked, like the profile expiry further up: read the live matrix under
+Database → Configuration → Backups before revisiting.
+
+What stands in its place is `tool/backup_prod.sh` on a schedule, which
+closes most of the same window for nothing and, unlike PITR, also covers the
+failure PITR cannot — the project, the account or the billing relationship
+going away. Two things follow that are worth saying plainly rather than
+leaving implied. The exposure is now the hours since the last run, not
+minutes. And that schedule does not exist yet: until it does, the window is
+a day of provider snapshots plus whatever anyone last remembered to run by
+hand, which on 2026-12-07 was nothing — the first prod schema change of this
+release leaned on the provider's 11:37Z daily backup, not on a dump.
+
 ## Visibility
 
 Giving up TestFlight gives up its crash reports and its feedback button,
@@ -409,15 +490,49 @@ standard version is Sentry or equivalent.
   awake. Away from home there are no updates, which also means a bad build
   cannot be fixed remotely. This is the real cost of not using TestFlight,
   and it is accepted with eyes open.
-- **The current provisioning profile expires 2027-09-01.** When it does,
+- **The current provisioning profile expires 2027-12-04.** When it does,
   both apps stop launching until reinstalled. That belongs in a calendar,
-  not in a surprise.
-- **A lapsed membership has the same effect** as an expired profile.
+  not in a surprise — but check the calendar entry against the build rather
+  than trusting it, because registering a device reissues the profile and
+  moves the date.
+- **A lapsed membership has the same effect** as an expired profile, and so
+  does an Xcode with no Apple ID signed in: the cached profiles keep
+  working, and nothing can renew them.
 
 ## The release ritual
 
-1. Work lands on `main` through a PR, CI green.
-2. Bump `pubspec.yaml` — name and build number both.
+1. **The bump rides in the feature PR**, not after it: `pubspec.yaml` and
+   `BuildInfo.appVersion`, name and build number, in one commit with the work.
+   This used to be step 2, *after* "work lands on main" — which is not a rule
+   anybody wrote, just what that ordering forced, and it cost a whole second
+   PR and a second full CI cycle for two lines. Measured on #179: 15m43s,
+   20m02s, and ~20m again after the merge, for a version bump.
+
+   Two things make the ride-along safe now, and it would not have been before
+   either of them. `build_info_test` — the sub-second assertion that those two
+   lines agree — runs in the `guards` job and reports in about ninety seconds
+   instead of twelve and a half minutes, so forgetting the second line is a
+   cheap mistake rather than an expensive one; that is exactly what happened
+   on #179. And `install_to_phones.sh prod` refuses a HEAD that is not an ancestor of
+   `origin/main`, which is how the phones got ahead of main in `c4e99a2`.
+   "Cannot get ahead" would be too strong: `ALLOW_OFF_MAIN=1` reopens it on
+   purpose, for the evening when you mean it.
+
+   The hazard the ride-along does add: two open PRs that both bump collide in
+   `pubspec.yaml`, which is how `c4e99a2` lost a bump in a rebase.
+
+   Be careful about what covers that, because the first version of this
+   paragraph assigned it to CI and CI does not cover it. The `Version does not
+   go backwards` step reads the *merge commit*, so it enforces one thing well
+   — whatever lands, main's build number never decreases — and a collision
+   that merely drops a bump leaves the number **equal**, which passes by
+   design. So the collision is caught by neither CI nor the install script.
+   What catches it is the release ritual itself: step 4 stamps the commit into
+   the build and step 6 has you read the SHA off both phones, so a release
+   whose bump went missing is visible at the moment you ship it rather than
+   weeks later. Where several PRs are bundled (one CI run
+   for several features), **one** bump covers the bundle.
+2. Work lands on `main` through a PR, CI green.
 3. If a migration is being promoted dev → prod: take a backup first
    (`tool/backup_prod.sh`), then promote, then confirm `supabase migration
    list` agrees for prod. The dump costs a minute and this is the step that
@@ -442,10 +557,41 @@ the App Store. Revisit only if delivery has to work away from home.
 
 - **Crash and error reporting**: Sentry, the cheap error table, or nothing
   for now.
-- **Point-in-time recovery**: whether to pay for it. The dump half is built
-  (`tool/backup_prod.sh`, §Backups) and covers the failure PITR does not —
-  the project or the account going away. PITR covers the window between
-  dumps, which the dump cannot. The recommendation is both; nothing has been
-  enabled.
+- **Point-in-time recovery** — **closed 2026-12-07: no.** Kept in this list
+  rather than deleted from it, because an absent entry reads as an entry
+  nobody ever raised. $100/month per project settled it; see §Backups.
+- **Scheduling `tool/backup_prod.sh`** — open, and now load-bearing. With
+  PITR declined, a dump nobody has run is the only off-provider copy there
+  is, and the script is still something a person has to remember. It needs
+  `HEARTH_PROD_DB_URL` reachable without a human present, which is the part
+  that makes this a decision rather than a chore: a stored prod password is
+  a new thing to protect. Until this exists, §Backups overstates what is
+  protecting the logs.
+- **Automatic dev → prod promotion** — **closed 2026-12-07: not built.**
+  Kept here, like PITR above, because an absent entry reads as one nobody
+  raised. It was planned and approved as the last phase of the process review,
+  then dropped on two facts that were not on the table when it was approved.
+
+  This repository is **public**, and a GitHub Actions artifact is downloadable
+  by anyone who can read the repository — so the dump that rule 10 requires in
+  front of a prod schema change cannot live in CI. That leaves shipping it to
+  external storage, which is another credential and more surface, or leaning
+  on the provider's nightly physical backup, which puts up to 24 hours of logs
+  behind the one step most likely to lose them with nobody watching. Automated
+  promotion therefore either breaks rule 10 or grows a second credentialled
+  service to satisfy it.
+
+  The recommendation on the table when it was dropped, for whoever picks this
+  up: split it. `tool/promote.sh` for the write half, so the verified backup
+  stays in front of the irreversible step, plus a parity job holding a role
+  that can only `SELECT` from `supabase_migrations.schema_migrations` — data
+  already public in this repo, so that credential leaks nothing a write role
+  would. Neither exists today.
+
+  What is accepted by not building it: nothing notices a migration that was
+  merged and never promoted. That is the failure that once left three
+  migrations local-only while every local check passed. The guard against it
+  today is a person running `supabase migration list`, which is what rule 8
+  already asks for and what this phase existed to stop relying on.
 - **Whether an unlisted App Store release** is worth App Review later, in
   exchange for a permanent install and delivery that works away from home.

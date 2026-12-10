@@ -105,7 +105,7 @@ Core entities (Postgres tables, RLS-scoped):
 - **food** — id, household_id (nullable = global), name, brand, store_tag, barcode, serving_options[], macros (kcal, protein_g, carb_g, fat_g per serving), macros_overridden (bool), mass_display_mode (automatic / ounces / weight), package_nutrition (nullable reviewed package/serving relationship), source (OFF / USDA / manual), is_deleted (soft delete)
 - **personal_food** — user or household scoped foods created via manual entry / failed barcode
 - **meal_plan_day** — id, user_id, date, notes
-- **meal_plan_entry** — id, meal_plan_day_id, meal_slot (breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)
+- **meal_plan_entry** — id, meal_plan_day_id, meal_slot (preworkout/breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)
 - **macro_target** — id, user_id, week_start_date, kcal, protein_g, carb_g, fat_g
 - **shopping_list** — id, household_id, from_date, to_date, status
 - **shopping_list_item** — id, shopping_list_id, food_id/raw_name, three quantities (`planned` from the recipes, `wanted` if edited, `on_hand`), unit, store_tag, checked, is_manual (non-recipe item), sort_order, source_recipe_ids[]
@@ -357,6 +357,8 @@ belongs to the Nutrition section.
 - **US pack conventions.** How a product is bought decides how its amounts read, and that is a rule per category rather than a judgement per food: fresh meat runs the pound-and-ounce ladder, cans and jars are pinned to **ounces** so a 15.25 oz can is never promoted to pounds, liquids lead with fl oz and cups, produce with the piece. The category also decides the order serving options are written in — the first is the food's default — and whether a container serving exists, which is what lets "2 cans" resolve through the package relationship. It decides **nothing numeric**: no density, no factor crossing volume and mass. §4's rule stands, and missing data still never creates a universal cup-to-ounce factor. A product whose US convention is genuinely unclear is flagged for a decision rather than guessed.
 
 ### 5.6 Daily / Weekly Planner + Logging
+- **Day macro columns.** Show logged protein, carbs and fat against the day's targets in the collapsed summary. Each occupied meal shows its combined kcal, protein, carbs and fat above its entries. Include planned portions in the meal only, identify mixed meals, and qualify totals when saved or planned nutrition is unavailable. Reflow the labels alongside their values at larger text sizes.
+
 - **Combined plan + track in one view.** Each day/slot supports a *planned* state and a *logged* (actually eaten) state.
 - **Week can show meals or nutrition.** First use opens **Meals**, with seven
   dated rows, dinner names first. *(Amended November 2026, against board C2.)*
@@ -427,7 +429,17 @@ belongs to the Nutrition section.
     against "treating an empty day as zero intake" (A.1 item 8, UX-054).
     The display shows the zero; the weekly *arithmetic* does not change, and
     `WeekSummary` still excludes untouched days from an average.
-- **Meal slots:** breakfast, lunch, dinner, snack.
+- **Meal slots:** preworkout, breakfast, lunch, dinner, snack — in the order
+  they are eaten, which is the order they are shown. *Preworkout was added at
+  Brendan's request after v1.0.2 and amended here in the same change; it is a
+  fixed slot like the other four, shown to both users, and it is food logging
+  rather than the exercise tracking §12 still excludes.* Adding another slot
+  means editing four places, and only three of them fail if you miss one:
+  this line, the `MealSlot` enum (`meal_slot_test.dart` goes red), the
+  `meal_slot` column's CHECK constraint in a **new** migration (the app
+  strands every write of the slot if you miss it), and the slot array in
+  `supabase/tests/schema_guards.sql`, which SQL cannot read off the enum and
+  which therefore goes on quietly testing the old set.
 - **The destination determines the primary action.** A new meal on a future
   calendar day defaults to **Add to plan**; logging it as eaten is an explicit
   secondary action that names the destination. Today and past days keep
@@ -1429,8 +1441,9 @@ decided.
   `ios/Runner/Runner.entitlements` and
   `ios/ShareExtension/ShareExtension.entitlements` both declare App Groups,
   which free personal teams cannot sign. Brendan is enrolled: the signed
-  build embeds a team provisioning profile valid to 2027-09-01 with that
-  entitlement. The membership therefore cannot lapse without the share
+  build embeds a team provisioning profile valid to 2027-12-04 with that
+  entitlement — a date that moves each time registering a device reissues
+  the profile. The membership therefore cannot lapse without the share
   extension becoming unsignable and both phones losing the app.
 - **Two Supabase projects.** The existing project is **prod** — the phones'
   data. A second project is **dev**, which `config/local.json` points at and
@@ -1455,7 +1468,7 @@ decided.
 
 **Accepted limits.** Updates require both phones and the Mac on the home
 network, so a bad build cannot be fixed remotely. The current provisioning
-profile expires 2027-09-01, and both apps stop launching until reinstalled
+profile expires 2027-12-04, and both apps stop launching until reinstalled
 — a calendar entry, not a surprise.
 
 ---

@@ -117,16 +117,9 @@ abstract final class FoodSearch {
 
     final String needle = normaliseKey(filter.text);
     if (needle.isNotEmpty) {
-      // Both directions, as the ingredient picker does: an entry saved plainly
-      // as "White onion" should still be found by someone typing more than
-      // that, and vice versa.
       final String name = normaliseKey(food.name);
       final String brand = normaliseKey(food.brand ?? '');
-      final bool hit =
-          name.contains(needle) ||
-          brand.contains(needle) ||
-          needle.contains(name);
-      if (!hit) return false;
+      if (!_answers(needle, name: name, brand: brand)) return false;
     }
 
     if (filter.sources.isNotEmpty && !filter.sources.contains(food.source)) {
@@ -143,6 +136,43 @@ abstract final class FoodSearch {
     if (filter.isDefault && !food.isDefault) return false;
 
     return true;
+  }
+
+  /// Whether a food's own words answer what was typed.
+  ///
+  /// Word by word, which the ingredient picker has done for a while and this
+  /// did not. A `contains` check is a *character* test, and it was wrong in
+  /// both directions at once.
+  ///
+  /// Forwards, it required the typed words adjacent and in that order, so a
+  /// food saved as "Potato, sweet, raw" was hidden from a search for "sweet
+  /// potato" — the entry a household is most likely to have, invisible to the
+  /// obvious way to look for it. Now every typed word has to appear somewhere
+  /// in the name or the brand, in any order.
+  ///
+  /// Backwards — `needle.contains(name)`, there so an entry saved plainly as
+  /// "White onion" is still found by someone typing more than that — it let
+  /// any short saved name answer any longer word containing its letters: "Tea"
+  /// for steak, "Ham" for graham, "Oat" for goat. So that direction now keeps
+  /// whole words, while the forward one still lets a typed word be part of a
+  /// longer one, because "oat" has to find "Oatly".
+  static bool _answers(
+    String needle, {
+    required String name,
+    required String brand,
+  }) {
+    // One or two letters: every search box's first keystrokes, and nothing
+    // there is long enough to match a word at a time. Narrow by substring so
+    // the list still shrinks, and only forwards — the reverse direction is
+    // the one that showed "Tea" for "steak".
+    if (significantWords(needle).isEmpty) {
+      return name.contains(needle) || brand.contains(needle);
+    }
+
+    if (wordCoverage(needle, '$name $brand') == 1) return true;
+
+    return name.isNotEmpty &&
+        wordCoverage(name, needle, wholeWordsOnly: true) == 1;
   }
 
   /// The library as the screen shows it.

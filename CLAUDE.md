@@ -124,6 +124,17 @@ task seems to require breaking one.
   catches a great deal and is not the same thing. CI is the half that cannot be
   talked round. A typo fix asked for mid-conversation goes straight to `main`;
   anything else gets a branch, including a one-line UI change.
+- **Ask before the shared half, every time.** A change's cost divides in two:
+  per-feature work (a branch, the edit, that feature's own tests) and the
+  shared half that follows it — one full suite, one PR, one review, three CI
+  jobs, one merge, one bump, one promotion, one install. Nearly all the time
+  is in the shared half, and each feature currently pays for it alone, so
+  before the first shared step ask Brendan whether anything else should ride
+  along. The features need nothing to do with each other; two unrelated
+  changes in one pull request is the point. Keep a commit series per feature
+  so any one of them can be pulled back out, and never bundle without
+  asking — silently batching turns "ship this fix now" into a wait on
+  unrelated work. The `ship` skill holds the detail.
 - **A PR merges itself only when it has nothing to say.** Every body ends with
   `DEVIATIONS:`, `NEGATIVE_TESTS:` and `BLOCKED:`. All three present and
   reading `none`, and CI green on every check — merge it. A non-empty field, a
@@ -146,6 +157,11 @@ task seems to require breaking one.
 - **Read the exit code, not the tail.** `flutter test | tail -3` reports the
   tail's status, so a failing suite can look like a passing one. It has already
   cost one commit here that had to be amended.
+- **And for CI, read the printed checks, not the exit code.** The reverse trap:
+  `gh pr checks --watch` exits 0 when the run *concludes*, pass or fail. Read
+  as success, that very nearly merged a red #179 — the only thing that stopped
+  it was the merge being chained behind a fresh read. Judge a board by
+  `gh pr checks <n>` and the words it prints.
 - **Plan Mode first for anything non-trivial.** Read the relevant spec section, propose the
   plan, get agreement, then build.
 - **Build order is §10.** Don't pull work forward from a later phase without asking.

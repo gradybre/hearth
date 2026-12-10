@@ -565,6 +565,10 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     arrived: find.text('Breakfast'),
     waypoints: <Finder>[
       _weekAction('week-meal-open-'),
+      // Every slot that is not dinner has a card here, and the list is
+      // derived from the enum rather than written out — so a slot added
+      // later appears, and this sweep is what notices it did not.
+      _weekAction('week-add-', suffix: '-preworkout'),
       _weekAction('week-add-', suffix: '-breakfast'),
       _weekAction('week-add-', suffix: '-lunch'),
     ],
@@ -1124,6 +1128,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Log food'));
     },
     arrived: find.text('Log food to'),
+    // Preworkout is the first row and Snacks the last, so the two together
+    // say the sheet scrolls end to end at three times the text.
+    waypoints: <Finder>[find.text('Preworkout')],
     farEnd: find.text('Snacks'),
   ),
   SweptSurface(
@@ -1313,11 +1320,13 @@ const Map<String, String> notSweptYet = <String, String>{
       'Confirmation dialogs for sign-out and delete. Reaching them needs a '
       'signed-in session the widget harness does not have.',
   'lib/features/foods/food_editor_screen.dart':
-      'A discard-changes dialog, reachable only from a dirty editor. The '
-      'duplicate warning in the same file *is* reachable and is walked at '
-      'three times the text by use_existing_test.dart — this guard is per '
-      'file, so one entry covers both and the second one would have '
-      'shipped unwalked without somebody noticing. Task e31da6f0.',
+      'The duplicate warning, which *is* reachable and is walked at three '
+      'times the text by use_existing_test.dart rather than by this sweep. '
+      'This guard is per file, so anything else put behind a dialog here '
+      'would ship unwalked behind this one entry without somebody noticing. '
+      'Task e31da6f0. This reason also used to lead with a discard-changes '
+      'dialog; that question is not in this file either, and the duplicate '
+      'warning is the only surface it opens.',
   'lib/features/foods/menu_import_screen.dart':
       'The reimport review, which asks what to do with menu rows the new '
       'document does not mention. Its behaviour is covered by '
@@ -1344,5 +1353,15 @@ const Map<String, String> notSweptYet = <String, String>{
   'lib/features/recipes/collections_sheet.dart':
       'Opened from a recipe that is in the library, on its detail screen.',
   'lib/features/recipes/recipe_editor_screen.dart':
-      'A discard-changes dialog, reachable only from a dirty editor.',
+      'The four ways out of an ingredient whose matched food has no serving '
+      'in the unit the line is written in (`_showFixOptions`, a sheet). '
+      'Several screens into the editor, and it needs a recipe carrying '
+      'exactly that mismatch, which the sweep fixture has no reason to. It '
+      'is the only surface this file opens. The reason here used to read "a '
+      'discard-changes dialog, reachable only from a dirty editor", and '
+      'there is no dialog in this file at all — that question belongs to '
+      'unsaved_work_guard.dart, which this sweep does walk. A per-file guard '
+      'is only as good as its reason: excusing a file for a surface it does '
+      'not have would have let the one it does have ship unwalked, which is '
+      'the exact failure this list exists to prevent.',
 };

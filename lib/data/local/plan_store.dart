@@ -199,7 +199,12 @@ class PlanStore {
     required DateTime date,
   }) => _dayRow(userId: userId, date: date);
 
-  /// Entries on a day, in slot order then insertion order.
+  /// Entries on a day, oldest edit first.
+  ///
+  /// Not in slot order, which this comment claimed for a while: the query
+  /// orders by `updated_at` alone. Grouping under slot headings is the day
+  /// screen's job, and it reads the slot off each entry rather than relying
+  /// on the order they arrive in.
   Future<List<MealPlanEntry>> entriesForDay({
     required String userId,
     required DateTime date,

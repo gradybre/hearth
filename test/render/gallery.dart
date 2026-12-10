@@ -1182,6 +1182,16 @@ List<Food> otherRestaurants() => <Food>[
 /// A day with one meal eaten and one still planned, which is the state the
 /// day screen is actually looked at in.
 List<MealPlanEntry> galleryEntries(DateTime day) => <MealPlanEntry>[
+  // First on the day, and here so that the section is reviewed with
+  // something in it rather than only in its empty state.
+  const MealPlanEntry(
+    id: 'e-preworkout',
+    dayId: 'day-1',
+    slot: MealSlot.preworkout,
+    refType: PlanRefType.food,
+    refId: 'f-yog',
+    servings: 0.5,
+  ),
   MealPlanEntry(
     id: 'e-breakfast',
     dayId: 'day-1',

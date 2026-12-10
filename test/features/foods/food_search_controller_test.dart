@@ -41,6 +41,32 @@ class _FakeSource implements NutritionSource {
   }
 }
 
+/// A source that cannot answer at all.
+class _DownSource implements NutritionSource {
+  _DownSource(this.displayName);
+
+  @override
+  final String displayName;
+
+  @override
+  Future<NutritionMatch?> byBarcode(String barcode) async =>
+      throw const NutritionSourceUnavailable('down');
+
+  @override
+  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async =>
+      throw const NutritionSourceUnavailable('down');
+}
+
+ProviderContainer containerFor(List<NutritionSource> sources) {
+  final ProviderContainer container = ProviderContainer(
+    overrides: [
+      nutritionLookupProvider.overrideWithValue(NutritionLookup(sources)),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
 ProviderContainer containerWith(int totalAvailable) {
   final ProviderContainer container = ProviderContainer(
     overrides: [
@@ -119,6 +145,52 @@ void main() {
         'chicken breast',
       );
       expect((fresh as FoodSearchResults).matches, hasLength(20));
+    });
+  });
+
+  group('a source that could not be asked reaches the screen', () {
+    test('its name is carried, not folded into an empty result', () async {
+      final ProviderContainer container = containerFor(<NutritionSource>[
+        _DownSource('USDA'),
+      ]);
+
+      container.read(foodSearchProvider.notifier).search('cheddar');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      final FoodSearchState state = container.read(foodSearchProvider);
+      expect(state, isA<FoodSearchResults>());
+      final FoodSearchResults results = state as FoodSearchResults;
+      expect(results.matches, isEmpty);
+      expect(results.unreachable, <String>['USDA']);
+    });
+
+    test('results from the sources that worked still arrive', () async {
+      final ProviderContainer container = containerFor(<NutritionSource>[
+        _FakeSource(3),
+        _DownSource('USDA'),
+      ]);
+
+      container.read(foodSearchProvider.notifier).search('cheddar');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      final FoodSearchResults results =
+          container.read(foodSearchProvider) as FoodSearchResults;
+      expect(results.matches, isNotEmpty);
+      expect(results.unreachable, <String>['USDA']);
+    });
+
+    test('everyone answering leaves nothing to report', () async {
+      final ProviderContainer container = containerFor(<NutritionSource>[
+        _FakeSource(0),
+      ]);
+
+      container.read(foodSearchProvider.notifier).search('cheddar');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      final FoodSearchResults results =
+          container.read(foodSearchProvider) as FoodSearchResults;
+      expect(results.matches, isEmpty);
+      expect(results.unreachable, isEmpty);
     });
   });
 }

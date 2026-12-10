@@ -33,10 +33,13 @@
 	<!--
 		The same scheme iOS registers, for the same reason and one more: a
 		password-recovery link has to be able to come back to the app rather
-		than to a web page (spec §8.3). Registering it here costs nothing
-		while the redirect is unconfigured — nothing will send a `hearth://`
-		link until the Supabase dashboard is told to allow one — and means
-		turning it on later is a config change rather than a build change.
+		than to a web page (spec §8.3). That redirect is now configured for
+		prod (`SUPABASE_RECOVERY_REDIRECT`, see docs/SUPABASE_SETUP.md), so
+		this is load-bearing rather than merely forward-looking.
+
+		Verified working on macOS: `open hearth://recovery?code=...` reaches
+		supabase_flutter and fails on the missing PKCE verifier, which is the
+		expected answer for a fabricated code.
 	-->
 	<key>CFBundleURLTypes</key>
 	<array>

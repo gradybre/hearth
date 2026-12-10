@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../data/adapters/barcode_scanner.dart';
+import '../../data/adapters/nutrition_lookup.dart';
 import '../../data/adapters/nutrition_source.dart';
 import '../../domain/foods/produce_plu.dart';
 
@@ -33,6 +34,23 @@ class BarcodeFound extends BarcodeLookupState {
 class BarcodeMissing extends BarcodeLookupState {
   const BarcodeMissing(this.barcode);
   final String barcode;
+}
+
+/// Nobody *answered*. A different outcome from [BarcodeMissing], and the one
+/// that must not be dressed up as it.
+///
+/// Offering manual entry here invites typing in a food that is sitting in a
+/// database which happened to be down — and because a scan is saved against
+/// the barcode, that typed-in guess is then the household's answer for this
+/// product for good. Retrying is the right move, so this state says so and
+/// carries the code to retry with.
+class BarcodeUnreachable extends BarcodeLookupState {
+  const BarcodeUnreachable(this.barcode, this.unreachable);
+
+  final String barcode;
+
+  /// Display names of the sources that could not be reached.
+  final List<String> unreachable;
 }
 
 /// A produce sticker's code, and what it names (spec §5.5).
@@ -110,7 +128,7 @@ class BarcodeLookupController extends Notifier<BarcodeLookupState> {
     _last = barcode;
     state = BarcodeSearching(barcode);
 
-    final NutritionMatch? match = await ref
+    final BarcodeOutcome outcome = await ref
         .read(nutritionLookupProvider)
         .byBarcode(barcode);
 
@@ -118,9 +136,20 @@ class BarcodeLookupController extends Notifier<BarcodeLookupState> {
     // answer must not overwrite it.
     if (_last != barcode) return;
 
-    state = match == null
-        ? BarcodeMissing(barcode)
-        : BarcodeFound(barcode, match);
+    // A found match stands even if another source was unreachable: the answer
+    // is in hand and the sources that failed could only have been overruled
+    // by it anyway.
+    state = switch (outcome) {
+      BarcodeOutcome(match: final NutritionMatch match) => BarcodeFound(
+        barcode,
+        match,
+      ),
+      BarcodeOutcome(isInconclusive: true) => BarcodeUnreachable(
+        barcode,
+        outcome.unreachable,
+      ),
+      _ => BarcodeMissing(barcode),
+    };
   }
 
   Future<void> retry() async {
