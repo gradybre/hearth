@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/data/local/hearth_database.dart';
+import 'package:hearth/domain/models/food.dart';
+
+import '../../support/app_harness.dart';
+import '../../support/fixtures.dart';
+
+/// Remembering a wording is a separate, explicit decision (spec §5.3,
+/// review §6).
+///
+/// The two screens disagreed. Bulk review asked — an unchecked box per group,
+/// reading "Remember 'x' for the household". The single picker did not ask at
+/// all: `_applyMatch` wrote the remembered row on every successful pick, and
+/// the `rememberOnChoose` flag that looked like it governed this gated
+/// nothing but one sentence of copy.
+///
+/// So matching one awkward line made that correction the household's standing
+/// rule for the wording, silently, and the only route to undoing it was a
+/// screen that did not exist yet. Now the pick and the rule are two acts, and
+/// the second one has a box.
+void main() {
+  Future<HearthDatabase> openPickerFor(
+    WidgetTester tester, {
+    required String line,
+    required String name,
+    List<Food> foods = const <Food>[],
+  }) async {
+    final HearthDatabase db = await pumpHearthApp(tester, foods: foods);
+    await addRecipeVia(tester, 'Write a recipe');
+    await pumpFrames(tester);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (Widget w) =>
+            w is TextField &&
+            (w.decoration?.hintText ?? '').startsWith('2 tbsp olive oil'),
+      ),
+      line,
+    );
+    await pumpFrames(tester, frames: 12);
+    await tester.tap(find.text(name));
+    await pumpFrames(tester);
+    return db;
+  }
+
+  List<Food> beans() => <Food>[
+    aFoodPer100g('Black beans', id: 'food-beans', kcal: 91, protein: 6),
+  ];
+
+  Future<List<IngredientMatchRow>> remembered(HearthDatabase db) =>
+      db.select(db.ingredientMatches).get();
+
+  testWidgets('the box is there, and it starts off', (
+    WidgetTester tester,
+  ) async {
+    await openPickerFor(
+      tester,
+      line: '100 g black beans',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    final Finder box = find.byKey(const Key('picker-remember'));
+    expect(box, findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    expect(
+      find.text('Remember "black beans" for the household'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('picking without ticking fixes this recipe and nothing else', (
+    WidgetTester tester,
+  ) async {
+    final HearthDatabase db = await openPickerFor(
+      tester,
+      line: '100 g black beans',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    await tester.tap(find.byKey(const Key('picker-option-food-beans')));
+    await pumpFrames(tester, frames: 20);
+
+    // The line took the food — the sheet is gone.
+    expect(find.byKey(const Key('picker-remember')), findsNothing);
+    // And the household was told nothing.
+    expect(await remembered(db), isEmpty);
+  });
+
+  testWidgets('ticking it first tells the household', (
+    WidgetTester tester,
+  ) async {
+    final HearthDatabase db = await openPickerFor(
+      tester,
+      line: '100 g black beans',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    await tester.tap(find.byKey(const Key('picker-remember')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('picker-option-food-beans')));
+    await pumpFrames(tester, frames: 20);
+
+    final List<IngredientMatchRow> rows = await remembered(db);
+    expect(rows, hasLength(1));
+    expect(rows.single.ingredientString, 'black beans');
+    expect(rows.single.foodId, 'food-beans');
+  });
+
+  testWidgets('the tick does not survive into the next line', (
+    WidgetTester tester,
+  ) async {
+    // A sticky tick would be worse than an automatic one: it would look like
+    // a choice and behave like a setting, and one awkward correction would go
+    // on being broadcast for every line after it.
+    await openPickerFor(
+      tester,
+      line: '100 g black beans\n2 tbsp olive oil',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    await tester.tap(find.byKey(const Key('picker-remember')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('picker-option-food-beans')));
+    await pumpFrames(tester, frames: 20);
+
+    await tester.tap(find.text('olive oil'));
+    await pumpFrames(tester);
+
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byKey(const Key('picker-remember')))
+          .value,
+      isFalse,
+    );
+  });
+
+  testWidgets('unmatching still forgets, without being asked', (
+    WidgetTester tester,
+  ) async {
+    // The asymmetry is deliberate. Taking a food off a line says the stored
+    // rule is wrong; leaving it in place would re-apply it to the next recipe
+    // with no way to get rid of it from here.
+    final HearthDatabase db = await openPickerFor(
+      tester,
+      line: '100 g black beans',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    await tester.tap(find.byKey(const Key('picker-remember')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('picker-option-food-beans')));
+    await pumpFrames(tester, frames: 20);
+    expect(await remembered(db), hasLength(1));
+
+    // The matched row prints the food's own name, so that is what reopens
+    // the sheet on it.
+    await tester.tap(find.text('Black beans'));
+    await pumpFrames(tester, frames: 12);
+    await tester.tap(find.text('Unmatch'));
+    await pumpFrames(tester, frames: 20);
+
+    final List<IngredientMatchRow> rows = await remembered(db);
+    expect(rows.where((IngredientMatchRow r) => r.foodId != null), isEmpty);
+  });
+}

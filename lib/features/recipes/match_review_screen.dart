@@ -136,7 +136,9 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
       String? chosen;
       switch (action) {
         case _Resolution.search:
-          chosen = await showFoodPicker(
+          // No remember box here: this row already has one of its own, and
+          // two controls for one decision is how they come to disagree.
+          chosen = (await showFoodPicker(
             context,
             ingredientName: row.ingredient.name,
             authoredLine: row.authoredLine,
@@ -144,8 +146,8 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
             currentFoodId: row.fromLibrary ? row.food?.id : null,
             offerSeasoning: false,
             offerUnmatch: false,
-            rememberOnChoose: false,
-          );
+            offerRemember: false,
+          ))?.foodId;
         case _Resolution.scan:
           chosen = await context.push<String>(
             '/food/scan?pick=1',

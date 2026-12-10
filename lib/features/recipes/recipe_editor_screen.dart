@@ -452,7 +452,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
           );
 
     final IngredientFoodCapture capture = _captureFor(ingredient);
-    final String? chosen = await showFoodPicker(
+    final FoodChoice? chosen = await showFoodPicker(
       context,
       ingredientName: ingredient.name,
       authoredLine: capture.authoredLine,
@@ -519,24 +519,34 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
   /// Records what a line was matched to — or unmatched from.
   ///
-  /// Shared by the picker, the scanner, and the unmatch action, because all
-  /// three end in the same two things: the draft updated, and the decision
-  /// remembered so the same correction is never made twice (spec §5.3).
-  Future<void> _applyMatch(ParsedIngredient ingredient, String? chosen) async {
+  /// Shared by the picker, the scanner, and the unmatch action. All three end
+  /// in the draft being updated; only a pick that was explicitly ticked also
+  /// tells the household (spec §5.3).
+  ///
+  /// This used to remember every single pick unconditionally, while bulk
+  /// review asked first — the same act recorded two different ways depending
+  /// on which screen you happened to be on. Matching one awkward line would
+  /// quietly make that correction the household's standing rule for the
+  /// wording, and nothing on screen said so.
+  Future<void> _applyMatch(
+    ParsedIngredient ingredient,
+    FoodChoice? chosen,
+  ) async {
     if (chosen == null || !mounted) return;
-    if (chosen == noMatchNeededSentinel) {
+    if (chosen.foodId == noMatchNeededSentinel) {
       await _markNoMatch(ingredient, marked: true);
       return;
     }
+    final String foodId = chosen.foodId;
     final String key = normaliseKey(ingredient.name);
 
     setState(() {
       final Map<String, String> next = <String, String>{..._matches};
-      if (chosen == clearFoodSentinel) {
+      if (foodId == clearFoodSentinel) {
         next.remove(key);
         _autoApplied.remove(key);
       } else {
-        next[key] = chosen;
+        next[key] = foodId;
         // A deliberate choice supersedes any auto-apply for this string.
         _autoApplied.add(key);
       }
@@ -546,12 +556,17 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     final IngredientMatchRepository matches = ref.read(
       ingredientMatchRepositoryProvider,
     );
-    if (chosen != clearFoodSentinel) {
-      await matches.remember(ingredientString: ingredient.name, foodId: chosen);
-    } else {
+    if (foodId == clearFoodSentinel) {
+      // Unmatching still forgets without being asked, and that asymmetry is
+      // deliberate. Taking a food off a line is a statement that the stored
+      // rule is wrong; leaving the rule in place would re-apply it on the
+      // next recipe and there would be no way to get rid of it from here.
       await matches.forget(ingredient.name);
+      ref.invalidate(rememberedMatchesProvider);
+    } else if (chosen.remember) {
+      await matches.remember(ingredientString: ingredient.name, foodId: foodId);
+      ref.invalidate(rememberedMatchesProvider);
     }
-    ref.invalidate(rememberedMatchesProvider);
   }
 
   /// What to do about a line whose food cannot answer in the unit it is
@@ -638,15 +653,20 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       case _FixChoice.pickAnother:
         await _matchIngredient(ingredient);
       case _FixChoice.scan:
+        // A scan is a pick of one specific product for this line. It carries
+        // no remember box, so it changes this recipe and tells the household
+        // nothing — the opt-in default, applied to a path that has no way to
+        // ask (spec §5.3).
+        final String? scanned = await context.push<String>(
+          '/food/scan?pick=1',
+          extra: IngredientFoodRouteExtra(capture: capture),
+        );
         await _applyMatch(
           ingredient,
-          await context.push<String>(
-            '/food/scan?pick=1',
-            extra: IngredientFoodRouteExtra(capture: capture),
-          ),
+          scanned == null ? null : FoodChoice(scanned),
         );
       case _FixChoice.unmatch:
-        await _applyMatch(ingredient, clearFoodSentinel);
+        await _applyMatch(ingredient, const FoodChoice(clearFoodSentinel));
       case _FixChoice.noMatch:
         await _markNoMatch(ingredient, marked: true);
     }

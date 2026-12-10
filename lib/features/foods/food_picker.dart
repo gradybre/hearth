@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:meta/meta.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,7 +24,7 @@ import 'read_label_sheet.dart';
 /// Opens pre-filtered by the ingredient's own name, because the common case is
 /// that the food is already in the library under roughly that word — and the
 /// fastest match is the one you don't have to search for.
-Future<String?> showFoodPicker(
+Future<FoodChoice?> showFoodPicker(
   BuildContext context, {
   required String ingredientName,
   String? currentFoodId,
@@ -39,12 +40,19 @@ Future<String?> showFoodPicker(
   /// what is picked *for* you, and this still has to let somebody pick
   /// anything on purpose.
   RecipeKind? kind,
-  bool rememberOnChoose = true,
+
+  /// Whether this sheet may offer to remember the wording at all.
+  ///
+  /// It used to mean "picking remembers automatically", and it gated nothing
+  /// — its only use was one sentence of explanatory copy, while the recipe
+  /// editor remembered unconditionally and bulk review asked. Now it decides
+  /// whether the box is there, and the box decides what happens.
+  bool offerRemember = true,
   bool offerUnmatch = true,
   List<Food> defaults = const <Food>[],
   bool offerSeasoning = true,
   bool offerModifiers = false,
-}) => showModalBottomSheet<String>(
+}) => showModalBottomSheet<FoodChoice>(
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
@@ -59,7 +67,7 @@ Future<String?> showFoodPicker(
       ingredientName: ingredientName,
       authoredLine: authoredLine,
       kind: kind,
-      rememberOnChoose: rememberOnChoose,
+      offerRemember: offerRemember,
       offerUnmatch: offerUnmatch,
       currentFoodId: currentFoodId,
       defaults: defaults,
@@ -68,6 +76,37 @@ Future<String?> showFoodPicker(
     ),
   ),
 );
+
+/// What the picker came back with: the choice, and whether to keep it.
+///
+/// Two values rather than one because remembering is now a separate decision
+/// from choosing (spec §5.3, review §6). The sheet used to return a bare food
+/// id and the recipe editor remembered every single one unconditionally,
+/// while bulk review asked first — the same act, recorded two different ways
+/// depending on which screen you happened to be on.
+@immutable
+class FoodChoice {
+  const FoodChoice(this.foodId, {this.remember = false});
+
+  /// A food id, or one of the two sentinels below.
+  final String foodId;
+
+  /// Whether the household should be told that this wording means this food
+  /// from now on. False unless somebody ticked the box.
+  final bool remember;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FoodChoice &&
+      other.foodId == foodId &&
+      other.remember == remember;
+
+  @override
+  int get hashCode => Object.hash(foodId, remember);
+
+  @override
+  String toString() => 'FoodChoice($foodId, remember: $remember)';
+}
 
 /// Returned by the sheet to mean "detach the food from this line".
 const String clearFoodSentinel = '__clear__';
@@ -80,7 +119,7 @@ class _FoodPickerSheet extends ConsumerStatefulWidget {
     required this.ingredientName,
     this.currentFoodId,
     this.authoredLine,
-    this.rememberOnChoose = true,
+    this.offerRemember = true,
     this.offerUnmatch = true,
     this.defaults = const <Food>[],
     this.offerModifiers = false,
@@ -94,7 +133,7 @@ class _FoodPickerSheet extends ConsumerStatefulWidget {
 
   /// Which kitchen this line came out of, or null where it has none.
   final RecipeKind? kind;
-  final bool rememberOnChoose;
+  final bool offerRemember;
   final bool offerUnmatch;
 
   /// Whether marking this line as a seasoning could actually change anything.
@@ -133,6 +172,15 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
   );
 
   bool _capturing = false;
+
+  /// Unchecked, always, and never remembered between openings.
+  ///
+  /// A sticky tick would be worse than an automatic one: it would look like a
+  /// choice while behaving like a setting, and a correction made once for one
+  /// awkward line would go on being broadcast to the household for every
+  /// line after it.
+  bool _remember = false;
+
   late final String _household;
   late final String _user;
 
@@ -166,7 +214,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
         !(ModalRoute.of(context)?.isCurrent ?? false)) {
       return;
     }
-    Navigator.of(context).pop(foodId);
+    Navigator.of(context).pop(FoodChoice(foodId, remember: _remember));
   }
 
   /// Opens the food's own editor without leaving this sheet.
@@ -321,6 +369,11 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     return <Food>[for (final (Food, double) entry in matched) entry.$1];
   }
 
+  /// The one place a food leaves this sheet, so the tick cannot be forgotten
+  /// on one of the three lists.
+  void _choose(String foodId) =>
+      Navigator.of(context).pop(FoodChoice(foodId, remember: _remember));
+
   String get _otherKitchenHeading => widget.kind == RecipeKind.eatenOut
       ? 'From your own foods'
       : 'From a restaurant menu';
@@ -370,7 +423,8 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                   if (widget.offerUnmatch && widget.currentFoodId != null)
                     TextButton(
                       onPressed: () =>
-                          Navigator.of(context).pop(clearFoodSentinel),
+                          Navigator.of(context)
+                              .pop(const FoodChoice(clearFoodSentinel)),
                       child: const Text('Unmatch'),
                     ),
                 ],
@@ -383,16 +437,45 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
               ],
               const SizedBox(height: HearthSpacing.sm),
               Text(
-                widget.rememberOnChoose
-                    ? 'Picking a food remembers it as the default for this ingredient\'s wording next time.'
-                    : 'Choose a food for this review. Remembering this wording for the household is a separate choice.',
+                'Choosing a food applies it to this recipe.',
                 style: context.text.metadata.copyWith(color: colors.textMuted),
               ),
+              if (widget.offerRemember)
+                // A Material of its own, because this sheet's ground is a
+                // painted `DecoratedBox` and a `ListTile` looks for the
+                // nearest Material to put its ink on. Without this, Flutter
+                // asserts — the splash would land behind the sheet.
+                //
+                // Not `dense`: this is a control somebody has to hit in a
+                // kitchen, so it keeps the full target (§6.3).
+                Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    key: const Key('picker-remember'),
+                    value: _remember,
+                    onChanged: (bool? next) =>
+                        setState(() => _remember = next ?? false),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      'Remember "${widget.ingredientName}" for the household',
+                      style: context.text.body,
+                    ),
+                    subtitle: Text(
+                      'Every future recipe using this wording will use the '
+                      'food you pick. Leave it off to fix just this one.',
+                      style: context.text.metadata.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
               if (widget.offerSeasoning) ...[
                 const SizedBox(height: HearthSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: () =>
-                      Navigator.of(context).pop(noMatchNeededSentinel),
+                      Navigator.of(context)
+                          .pop(const FoodChoice(noMatchNeededSentinel)),
                   icon: const Icon(Icons.grass_outlined, size: 18),
                   label: const Text(
                     'Mark as a seasoning instead',
@@ -470,6 +553,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                           _FoodOption(
                             key: Key('picker-default-${food.id}'),
                             food: food,
+                            onChoose: _choose,
                             selected: food.id == widget.currentFoodId,
                             onEdit: food.id == widget.currentFoodId
                                 ? () => _editFood(food.id)
@@ -484,6 +568,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                           _FoodOption(
                             key: Key('picker-option-${food.id}'),
                             food: food,
+                            onChoose: _choose,
                             selected: food.id == widget.currentFoodId,
                             onEdit: food.id == widget.currentFoodId
                                 ? () => _editFood(food.id)
@@ -508,6 +593,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                           _FoodOption(
                             key: Key('picker-elsewhere-${food.id}'),
                             food: food,
+                            onChoose: _choose,
                             selected: food.id == widget.currentFoodId,
                             onEdit: null,
                           ),
@@ -550,12 +636,18 @@ class _FoodOption extends StatelessWidget {
   const _FoodOption({
     required this.food,
     required this.selected,
+    required this.onChoose,
     this.onEdit,
     super.key,
   });
 
   final Food food;
   final bool selected;
+
+  /// Pops the sheet with this food *and* whatever the remember box says. The
+  /// row cannot pop by itself any more: the tick is sheet state, and a row
+  /// that returned a bare id would silently drop it.
+  final ValueChanged<String> onChoose;
 
   /// Set only on the currently-matched option: editing makes sense for the
   /// food already attached to this line, not for every alternative on offer.
@@ -573,13 +665,13 @@ class _FoodOption extends StatelessWidget {
           '${food.name}. '
           '${serving == null ? 'No serving size' : '${serving.macros.kcal.round()} calories per ${QuantityFormat.formatAsAuthored(serving.amount)}'}'
           '${selected ? '. Currently matched.' : ''}',
-      onTap: () => Navigator.of(context).pop(food.id),
+      onTap: () => onChoose(food.id),
       excludeSemantics: true,
       child: Material(
         color: selected ? colors.surfaceSunken : colors.surface,
         borderRadius: BorderRadius.circular(HearthRadius.md),
         child: InkWell(
-          onTap: () => Navigator.of(context).pop(food.id),
+          onTap: () => onChoose(food.id),
           borderRadius: BorderRadius.circular(HearthRadius.md),
           child: Container(
             decoration: BoxDecoration(
