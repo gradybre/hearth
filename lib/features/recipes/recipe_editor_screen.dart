@@ -10,6 +10,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/error_summary.dart';
 import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/adapters/label_reader.dart';
 import '../../data/adapters/recipe_ai.dart';
@@ -124,6 +125,29 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   bool _saving = false;
   String? _existingId;
   bool _showErrors = false;
+
+  /// The same refusal this screen's sibling had (review F01). Smaller here —
+  /// a recipe has two blocking fields and both sit at the top of the form, so
+  /// nothing is below the fold — but a save that changes nothing visible is
+  /// still a save that said nothing, and a screen reader is given no reason
+  /// at all.
+  final FocusNode _titleFocus = FocusNode(debugLabel: 'recipe-title');
+  final FocusNode _servingsFocus = FocusNode(debugLabel: 'recipe-servings');
+
+  List<FormProblem> get _problems => <FormProblem>[
+    if (_draft.titleError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Title',
+        goTo: _titleFocus.requestFocus,
+      ),
+    if (_draft.servingsError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Servings',
+        goTo: _servingsFocus.requestFocus,
+      ),
+  ];
   bool _variationSaved = false;
   bool _variationPhotoRetained = false;
   bool _variationPhotoFailed = false;
@@ -200,6 +224,8 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   @override
   void dispose() {
     _draftTimer?.cancel();
+    _titleFocus.dispose();
+    _servingsFocus.dispose();
     for (final TextEditingController controller in <TextEditingController>[
       _title,
       _servings,
@@ -805,6 +831,11 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     final RecipeDraft draft = _draft;
     if (!draft.isValid) {
       setState(() => _showErrors = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final List<FormProblem> problems = _problems;
+        if (problems.isNotEmpty) problems.first.goTo();
+      });
       return;
     }
     FocusScope.of(context).unfocus();
@@ -1113,6 +1144,11 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
           child: ListView(
             padding: EdgeInsets.all(gutter),
             children: <Widget>[
+              if (_showErrors && _problems.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HearthSpacing.md),
+                  child: FormErrorSummary(problems: _problems),
+                ),
               if (_isVariation) ...<Widget>[
                 Align(
                   alignment: Alignment.centerLeft,
@@ -1138,6 +1174,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
               ],
               _Field(
                 controller: _title,
+                focusNode: _titleFocus,
                 label: 'Title',
                 hint: 'Braised short ribs',
                 errorText: _showErrors ? draft.titleError : null,
@@ -1173,6 +1210,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                   Expanded(
                     child: _Field(
                       controller: _servings,
+                      focusNode: _servingsFocus,
                       label: 'Serves',
                       // A number pad on iOS has no decimal point, so a recipe
                       // that serves 4.5 could not be typed. Prep and cook
@@ -1718,6 +1756,7 @@ class _Field extends StatelessWidget {
     required this.controller,
     required this.label,
     required this.onChanged,
+    this.focusNode,
     this.hint,
     this.errorText,
     this.keyboardType,
@@ -1727,6 +1766,7 @@ class _Field extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final String? hint;
   final String? errorText;
@@ -1749,6 +1789,7 @@ class _Field extends StatelessWidget {
         const SizedBox(height: HearthSpacing.xs),
         TextField(
           controller: controller,
+          focusNode: focusNode,
           onChanged: onChanged,
           keyboardType: keyboardType,
           minLines: minLines,

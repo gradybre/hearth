@@ -9,6 +9,9 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/a11y/accessibility.dart';
+import '../../app/widgets/error_summary.dart';
+import '../../app/widgets/labelled_field.dart';
 import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/adapters/label_reader.dart';
 import '../../data/local/editor_draft_store.dart';
@@ -116,6 +119,104 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
   bool _restored = false;
   bool _showErrors = false;
 
+  /// What a refused save needs in order to be more than a flag (review F01).
+  ///
+  /// `_save` used to set `_showErrors` and return. Every message was already
+  /// rendered inline beside its own field — and if the field was below the
+  /// fold, or inside the collapsed minor-nutrient disclosure on a serving row,
+  /// pressing Save appeared to do nothing at all. The button did not even
+  /// change. Somebody with a long form and a bad amount on row three has no
+  /// way to find out why their food will not save.
+  ///
+  /// A key and a node per addressable field, so a problem can be scrolled to
+  /// and typed in. Keyed by serving id rather than by index, because a removed
+  /// row shifts every index after it.
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _nameKey = GlobalKey();
+  final FocusNode _nameFocus = FocusNode(debugLabel: 'food-name');
+  final GlobalKey _restaurantKey = GlobalKey();
+  final FocusNode _restaurantFocus = FocusNode(debugLabel: 'food-restaurant');
+  final GlobalKey _servingsKey = GlobalKey();
+  final Map<String, GlobalKey> _servingKeys = <String, GlobalKey>{};
+  final Map<String, FocusNode> _servingFocus = <String, FocusNode>{};
+
+  GlobalKey _keyForServing(String id) =>
+      _servingKeys.putIfAbsent(id, GlobalKey.new);
+
+  FocusNode _focusForServing(String id) => _servingFocus.putIfAbsent(
+    id,
+    () => FocusNode(debugLabel: 'serving-amount-$id'),
+  );
+
+  /// Everything standing between this draft and a save, in the order the form
+  /// shows it — which is the order somebody will work through them.
+  List<FormProblem> get _problems => <FormProblem>[
+    if (_draft.nameError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Name',
+        goTo: () => _goTo(_nameKey, _nameFocus),
+      ),
+    if (_restaurantError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Restaurant',
+        goTo: () => _goTo(_restaurantKey, _restaurantFocus),
+      ),
+    if (_draft.servingsError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Serving sizes',
+        goTo: () => _goTo(_servingsKey),
+      ),
+    for (final ServingProblem problem in _draft.servingProblems)
+      FormProblem(
+        message: problem.message,
+        fieldLabel: 'Serving amount',
+        goTo: problem.servingId == null
+            ? () => _goTo(_servingsKey)
+            : () => _goTo(
+                _keyForServing(problem.servingId!),
+                _focusForServing(problem.servingId!),
+              ),
+      ),
+    if (_draft.macrosError case final String message)
+      FormProblem(
+        message: message,
+        fieldLabel: 'Serving sizes',
+        goTo: () => _goTo(_servingsKey),
+      ),
+    if (_draft.packageNutritionNeedsConfirmation)
+      FormProblem(
+        message:
+            'Confirm these package servings, or remove the link, before '
+            'saving.',
+        fieldLabel: 'Package details',
+        goTo: () => _goTo(_packageKey),
+      ),
+  ];
+
+  final GlobalKey _packageKey = GlobalKey();
+
+  /// Scroll a field into view and put the cursor in it.
+  ///
+  /// Both halves matter and for different reasons: the scroll is for someone
+  /// looking at the screen, the focus for someone navigating by keyboard or
+  /// listening to a screen reader, who would otherwise be told a field exists
+  /// without being taken to it.
+  void _goTo(GlobalKey key, [FocusNode? focus]) {
+    final BuildContext? target = key.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.15,
+        duration: A11y.motion(context, const Duration(milliseconds: 240)),
+        curve: Curves.easeOut,
+      );
+    }
+    focus?.requestFocus();
+  }
+
   /// What the food's provenance was before the restaurant switch touched it,
   /// so turning it back off restores the truth rather than saying "manual".
   late final FoodSource _wasSource = _draft.source == FoodSource.restaurant
@@ -213,6 +314,14 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
         _restaurantError != null ||
         _draft.packageNutritionNeedsConfirmation) {
       setState(() => _showErrors = true);
+      // After the frame that renders the summary, so the fields it points at
+      // exist to be scrolled to — and only the first, because moving the
+      // cursor twice would land somebody somewhere they did not ask to be.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final List<FormProblem> problems = _problems;
+        if (problems.isNotEmpty) problems.first.goTo();
+      });
       return;
     }
     bool needsFoodId = _draft.existingId == null;
@@ -435,636 +544,685 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
           ],
         ),
         body: SafeArea(
-          child: ListView(
+          // `SingleChildScrollView`, not a `ListView`, and that is the
+          // mechanism F01 needs. A lazy list builds only what is near the
+          // viewport, so a serving row four down the form has no
+          // `BuildContext` — and `Scrollable.ensureVisible` cannot scroll to
+          // a widget that does not exist yet. Every child of this form is
+          // constructed on every build anyway; this only makes the elements
+          // follow, which is what makes "go to the field" work at all.
+          child: SingleChildScrollView(
+            key: const Key('food-editor-scroll'),
+            controller: _scroll,
             padding: EdgeInsets.all(gutter),
-            children: <Widget>[
-              if (_saveError != null) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _saveError!,
-                    style: context.text.body.copyWith(color: colors.error),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (_showErrors && _problems.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: HearthSpacing.md),
+                    child: FormErrorSummary(problems: _problems),
                   ),
-                ),
-                const SizedBox(height: HearthSpacing.md),
-              ],
-              if (IngredientFoodCaptureScope.of(context)
-                  case final capture?) ...[
-                IngredientFoodBanner(capture: capture),
-                const SizedBox(height: HearthSpacing.lg),
-              ],
-              _TextField(
-                label: 'Name',
-                value: _draft.name,
-                hint: 'Greek yogurt',
-                errorText: _showErrors ? _draft.nameError : null,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (String v) =>
-                    setState(() => _draft = _draft.copyWith(name: v)),
-              ),
-              const SizedBox(height: HearthSpacing.lg),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _TextField(
-                      // The restaurant *is* the brand — a food from Chipotle is
-                      // branded Chipotle, and that one string is what groups a
-                      // menu together. Only the label changes, so nothing has to
-                      // be re-typed when the switch below is flipped.
-                      label: _isRestaurant ? 'Restaurant' : 'Brand',
-                      value: _draft.brand,
-                      hint: _isRestaurant ? 'Chipotle' : null,
-                      errorText: _showErrors ? _restaurantError : null,
-                      textCapitalization: TextCapitalization.words,
-                      onChanged: (String v) =>
-                          setState(() => _draft = _draft.copyWith(brand: v)),
-                    ),
-                  ),
-                  const SizedBox(width: HearthSpacing.md),
-                  Expanded(
-                    child: _isRestaurant
-                        // Where it sits on their menu, so the builder can lay it
-                        // out the way they do rather than A to Z (spec §5.2).
-                        // Optional: an unsectioned item is listed last, not
-                        // hidden.
-                        ? _TextField(
-                            label: 'Menu section',
-                            value: _draft.menuGroup,
-                            hint: 'Proteins',
-                            textCapitalization: TextCapitalization.words,
-                            onChanged: (String v) => setState(
-                              () => _draft = _draft.copyWith(menuGroup: v),
-                            ),
-                          )
-                        // Nothing to tag with a shop. You do not buy a burrito
-                        // bowl's chicken at Costco.
-                        : _TextField(
-                            label: 'Store',
-                            value: _draft.storeTag,
-                            hint: 'Costco',
-                            textCapitalization: TextCapitalization.words,
-                            onChanged: (String v) => setState(
-                              () => _draft = _draft.copyWith(storeTag: v),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              // The same control the other two food-level answers use, rather
-              // than a hand-rolled row: SwitchListTile merges its own semantics,
-              // so a screen reader says "From a restaurant, switch, off" as one
-              // thing (§6.3).
-              SwitchListTile.adaptive(
-                value: _isRestaurant,
-                onChanged: (bool on) => setState(() {
-                  _draft = _draft.copyWith(
-                    source: on ? FoodSource.restaurant : _wasSource,
-                    // A shop tag means nothing on a menu item, and leaving one
-                    // behind would group a burrito bowl under Costco.
-                    storeTag: on ? '' : null,
-                    // And a deduction is a menu row. Left set, it would be a
-                    // switch nobody can see — the one below is gated on this —
-                    // on a food nothing in the app can reach.
-                    isModifier: on && _draft.isModifier,
-                  );
-                }),
-                title: Text('From a restaurant', style: context.text.body),
-                subtitle: Text(
-                  'Never matched into a recipe you cook — your chicken breast '
-                  'and their chicken are not the same food. Shows up when you '
-                  'build a meal you ate out.',
-                  style: context.text.metadata.copyWith(
-                    color: colors.textMuted,
-                  ),
-                ),
-                contentPadding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: HearthSpacing.lg),
-              // Only on a restaurant food. A deduction is a menu row — "make it
-              // a lettuce wrap" — and there is nothing in a household's own
-              // pantry that takes calories away.
-              if (_isRestaurant) ...<Widget>[
-                SwitchListTile.adaptive(
-                  value: _draft.isModifier,
-                  onChanged: (bool on) =>
-                      setState(() => _draft = _draft.copyWith(isModifier: on)),
-                  title: Text(
-                    'This takes away rather than adds',
-                    style: context.text.body,
-                  ),
-                  subtitle: Text(
-                    '"Make it a lettuce wrap", −180 calories. Enter the numbers '
-                    'with their minus signs, as the sheet prints them. A '
-                    'deduction is only ever picked in the eat-out builder, '
-                    'against something you actually ordered.',
-                    style: context.text.metadata.copyWith(
-                      color: colors.textMuted,
-                    ),
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                const SizedBox(height: HearthSpacing.lg),
-              ],
-              // Only when there is something to confirm. A food with real
-              // numbers on it has no zeros to vouch for, and offering the
-              // question anyway would invite somebody to answer it wrongly.
-              if (_draft.looksZeroCalorie) ...<Widget>[
-                SwitchListTile.adaptive(
-                  value: _draft.isZeroCalorie,
-                  onChanged: (bool on) => setState(
-                    () => _draft = _draft.copyWith(isZeroCalorie: on),
-                  ),
-                  title: Text(
-                    'This really is 0 calories',
-                    style: context.text.body,
-                  ),
-                  subtitle: Text(
-                    'Black coffee, sparkling water, a zero-calorie sweetener. '
-                    'Without this, a food with nothing on it is treated as one '
-                    'whose numbers are missing.',
-                    style: context.text.metadata.copyWith(
-                      color: colors.textMuted,
-                    ),
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                const SizedBox(height: HearthSpacing.lg),
-              ],
-              // A standing choice, not a one-off correction. Marking it here
-              // rather than from the library is deliberate: this is the screen
-              // where you have just decided what this food *is*.
-              SwitchListTile.adaptive(
-                value: _draft.isDefault,
-                onChanged: (bool on) =>
-                    setState(() => _draft = _draft.copyWith(isDefault: on)),
-                title: Text('Use this by default', style: context.text.body),
-                subtitle: Text(
-                  'Recipes calling for this will match it on their own. Several '
-                  'kinds of one thing can each be a default — whole and 2% milk '
-                  'both — and a recipe that does not say which will ask.',
-                  style: context.text.metadata.copyWith(
-                    color: colors.textMuted,
-                  ),
-                ),
-                contentPadding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: HearthSpacing.lg),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: HearthSpacing.sm,
-                children: <Widget>[
-                  Text('Serving sizes', style: context.text.sectionHeader),
-                  // §5.5's fallback chain ends at manual entry, and this is
-                  // manual entry with the typing removed. It leads because it
-                  // is the faster path for anything with a panel on it, and
-                  // because it is the only thing here that can produce a weight
-                  // and a volume for the same portion — the pair a recipe line
-                  // measured in cups needs from a food sold by weight.
-                  if (canReadLabels(ref))
-                    TextButton.icon(
-                      onPressed: _readLabel,
-                      icon: const Icon(
-                        Icons.document_scanner_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Read label'),
-                    ),
-                  TextButton.icon(
-                    onPressed: () => setState(
-                      () => _draft = _draft.copyWith(
-                        servings: <ServingDraft>[
-                          ..._draft.servings,
-                          // A stable id from the moment the row exists, not
-                          // invented later by `toFood` -- a package/nutrition
-                          // relationship (spec R9-R11) the user links to this
-                          // row has to keep pointing at it through every
-                          // rebuild between now and Save.
-                          ServingDraft(id: const Uuid().v4()),
-                        ],
-                      ),
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add'),
-                  ),
-                ],
-              ),
-              if (_showErrors && _draft.servingsError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-                  child: Text(
-                    _draft.servingsError!,
-                    style: context.text.metadata.copyWith(color: colors.error),
-                  ),
-                ),
-              // Shown whether or not Save has been pressed. The hosted database
-              // refuses a negative outright and nothing local does, so a save
-              // that looked fine would sit in the queue and fail on the way up
-              // — better to say so beside the number that caused it.
-              if (_draft.macrosError case final String message)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-                  child: Text(
-                    message,
-                    style: context.text.metadata.copyWith(color: colors.error),
-                  ),
-                ),
-              const SizedBox(height: HearthSpacing.sm),
-              for (int i = 0; i < _draft.servings.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: HearthSpacing.md),
-                  child: _ServingRow(
-                    // Keyed by the row's own id, so its state -- the minor
-                    // nutrient disclosure, and the unit dropdown's initial
-                    // value -- follows the row rather than its position. An
-                    // unkeyed row left the first position showing the
-                    // starter's unit after a read replaced it (spec R11).
-                    key: ValueKey<String>(_draft.servings[i].id ?? 'row-$i'),
-                    serving: _draft.servings[i],
-                    units: _servingUnits,
-                    canRemove: _draft.servings.length > 1,
-                    onChanged: (ServingDraft updated) => setState(() {
-                      final List<ServingDraft> next = <ServingDraft>[
-                        ..._draft.servings,
-                      ];
-                      next[i] = updated;
-                      _draft = _draft.copyWith(servings: next);
-                    }),
-                    onRemove: () => setState(() {
-                      final List<ServingDraft> next = <ServingDraft>[
-                        ..._draft.servings,
-                      ]..removeAt(i);
-                      _draft = _draft.copyWith(servings: next);
-                    }),
-                  ),
-                ),
-
-              const SizedBox(height: HearthSpacing.lg),
-              // Optional, and skippable for most foods. Filling it in is what
-              // turns "Take it shopping" from a search into a basket (§5.7).
-              Text('Buying it at Walmart', style: context.text.label),
-              const SizedBox(height: HearthSpacing.xs),
-              Text(
-                'Paste a product link or read one from a screenshot. Hearth remembers which product this '
-                'is, so "Take it shopping" can fill a basket rather than open '
-                'a search.',
-                style: context.text.metadata.copyWith(
-                  color: context.colors.textMuted,
-                ),
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              _TextField(
-                label: 'Walmart link or item number',
-                value: _draft.walmartItemId,
-                hint: 'walmart.com/ip/…/10450479',
-                onChanged: (String v) => setState(() {
-                  _draft = _draft.copyWith(walmartItemId: v);
-                  _lastWalmartReading = const WalmartLinkReading.notFound();
-                }),
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              WalmartLinkActions(
-                value: _draft.walmartItemId,
-                reading: _lastWalmartReading,
-                canRead: ref.watch(walmartLinkReaderProvider) != null,
-                onRead: _readWalmartLink,
-                onReplace: () => setState(() {
-                  _draft = _draft.withWalmartLink(
-                    _lastWalmartReading,
-                    replace: true,
-                  );
-                }),
-                onKeep: () => setState(() {
-                  _lastWalmartReading = const WalmartLinkReading.notFound();
-                }),
-              ),
-              if (_draft.walmartItemId.trim().isNotEmpty &&
-                  !WalmartProduct.looksValid(_draft.walmartItemId)) ...<Widget>[
-                const SizedBox(height: HearthSpacing.xs),
-                // Said here rather than discovered at the shop: an id that does
-                // not parse is stored as nothing, and a basket that silently
-                // omits this food is the first anyone would know about it.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: context.colors.textMuted,
-                    ),
-                    const SizedBox(width: HearthSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'No item number in that. Paste the whole product link, '
-                        'or just the number from the end of it.',
-                        style: context.text.metadata.copyWith(
-                          color: context.colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: HearthSpacing.xl),
-              // Shared with shopping and nutrition (spec R10): one field for
-              // how much comes in a package, not a copy each screen edits
-              // independently.
-              Text('Package & nutrition', style: context.text.sectionHeader),
-              const SizedBox(height: HearthSpacing.xs),
-              Text(
-                'How much a package holds and how that '
-                'relates to a nutrition serving above. Package and serving '
-                'labels keep their own printed units either way.',
-                style: context.text.metadata.copyWith(
-                  color: context.colors.textMuted,
-                ),
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              _TextField(
-                label: 'Package amount',
-                value: _draft.packSize,
-                hint: '10 oz',
-                onChanged: (String v) =>
-                    setState(() => _draft = _draft.copyWith(packSize: v)),
-              ),
-              const SizedBox(height: HearthSpacing.md),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _TextField(
-                    label: 'Servings per package',
-                    value: _draft.servingsPerPackage,
-                    hint: '2',
-                    keyboardType: TextInputType.text,
-                    onChanged: (String v) => setState(
-                      () => _draft = _draft.withPackageField(
-                        servingsPerPackage: v,
-                      ),
+                if (_saveError != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _saveError!,
+                      style: context.text.body.copyWith(color: colors.error),
                     ),
                   ),
                   const SizedBox(height: HearthSpacing.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Nutrition serving',
-                        style: context.text.metadata.copyWith(
-                          color: colors.textSecondary,
+                ],
+                if (IngredientFoodCaptureScope.of(context)
+                    case final capture?) ...[
+                  IngredientFoodBanner(capture: capture),
+                  const SizedBox(height: HearthSpacing.lg),
+                ],
+                LabelledField(
+                  label: 'Name',
+                  value: _draft.name,
+                  hint: 'Greek yogurt',
+                  fieldKey: _nameKey,
+                  focusNode: _nameFocus,
+                  errorText: _showErrors ? _draft.nameError : null,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (String v) =>
+                      setState(() => _draft = _draft.copyWith(name: v)),
+                ),
+                const SizedBox(height: HearthSpacing.lg),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: LabelledField(
+                        // The restaurant *is* the brand — a food from Chipotle is
+                        // branded Chipotle, and that one string is what groups a
+                        // menu together. Only the label changes, so nothing has to
+                        // be re-typed when the switch below is flipped.
+                        label: _isRestaurant ? 'Restaurant' : 'Brand',
+                        fieldKey: _restaurantKey,
+                        focusNode: _restaurantFocus,
+                        value: _draft.brand,
+                        hint: _isRestaurant ? 'Chipotle' : null,
+                        errorText: _showErrors ? _restaurantError : null,
+                        textCapitalization: TextCapitalization.words,
+                        onChanged: (String v) =>
+                            setState(() => _draft = _draft.copyWith(brand: v)),
+                      ),
+                    ),
+                    const SizedBox(width: HearthSpacing.md),
+                    Expanded(
+                      child: _isRestaurant
+                          // Where it sits on their menu, so the builder can lay it
+                          // out the way they do rather than A to Z (spec §5.2).
+                          // Optional: an unsectioned item is listed last, not
+                          // hidden.
+                          ? LabelledField(
+                              label: 'Menu section',
+                              value: _draft.menuGroup,
+                              hint: 'Proteins',
+                              textCapitalization: TextCapitalization.words,
+                              onChanged: (String v) => setState(
+                                () => _draft = _draft.copyWith(menuGroup: v),
+                              ),
+                            )
+                          // Nothing to tag with a shop. You do not buy a burrito
+                          // bowl's chicken at Costco.
+                          : LabelledField(
+                              label: 'Store',
+                              value: _draft.storeTag,
+                              hint: 'Costco',
+                              textCapitalization: TextCapitalization.words,
+                              onChanged: (String v) => setState(
+                                () => _draft = _draft.copyWith(storeTag: v),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                // The same control the other two food-level answers use, rather
+                // than a hand-rolled row: SwitchListTile merges its own semantics,
+                // so a screen reader says "From a restaurant, switch, off" as one
+                // thing (§6.3).
+                SwitchListTile.adaptive(
+                  value: _isRestaurant,
+                  onChanged: (bool on) => setState(() {
+                    _draft = _draft.copyWith(
+                      source: on ? FoodSource.restaurant : _wasSource,
+                      // A shop tag means nothing on a menu item, and leaving one
+                      // behind would group a burrito bowl under Costco.
+                      storeTag: on ? '' : null,
+                      // And a deduction is a menu row. Left set, it would be a
+                      // switch nobody can see — the one below is gated on this —
+                      // on a food nothing in the app can reach.
+                      isModifier: on && _draft.isModifier,
+                    );
+                  }),
+                  title: Text('From a restaurant', style: context.text.body),
+                  subtitle: Text(
+                    'Never matched into a recipe you cook — your chicken breast '
+                    'and their chicken are not the same food. Shows up when you '
+                    'build a meal you ate out.',
+                    style: context.text.metadata.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: HearthSpacing.lg),
+                // Only on a restaurant food. A deduction is a menu row — "make it
+                // a lettuce wrap" — and there is nothing in a household's own
+                // pantry that takes calories away.
+                if (_isRestaurant) ...<Widget>[
+                  SwitchListTile.adaptive(
+                    value: _draft.isModifier,
+                    onChanged: (bool on) => setState(
+                      () => _draft = _draft.copyWith(isModifier: on),
+                    ),
+                    title: Text(
+                      'This takes away rather than adds',
+                      style: context.text.body,
+                    ),
+                    subtitle: Text(
+                      '"Make it a lettuce wrap", −180 calories. Enter the numbers '
+                      'with their minus signs, as the sheet prints them. A '
+                      'deduction is only ever picked in the eat-out builder, '
+                      'against something you actually ordered.',
+                      style: context.text.metadata.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: HearthSpacing.lg),
+                ],
+                // Only when there is something to confirm. A food with real
+                // numbers on it has no zeros to vouch for, and offering the
+                // question anyway would invite somebody to answer it wrongly.
+                if (_draft.looksZeroCalorie) ...<Widget>[
+                  SwitchListTile.adaptive(
+                    value: _draft.isZeroCalorie,
+                    onChanged: (bool on) => setState(
+                      () => _draft = _draft.copyWith(isZeroCalorie: on),
+                    ),
+                    title: Text(
+                      'This really is 0 calories',
+                      style: context.text.body,
+                    ),
+                    subtitle: Text(
+                      'Black coffee, sparkling water, a zero-calorie sweetener. '
+                      'Without this, a food with nothing on it is treated as one '
+                      'whose numbers are missing.',
+                      style: context.text.metadata.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: HearthSpacing.lg),
+                ],
+                // A standing choice, not a one-off correction. Marking it here
+                // rather than from the library is deliberate: this is the screen
+                // where you have just decided what this food *is*.
+                SwitchListTile.adaptive(
+                  value: _draft.isDefault,
+                  onChanged: (bool on) =>
+                      setState(() => _draft = _draft.copyWith(isDefault: on)),
+                  title: Text('Use this by default', style: context.text.body),
+                  subtitle: Text(
+                    'Recipes calling for this will match it on their own. Several '
+                    'kinds of one thing can each be a default — whole and 2% milk '
+                    'both — and a recipe that does not say which will ask.',
+                    style: context.text.metadata.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: HearthSpacing.lg),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: HearthSpacing.sm,
+                  children: <Widget>[
+                    Text('Serving sizes', style: context.text.sectionHeader),
+                    // §5.5's fallback chain ends at manual entry, and this is
+                    // manual entry with the typing removed. It leads because it
+                    // is the faster path for anything with a panel on it, and
+                    // because it is the only thing here that can produce a weight
+                    // and a volume for the same portion — the pair a recipe line
+                    // measured in cups needs from a food sold by weight.
+                    if (canReadLabels(ref))
+                      TextButton.icon(
+                        onPressed: _readLabel,
+                        icon: const Icon(
+                          Icons.document_scanner_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Read label'),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => setState(
+                        () => _draft = _draft.copyWith(
+                          servings: <ServingDraft>[
+                            ..._draft.servings,
+                            // A stable id from the moment the row exists, not
+                            // invented later by `toFood` -- a package/nutrition
+                            // relationship (spec R9-R11) the user links to this
+                            // row has to keep pointing at it through every
+                            // rebuild between now and Save.
+                            ServingDraft(id: const Uuid().v4()),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: HearthSpacing.xs),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey(
-                          'package-serving-${_draft.packageServingId}',
-                        ),
-                        initialValue:
-                            _draft.servings.any(
-                              (ServingDraft s) =>
-                                  s.id == _draft.packageServingId &&
-                                  s.unit.kind == UnitKind.volume,
-                            )
-                            ? _draft.packageServingId
-                            : null,
-                        isExpanded: true,
-                        style: context.text.body.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                        dropdownColor: colors.surfaceElevated,
-                        hint: const Text('Choose a serving'),
-                        items: <DropdownMenuItem<String>>[
-                          for (final ServingDraft serving in _draft.servings)
-                            if (serving.id != null &&
-                                Units.byId(serving.unitId)?.kind ==
-                                    UnitKind.volume)
-                              DropdownMenuItem<String>(
-                                value: serving.id,
-                                child: Text(
-                                  serving.label.isEmpty
-                                      ? 'serving'
-                                      : serving.label,
-                                ),
-                              ),
-                        ],
-                        onChanged: (String? value) => setState(
-                          () => _draft = _draft.withPackageField(
-                            packageServingId: value,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add'),
+                    ),
+                  ],
+                ),
+                if (_showErrors && _draft.servingsError != null)
+                  Padding(
+                    key: _servingsKey,
+                    padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+                    child: Text(
+                      _draft.servingsError!,
+                      style: context.text.metadata.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                // Shown whether or not Save has been pressed. The hosted database
+                // refuses a negative outright and nothing local does, so a save
+                // that looked fine would sit in the queue and fail on the way up
+                // — better to say so beside the number that caused it.
+                if (_draft.macrosError case final String message)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+                    child: Text(
+                      message,
+                      style: context.text.metadata.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: HearthSpacing.sm),
+                for (int i = 0; i < _draft.servings.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: HearthSpacing.md),
+                    child: _ServingRow(
+                      // Keyed by the row's own id, so its state -- the minor
+                      // nutrient disclosure, and the unit dropdown's initial
+                      // value -- follows the row rather than its position. An
+                      // unkeyed row left the first position showing the
+                      // starter's unit after a read replaced it (spec R11).
+                      key: ValueKey<String>(_draft.servings[i].id ?? 'row-$i'),
+                      serving: _draft.servings[i],
+                      units: _servingUnits,
+                      // The row carries its own anchor and cursor, so a
+                      // refused save can take somebody to the amount that
+                      // refused it rather than to the section it is in.
+                      amountKey: _keyForServing(
+                        _draft.servings[i].id ?? 'row-$i',
+                      ),
+                      amountFocus: _focusForServing(
+                        _draft.servings[i].id ?? 'row-$i',
+                      ),
+                      amountError: _showErrors
+                          ? _draft.servings[i].isTouched
+                                ? _draft.servings[i].amountProblem
+                                : null
+                          : null,
+                      canRemove: _draft.servings.length > 1,
+                      onChanged: (ServingDraft updated) => setState(() {
+                        final List<ServingDraft> next = <ServingDraft>[
+                          ..._draft.servings,
+                        ];
+                        next[i] = updated;
+                        _draft = _draft.copyWith(servings: next);
+                      }),
+                      onRemove: () => setState(() {
+                        final List<ServingDraft> next = <ServingDraft>[
+                          ..._draft.servings,
+                        ]..removeAt(i);
+                        _draft = _draft.copyWith(servings: next);
+                      }),
+                    ),
+                  ),
+
+                const SizedBox(height: HearthSpacing.lg),
+                // Optional, and skippable for most foods. Filling it in is what
+                // turns "Take it shopping" from a search into a basket (§5.7).
+                Text('Buying it at Walmart', style: context.text.label),
+                const SizedBox(height: HearthSpacing.xs),
+                Text(
+                  'Paste a product link or read one from a screenshot. Hearth remembers which product this '
+                  'is, so "Take it shopping" can fill a basket rather than open '
+                  'a search.',
+                  style: context.text.metadata.copyWith(
+                    color: context.colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                LabelledField(
+                  label: 'Walmart link or item number',
+                  value: _draft.walmartItemId,
+                  hint: 'walmart.com/ip/…/10450479',
+                  onChanged: (String v) => setState(() {
+                    _draft = _draft.copyWith(walmartItemId: v);
+                    _lastWalmartReading = const WalmartLinkReading.notFound();
+                  }),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                WalmartLinkActions(
+                  value: _draft.walmartItemId,
+                  reading: _lastWalmartReading,
+                  canRead: ref.watch(walmartLinkReaderProvider) != null,
+                  onRead: _readWalmartLink,
+                  onReplace: () => setState(() {
+                    _draft = _draft.withWalmartLink(
+                      _lastWalmartReading,
+                      replace: true,
+                    );
+                  }),
+                  onKeep: () => setState(() {
+                    _lastWalmartReading = const WalmartLinkReading.notFound();
+                  }),
+                ),
+                if (_draft.walmartItemId.trim().isNotEmpty &&
+                    !WalmartProduct.looksValid(
+                      _draft.walmartItemId,
+                    )) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.xs),
+                  // Said here rather than discovered at the shop: an id that does
+                  // not parse is stored as nothing, and a basket that silently
+                  // omits this food is the first anyone would know about it.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        Icons.info_outline,
+                        size: 16,
+                        color: context.colors.textMuted,
+                      ),
+                      const SizedBox(width: HearthSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'No item number in that. Paste the whole product link, '
+                          'or just the number from the end of it.',
+                          style: context.text.metadata.copyWith(
+                            color: context.colors.textSecondary,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ],
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              CheckboxListTile.adaptive(
-                value: _draft.packageServingsApproximate,
-                onChanged: (bool? on) => setState(
-                  () => _draft = _draft.withPackageField(
-                    packageServingsApproximate: on ?? false,
-                  ),
-                ),
-                title: Text(
-                  'About (an approximate printed count)',
-                  style: context.text.body,
-                ),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-              ),
-              if (_draft.packageNutritionPreview
-                  case final String preview) ...<Widget>[
+                const SizedBox(height: HearthSpacing.xl),
+                // Shared with shopping and nutrition (spec R10): one field for
+                // how much comes in a package, not a copy each screen edits
+                // independently.
+                Text('Package & nutrition', style: context.text.sectionHeader),
                 const SizedBox(height: HearthSpacing.xs),
                 Text(
-                  _draft.packageServingsApproximate
-                      ? '$preview  ·  approximate conversion from package '
-                            'label'
-                      : preview,
-                  style: context.text.body.copyWith(
-                    color: colors.textSecondary,
+                  'How much a package holds and how that '
+                  'relates to a nutrition serving above. Package and serving '
+                  'labels keep their own printed units either way.',
+                  style: context.text.metadata.copyWith(
+                    color: context.colors.textMuted,
                   ),
                 ),
-              ],
-              if (_draft.packageNutritionUnitPreview
-                  case final String equivalence)
-                Text(
-                  equivalence,
-                  style: context.text.body.copyWith(
-                    color: colors.textSecondary,
-                  ),
+                const SizedBox(height: HearthSpacing.sm),
+                LabelledField(
+                  label: 'Package amount',
+                  value: _draft.packSize,
+                  hint: '10 oz',
+                  onChanged: (String v) =>
+                      setState(() => _draft = _draft.copyWith(packSize: v)),
                 ),
-              // Not held back until Save: a field nobody can act on is
-              // worth saying so about while it is still on screen.
-              if (_draft.packageNutritionError case final String message)
-                Padding(
-                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                  child: Text(
-                    message,
-                    style: context.text.metadata.copyWith(color: colors.error),
-                  ),
-                ),
-              // The review step, said plainly and done here rather than as a
-              // side effect of Save (spec R10). Until it is pressed, what is
-              // typed is not what the food uses.
-              if (_draft.packageNutritionNeedsConfirmation ||
-                  (_draft.hasStalePackageNutrition &&
-                      _draft.packageNutritionError == null)) ...<Widget>[
-                const SizedBox(height: HearthSpacing.xs),
-                Text(
-                  _showErrors
-                      ? 'Not used yet - confirm these package servings, or '
-                            'remove the link, before saving.'
-                      : 'Not used yet - confirm these package servings to '
-                            'use them.',
-                  style: context.text.metadata.copyWith(color: colors.error),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.tonal(
-                    onPressed: () {
-                      final FoodDraft confirmed = _draft
-                          .confirmPackageNutrition();
-                      if (identical(confirmed, _draft)) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'These package details cannot form a conversion. Correct the amounts or remove the link.',
+                const SizedBox(height: HearthSpacing.md),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    LabelledField(
+                      label: 'Servings per package',
+                      value: _draft.servingsPerPackage,
+                      hint: '2',
+                      keyboardType: TextInputType.text,
+                      onChanged: (String v) => setState(
+                        () => _draft = _draft.withPackageField(
+                          servingsPerPackage: v,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: HearthSpacing.md),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Nutrition serving',
+                          style: context.text.metadata.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: HearthSpacing.xs),
+                        DropdownButtonFormField<String>(
+                          key: ValueKey(
+                            'package-serving-${_draft.packageServingId}',
+                          ),
+                          initialValue:
+                              _draft.servings.any(
+                                (ServingDraft s) =>
+                                    s.id == _draft.packageServingId &&
+                                    s.unit.kind == UnitKind.volume,
+                              )
+                              ? _draft.packageServingId
+                              : null,
+                          isExpanded: true,
+                          style: context.text.body.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                          dropdownColor: colors.surfaceElevated,
+                          hint: const Text('Choose a serving'),
+                          items: <DropdownMenuItem<String>>[
+                            for (final ServingDraft serving in _draft.servings)
+                              if (serving.id != null &&
+                                  Units.byId(serving.unitId)?.kind ==
+                                      UnitKind.volume)
+                                DropdownMenuItem<String>(
+                                  value: serving.id,
+                                  child: Text(
+                                    serving.label.isEmpty
+                                        ? 'serving'
+                                        : serving.label,
+                                  ),
+                                ),
+                          ],
+                          onChanged: (String? value) => setState(
+                            () => _draft = _draft.withPackageField(
+                              packageServingId: value,
                             ),
                           ),
-                        );
-                        return;
-                      }
-                      setState(() {
-                        _draft = confirmed;
-                        _showErrors = false;
-                      });
-                    },
-                    child: Text(
-                      _draft.originalPackageNutrition == null
-                          ? 'Use package servings'
-                          : 'Confirm package servings',
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ] else if (_draft.originalPackageNutrition?.isValid == true &&
-                  !_draft.hasStalePackageNutrition)
-                Padding(
-                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                  child: Text(
-                    _isDirty
-                        ? 'Package servings confirmed. Save to apply.'
-                        : 'Package servings in use.',
-                    style: context.text.metadata.copyWith(
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ),
-              if (_draft.packageNutritionNeedsConfirmation)
-                Text(
-                  'Confirm here, then Save the food to apply changes.',
-                  style: context.text.metadata.copyWith(
-                    color: colors.textMuted,
-                  ),
-                ),
-              // Both facts are kept as entered; this only says they differ.
-              if (_draft.packageDensityConflictNote case final String note)
-                Padding(
-                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                  child: Text(
-                    note,
-                    style: context.text.metadata.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-              if (_draft.hasStalePackageNutrition) ...<Widget>[
-                const SizedBox(height: HearthSpacing.xs),
-                Text(
-                  'Check package servings -- the package or serving has '
-                  'changed since this was confirmed.',
-                  style: context.text.metadata.copyWith(color: colors.error),
-                ),
-              ],
-              for (final String note in _draft.packageReviewNotes)
-                Padding(
-                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                  child: Text(
-                    note,
-                    style: context.text.metadata.copyWith(
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ),
-              if (_draft.packageReviewNotes.any(
-                (String n) => n.contains('needs manual confirmation'),
-              ))
+                const SizedBox(height: HearthSpacing.sm),
                 CheckboxListTile.adaptive(
-                  value: _draft.packageBasisAcknowledged,
+                  value: _draft.packageServingsApproximate,
                   onChanged: (bool? on) => setState(
-                    () => _draft = _draft.copyWith(
-                      packageBasisAcknowledged: on ?? false,
+                    () => _draft = _draft.withPackageField(
+                      packageServingsApproximate: on ?? false,
                     ),
                   ),
                   title: Text(
-                    'The package and this serving describe the same '
-                    'preparation',
+                    'About (an approximate printed count)',
                     style: context.text.body,
                   ),
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                 ),
-              if (_draft.originalPackageNutrition != null ||
-                  _draft.hasEnteredPackageFields)
-                Padding(
-                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
-                  child: TextButton(
-                    onPressed: () =>
-                        setState(() => _draft = _draft.clearPackageNutrition()),
-                    child: const Text('Remove package/nutrition link'),
-                  ),
-                ),
-              const SizedBox(height: HearthSpacing.xxl),
-              const SizedBox(height: HearthSpacing.lg),
-              Text(
-                'Weight display',
-                style: context.text.metadata.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: HearthSpacing.xs),
-              DropdownButtonFormField<MassDisplayMode>(
-                initialValue: _draft.massDisplayMode,
-                isExpanded: true,
-                style: context.text.body.copyWith(color: colors.textPrimary),
-                dropdownColor: colors.surfaceElevated,
-                items: const <DropdownMenuItem<MassDisplayMode>>[
-                  DropdownMenuItem<MassDisplayMode>(
-                    value: MassDisplayMode.automatic,
-                    child: Text('Automatic'),
-                  ),
-                  DropdownMenuItem<MassDisplayMode>(
-                    value: MassDisplayMode.ounces,
-                    child: Text('Ounces'),
-                  ),
-                  DropdownMenuItem<MassDisplayMode>(
-                    value: MassDisplayMode.weight,
-                    child: Text('Weight (oz/lb)'),
+                if (_draft.packageNutritionPreview
+                    case final String preview) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.xs),
+                  Text(
+                    _draft.packageServingsApproximate
+                        ? '$preview  ·  approximate conversion from package '
+                              'label'
+                        : preview,
+                    style: context.text.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ],
-                onChanged: (MassDisplayMode? value) {
-                  if (value == null) return;
-                  setState(
-                    () => _draft = _draft.copyWith(massDisplayMode: value),
-                  );
-                },
-              ),
-              const SizedBox(height: HearthSpacing.xs),
-              Text(
-                'Used for recipe and shopping totals. Package labels keep '
-                'their own units.',
-                style: context.text.metadata.copyWith(color: colors.textMuted),
-              ),
-              const SizedBox(height: HearthSpacing.lg),
-            ],
+                if (_draft.packageNutritionUnitPreview
+                    case final String equivalence)
+                  Text(
+                    equivalence,
+                    style: context.text.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                // Not held back until Save: a field nobody can act on is
+                // worth saying so about while it is still on screen.
+                if (_draft.packageNutritionError case final String message)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                    child: Text(
+                      message,
+                      style: context.text.metadata.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                // The review step, said plainly and done here rather than as a
+                // side effect of Save (spec R10). Until it is pressed, what is
+                // typed is not what the food uses.
+                if (_draft.packageNutritionNeedsConfirmation ||
+                    (_draft.hasStalePackageNutrition &&
+                        _draft.packageNutritionError == null)) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.xs),
+                  Text(
+                    key: _packageKey,
+                    _showErrors
+                        ? 'Not used yet - confirm these package servings, or '
+                              'remove the link, before saving.'
+                        : 'Not used yet - confirm these package servings to '
+                              'use them.',
+                    style: context.text.metadata.copyWith(color: colors.error),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonal(
+                      onPressed: () {
+                        final FoodDraft confirmed = _draft
+                            .confirmPackageNutrition();
+                        if (identical(confirmed, _draft)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'These package details cannot form a conversion. Correct the amounts or remove the link.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() {
+                          _draft = confirmed;
+                          _showErrors = false;
+                        });
+                      },
+                      child: Text(
+                        _draft.originalPackageNutrition == null
+                            ? 'Use package servings'
+                            : 'Confirm package servings',
+                      ),
+                    ),
+                  ),
+                ] else if (_draft.originalPackageNutrition?.isValid == true &&
+                    !_draft.hasStalePackageNutrition)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                    child: Text(
+                      _isDirty
+                          ? 'Package servings confirmed. Save to apply.'
+                          : 'Package servings in use.',
+                      style: context.text.metadata.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ),
+                if (_draft.packageNutritionNeedsConfirmation)
+                  Text(
+                    'Confirm here, then Save the food to apply changes.',
+                    style: context.text.metadata.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                // Both facts are kept as entered; this only says they differ.
+                if (_draft.packageDensityConflictNote case final String note)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                    child: Text(
+                      note,
+                      style: context.text.metadata.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                if (_draft.hasStalePackageNutrition) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.xs),
+                  Text(
+                    'Check package servings -- the package or serving has '
+                    'changed since this was confirmed.',
+                    style: context.text.metadata.copyWith(color: colors.error),
+                  ),
+                ],
+                for (final String note in _draft.packageReviewNotes)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                    child: Text(
+                      note,
+                      style: context.text.metadata.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ),
+                if (_draft.packageReviewNotes.any(
+                  (String n) => n.contains('needs manual confirmation'),
+                ))
+                  CheckboxListTile.adaptive(
+                    value: _draft.packageBasisAcknowledged,
+                    onChanged: (bool? on) => setState(
+                      () => _draft = _draft.copyWith(
+                        packageBasisAcknowledged: on ?? false,
+                      ),
+                    ),
+                    title: Text(
+                      'The package and this serving describe the same '
+                      'preparation',
+                      style: context.text.body,
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                if (_draft.originalPackageNutrition != null ||
+                    _draft.hasEnteredPackageFields)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                    child: TextButton(
+                      onPressed: () => setState(
+                        () => _draft = _draft.clearPackageNutrition(),
+                      ),
+                      child: const Text('Remove package/nutrition link'),
+                    ),
+                  ),
+                const SizedBox(height: HearthSpacing.xxl),
+                const SizedBox(height: HearthSpacing.lg),
+                Text(
+                  'Weight display',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.xs),
+                DropdownButtonFormField<MassDisplayMode>(
+                  initialValue: _draft.massDisplayMode,
+                  isExpanded: true,
+                  style: context.text.body.copyWith(color: colors.textPrimary),
+                  dropdownColor: colors.surfaceElevated,
+                  items: const <DropdownMenuItem<MassDisplayMode>>[
+                    DropdownMenuItem<MassDisplayMode>(
+                      value: MassDisplayMode.automatic,
+                      child: Text('Automatic'),
+                    ),
+                    DropdownMenuItem<MassDisplayMode>(
+                      value: MassDisplayMode.ounces,
+                      child: Text('Ounces'),
+                    ),
+                    DropdownMenuItem<MassDisplayMode>(
+                      value: MassDisplayMode.weight,
+                      child: Text('Weight (oz/lb)'),
+                    ),
+                  ],
+                  onChanged: (MassDisplayMode? value) {
+                    if (value == null) return;
+                    setState(
+                      () => _draft = _draft.copyWith(massDisplayMode: value),
+                    );
+                  },
+                ),
+                const SizedBox(height: HearthSpacing.xs),
+                Text(
+                  'Used for recipe and shopping totals. Package labels keep '
+                  'their own units.',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.lg),
+              ],
+            ),
           ),
         ),
       ),
@@ -1076,6 +1234,12 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
     // Otherwise the debounce outlives the screen: harmless on a phone, and a
     // pending-timer failure in every widget test that opens this editor.
     _draftTimer?.cancel();
+    _scroll.dispose();
+    _nameFocus.dispose();
+    _restaurantFocus.dispose();
+    for (final FocusNode node in _servingFocus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -1160,6 +1324,9 @@ class _ServingRow extends StatefulWidget {
     required this.canRemove,
     required this.onChanged,
     required this.onRemove,
+    this.amountKey,
+    this.amountFocus,
+    this.amountError,
   });
 
   final ServingDraft serving;
@@ -1167,6 +1334,16 @@ class _ServingRow extends StatefulWidget {
   final bool canRemove;
   final ValueChanged<ServingDraft> onChanged;
   final VoidCallback onRemove;
+
+  /// Where this row's amount is, and what is wrong with it (review F01/F02).
+  ///
+  /// Owned by the editor rather than by the row, because the thing that needs
+  /// to reach into a row is the save that just refused — and a row cannot
+  /// scroll itself into view from inside a parent that has not finished
+  /// laying out.
+  final GlobalKey? amountKey;
+  final FocusNode? amountFocus;
+  final String? amountError;
 
   @override
   State<_ServingRow> createState() => _ServingRowState();
@@ -1216,9 +1393,12 @@ class _ServingRowState extends State<_ServingRow> {
               children: <Widget>[
                 Expanded(
                   flex: 2,
-                  child: _TextField(
+                  child: LabelledField(
                     label: 'Amount',
                     value: serving.amount,
+                    fieldKey: widget.amountKey,
+                    focusNode: widget.amountFocus,
+                    errorText: widget.amountError,
                     // A plain number pad on iOS offers digits and nothing
                     // else — no "." and no "/" — so a serving of 2/3 cup or
                     // 1.5 tsp simply could not be typed. There is no numeric
@@ -1313,40 +1493,40 @@ class _ServingRowState extends State<_ServingRow> {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: _TextField(
+                  child: LabelledField(
                     label: 'kcal',
                     value: serving.kcal,
-                    keyboardType: _decimal,
+                    keyboardType: decimalKeyboard,
                     onChanged: (String v) =>
                         onChanged(serving.copyWith(kcal: v)),
                   ),
                 ),
                 const SizedBox(width: HearthSpacing.sm),
                 Expanded(
-                  child: _TextField(
+                  child: LabelledField(
                     label: 'Protein',
                     value: serving.protein,
-                    keyboardType: _decimal,
+                    keyboardType: decimalKeyboard,
                     onChanged: (String v) =>
                         onChanged(serving.copyWith(protein: v)),
                   ),
                 ),
                 const SizedBox(width: HearthSpacing.sm),
                 Expanded(
-                  child: _TextField(
+                  child: LabelledField(
                     label: 'Carbs',
                     value: serving.carbs,
-                    keyboardType: _decimal,
+                    keyboardType: decimalKeyboard,
                     onChanged: (String v) =>
                         onChanged(serving.copyWith(carbs: v)),
                   ),
                 ),
                 const SizedBox(width: HearthSpacing.sm),
                 Expanded(
-                  child: _TextField(
+                  child: LabelledField(
                     label: 'Fat',
                     value: serving.fat,
-                    keyboardType: _decimal,
+                    keyboardType: decimalKeyboard,
                     onChanged: (String v) =>
                         onChanged(serving.copyWith(fat: v)),
                   ),
@@ -1361,20 +1541,20 @@ class _ServingRowState extends State<_ServingRow> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: _TextField(
+                    child: LabelledField(
                       label: 'Fiber (g)',
                       value: serving.fiber,
-                      keyboardType: _decimal,
+                      keyboardType: decimalKeyboard,
                       onChanged: (String v) =>
                           onChanged(serving.copyWith(fiber: v)),
                     ),
                   ),
                   const SizedBox(width: HearthSpacing.sm),
                   Expanded(
-                    child: _TextField(
+                    child: LabelledField(
                       label: 'Sodium (mg)',
                       value: serving.sodium,
-                      keyboardType: _decimal,
+                      keyboardType: decimalKeyboard,
                       onChanged: (String v) =>
                           onChanged(serving.copyWith(sodium: v)),
                     ),
@@ -1382,10 +1562,10 @@ class _ServingRowState extends State<_ServingRow> {
                 ],
               ),
               const SizedBox(height: HearthSpacing.sm),
-              _TextField(
+              LabelledField(
                 label: 'Cholesterol (mg)',
                 value: serving.cholesterol,
-                keyboardType: _decimal,
+                keyboardType: decimalKeyboard,
                 onChanged: (String v) =>
                     onChanged(serving.copyWith(cholesterol: v)),
               ),
@@ -1398,87 +1578,6 @@ class _ServingRowState extends State<_ServingRow> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A number pad that carries a decimal point.
-///
-/// `TextInputType.number` gives digits alone on iOS, which is why every macro
-/// on this screen had to be a whole number — 3.6 g of fat could not be typed.
-const TextInputType _decimal = TextInputType.numberWithOptions(decimal: true);
-
-/// A labelled field driven by a value rather than a controller, so the parent
-/// can hold the draft as immutable state.
-class _TextField extends StatefulWidget {
-  const _TextField({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.hint,
-    this.errorText,
-    this.keyboardType,
-    this.inputFormatters,
-    this.textCapitalization = TextCapitalization.none,
-  });
-
-  final String label;
-  final String value;
-  final String? hint;
-  final String? errorText;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-  final TextCapitalization textCapitalization;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_TextField> createState() => _TextFieldState();
-}
-
-class _TextFieldState extends State<_TextField> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.value,
-  );
-
-  @override
-  void didUpdateWidget(_TextField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Only adopt an external change; never fight the user's cursor.
-    if (widget.value != _controller.text) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final HearthColors colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          widget.label,
-          style: context.text.metadata.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: HearthSpacing.xs),
-        TextField(
-          controller: _controller,
-          onChanged: widget.onChanged,
-          keyboardType: widget.keyboardType,
-          inputFormatters: widget.inputFormatters,
-          textCapitalization: widget.textCapitalization,
-          style: context.text.body,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            errorText: widget.errorText,
-          ),
-        ),
-      ],
     );
   }
 }

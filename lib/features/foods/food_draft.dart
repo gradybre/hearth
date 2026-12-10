@@ -54,6 +54,54 @@ Quantity? _quantityFromJsonMap(Object? value) {
 
 /// One serving row being edited.
 @immutable
+/// Which field on a serving row a problem belongs to, so a refused save can
+/// put the cursor in it (review F01, F02).
+enum ServingField {
+  amount,
+  kcal,
+  protein,
+  carbs,
+  fat,
+  fiber,
+  sodium,
+  cholesterol,
+}
+
+/// One reason a serving row cannot be saved, and where it lives.
+///
+/// Nothing in this draft used to carry a row or a field: `servingsError` was
+/// a message about the whole list and `macrosError` named field *labels*
+/// without saying which of several rows they were on. A form cannot scroll to
+/// a message, so it scrolled nowhere.
+@immutable
+class ServingProblem {
+  const ServingProblem({
+    required this.servingId,
+    required this.field,
+    required this.message,
+  });
+
+  /// The row's stable id, which [ServingOption] also keys on, so the editor
+  /// can find the widget even after the list is rebuilt.
+  final String? servingId;
+
+  final ServingField field;
+  final String message;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServingProblem &&
+      other.servingId == servingId &&
+      other.field == field &&
+      other.message == message;
+
+  @override
+  int get hashCode => Object.hash(servingId, field, message);
+
+  @override
+  String toString() => 'ServingProblem($servingId, ${field.name}, $message)';
+}
+
 class ServingDraft {
   const ServingDraft({
     this.amount = '',
@@ -132,6 +180,44 @@ class ServingDraft {
   /// calories is still more useful than no food at all (spec §5.3's
   /// flag-never-block principle).
   bool get isUsable => (amountValue ?? 0) > 0;
+
+  /// Whether anybody has put anything in this row.
+  ///
+  /// The distinction [isUsable] cannot make, and the one review F02 is about:
+  /// a row holding 120 kcal and no amount is **touched and unusable**, which
+  /// is exactly the state that used to be dropped at save time without a
+  /// word. A row nobody has touched is a different thing entirely and is
+  /// still dropped, silently and correctly.
+  ///
+  /// Every field counts, the minor three included — a stated 0 mg of sodium
+  /// is an answer, and it can be the whole of what somebody has entered so
+  /// far. [isBlank] deliberately ignores those, which is why this cannot be
+  /// written in terms of it.
+  bool get isTouched =>
+      !isUntouchedStarter &&
+      (amount.trim().isNotEmpty ||
+          kcal.trim().isNotEmpty ||
+          protein.trim().isNotEmpty ||
+          carbs.trim().isNotEmpty ||
+          fat.trim().isNotEmpty ||
+          fiber.trim().isNotEmpty ||
+          sodium.trim().isNotEmpty ||
+          cholesterol.trim().isNotEmpty);
+
+  /// Why this row's amount cannot be saved, in words, or null.
+  ///
+  /// Three states, three different corrections — which is the point. "Invalid
+  /// amount" would leave somebody re-reading a field that looks fine to them.
+  String? get amountProblem {
+    if (amount.trim().isEmpty) {
+      return 'Enter a serving amount, such as 1 or 100.';
+    }
+    if (amountValue == null) {
+      return 'The serving amount is not a number Hearth can read.';
+    }
+    if (amountValue! <= 0) return 'A serving amount has to be more than zero.';
+    return null;
+  }
 
   /// The row [FoodDraft.blank] opens with, still exactly as it opened.
   ///
@@ -1175,6 +1261,27 @@ class FoodDraft {
         : 'A food cannot have a negative amount.';
   }
 
+  /// Every typed-in row that cannot be saved, with the field to go to.
+  ///
+  /// Review F02. `usableServings` filters on `isUsable` alone, so a second
+  /// serving somebody typed macros into but left without an amount — or typed
+  /// "abc" into — was simply not among the rows `toFood` wrote. No error, no
+  /// warning, and the row still on screen when the editor closed: work that
+  /// looked saved and was not.
+  ///
+  /// Rows nobody touched are still dropped without comment, which is the
+  /// behaviour that makes an "Add" button bearable.
+  List<ServingProblem> get servingProblems => <ServingProblem>[
+    for (final ServingDraft serving in servings)
+      if (serving.isTouched)
+        if (serving.amountProblem case final String message)
+          ServingProblem(
+            servingId: serving.id,
+            field: ServingField.amount,
+            message: message,
+          ),
+  ];
+
   /// Whether the food itself can be saved.
   ///
   /// Deliberately silent about the package/nutrition fields: they are
@@ -1184,7 +1291,10 @@ class FoodDraft {
   /// activated; what a *complete but unconfirmed change* does is ask for
   /// the inline confirm -- see [packageNutritionNeedsConfirmation].
   bool get isValid =>
-      nameError == null && servingsError == null && macrosError == null;
+      nameError == null &&
+      servingsError == null &&
+      macrosError == null &&
+      servingProblems.isEmpty;
 
   /// Whether this draft has servings and none of them carry a macro.
   ///

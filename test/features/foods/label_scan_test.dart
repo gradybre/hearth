@@ -226,7 +226,12 @@ void main() {
     await pumpFrames(tester);
     await takePhoto(tester);
 
-    expect(find.textContaining('the fat line is creased'), findsOneWidget);
+    // `findsWidgets`, not `findsOneWidget`. The note appears twice — "fat:
+    // the fat line is creased" against the field and "Worth checking: …" in
+    // the summary above it — and always did. The old assertion held only
+    // because the form was a lazy `ListView` and the second one had not been
+    // built yet; it was asserting the viewport, not the screen.
+    expect(find.textContaining('the fat line is creased'), findsWidgets);
   });
 
   testWidgets('a failure keeps the photo so a retry is one tap', (
