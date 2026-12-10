@@ -10,7 +10,7 @@ all three additive data contracts land in Phase 2.
 | Phase | What it is | State |
 |---|---|---|
 | 0 | Shared UI vocabulary | **Done** — 84 tests green |
-| 1 | Correct misleading behaviour (F01–F07) | Next |
+| 1 | Correct misleading behaviour (F01–F07) | **In progress** — 4 of 7 done |
 | 2a | Data contracts + migration | Not started |
 | 2b | Serving-first editor, create-from-log | Not started |
 | 3 | Homemade creation and matching | Not started |
@@ -49,3 +49,35 @@ each pattern at 1×/2×/3× text in both themes on a 320×568 phone ·
 
 **Not done here, by design:** nothing else changed. No screen uses these yet —
 that is Phases 1–4.
+
+---
+
+## Phase 1 — Correct misleading behaviour · in progress
+
+| Finding | What was wrong | State |
+|---|---|---|
+| F05 | A household default outranked a remembered wording, against §5.3 | **Done** |
+| F03 | The picker offered a restaurant's components to a recipe you cook | **Done** |
+| — | `DefaultSweep` swept eaten-out recipes against the cooked shelf | **Done** (not in the review) |
+| Q2 | The picker remembered every pick silently; review asked first | **Done** |
+| F04 | Bulk review searched without kind, and discarded which sources were down | **Done** |
+| F07 | The log sheet searches food names only, never brands | Next |
+| F01 | A refused save only set a flag — no summary, no scroll, no focus | Next |
+| F02 | A typed-but-invalid serving row vanishes at save | Next |
+| Q1 | §5.2 forbids typed restaurant menus the app already allows | Spec, at phase end |
+
+**Found while fixing, worth knowing:**
+
+- F05 was a *deliberate* deviation with its reasoning in the code and a test
+  holding it. The argument was that remembering happens automatically on every
+  pick — which your opt-in decision makes untrue, so the reversal follows from
+  your answer rather than overriding somebody's judgement.
+- `rememberOnChoose` looked like the flag governing remembering. It governed
+  nothing but one sentence of copy. It is now `offerRemember` and it decides
+  whether the box exists.
+- Two of my own new tests passed for the wrong reason: `1 bowl chicken` parses
+  "bowl" into the ingredient name, so the stub chain was never asked about
+  chicken. They now assert the query was made.
+
+**Verified so far:** 1163 green across recipes + adapters · 1270 green across
+recipes + foods · 770 across domain + matching. `flutter analyze lib/` clean.

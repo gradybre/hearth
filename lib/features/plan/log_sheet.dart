@@ -13,6 +13,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../data/local/preference_store.dart';
 import '../../domain/foods/eatable_foods.dart';
+import '../../domain/foods/food_query.dart';
 import '../../domain/foods/usual_order_projection.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
@@ -1663,10 +1664,15 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         _favoritesOnly || _scope == PlanRefType.recipe
         ? const <Food>[]
         : eatableFoods(foods.values)
-              .where(
-                (Food f) =>
-                    needle.isEmpty || f.name.toLowerCase().contains(needle),
-              )
+              // The library's own predicate, not a second one (review F07).
+              // This was `f.name.toLowerCase().contains(needle)`: no brand,
+              // no word-by-word matching, one direction only. A restaurant
+              // row was findable here by its item name alone — a Chipotle
+              // bowl could not be found by typing "chipotle" — and a food
+              // saved as "Potato, sweet, raw" was invisible to "sweet
+              // potato", on the screen where a miss costs you retyping the
+              // food by hand.
+              .where((Food f) => FoodSearch.answers(f, _search.text))
               .toList(growable: false);
     // Favorites say their own emptiness in their own words, so the
     // library's "nothing matches" must not say it again underneath.

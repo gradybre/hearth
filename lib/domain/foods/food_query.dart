@@ -156,6 +156,30 @@ abstract final class FoodSearch {
   /// for steak, "Ham" for graham, "Oat" for goat. So that direction now keeps
   /// whole words, while the forward one still lets a typed word be part of a
   /// longer one, because "oat" has to find "Oatly".
+  /// Whether [food]'s own words answer [query] — one predicate, for every
+  /// screen that offers foods (review F07).
+  ///
+  /// The reasoning below was worked out for the library screen and then stayed
+  /// there. The log sheet, which is where logging speed is actually decided,
+  /// kept its own one-line `food.name.toLowerCase().contains(needle)`: no
+  /// brand, no words, one direction. So a Chipotle row was findable there only
+  /// by its own item name, searching "chipotle" found nothing, and "sweet
+  /// potato" missed a food saved as "Potato, sweet, raw" — on the one screen
+  /// where a miss means retyping the food by hand.
+  ///
+  /// Four implementations of "does this food answer this text" is three too
+  /// many. This is the one with the reasons attached, so it is the one that
+  /// gets shared.
+  static bool answers(Food food, String query) {
+    final String needle = normaliseKey(query);
+    if (needle.isEmpty) return true;
+    return _answers(
+      needle,
+      name: normaliseKey(food.name),
+      brand: normaliseKey(food.brand ?? ''),
+    );
+  }
+
   static bool _answers(
     String needle, {
     required String name,
