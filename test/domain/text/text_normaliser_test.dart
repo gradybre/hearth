@@ -127,4 +127,48 @@ void main() {
       expect(wordCoverage('sun-dried tomatoes', 'Sun Dried Tomatoes'), 1.0);
     });
   });
+
+  group('significantWords', () {
+    test('keeps what a match is obliged to honour and drops the rest', () {
+      expect(significantWords('cream of chicken'), <String>[
+        'cream',
+        'chicken',
+      ]);
+      // The slash becomes a space, so "96" and "4" are two short words rather
+      // than one meaningless number — and neither is long enough to require.
+      expect(significantWords('96/4 ground beef'), <String>['ground', 'beef']);
+    });
+
+    test('is empty when nothing typed is long enough to match on', () {
+      // The ordinary state of a search box after one or two keystrokes, and
+      // the thing wordCoverage alone cannot report: it answers 0 both for
+      // "nothing to require" and for "none of it appears".
+      expect(significantWords('eg'), isEmpty);
+      expect(significantWords('a b'), isEmpty);
+      expect(wordCoverage('eg', 'Egg'), 0);
+      expect(wordCoverage('chicken', 'Egg'), 0);
+    });
+  });
+
+  group('wholeWordsOnly', () {
+    test('a query word may be part of a longer name word by default', () {
+      // Deliberate: "oat" has to find "Oatly".
+      expect(wordCoverage('oat', 'Oatly'), 1.0);
+    });
+
+    test('and may not when the two sides have been swapped', () {
+      // Asking whether a saved name is wholly inside a longer search puts the
+      // name in the query position, where containment is wrong: "tea" is a
+      // substring of "steak", so a food saved as "Tea" answered a search for
+      // steak. Plurals still count — that is the part that is about words.
+      expect(wordCoverage('tea', 'steak'), 1.0);
+      expect(wordCoverage('tea', 'steak', wholeWordsOnly: true), 0);
+      expect(wordCoverage('ham', 'graham', wholeWordsOnly: true), 0);
+      expect(wordCoverage('egg', 'eggs', wholeWordsOnly: true), 1.0);
+      expect(
+        wordCoverage('white onion', 'diced white onion', wholeWordsOnly: true),
+        1.0,
+      );
+    });
+  });
 }
