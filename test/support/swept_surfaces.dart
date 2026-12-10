@@ -8,10 +8,12 @@ import 'package:hearth/data/local/cook_session_store.dart';
 import 'package:hearth/domain/cooking/cook_session.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/models/package_nutrition.dart';
 import 'package:hearth/domain/models/recipe.dart';
 import 'package:hearth/domain/units/quantity.dart';
 import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/foods/food_detail_screen.dart';
+import 'package:hearth/features/foods/food_draft.dart';
 import 'package:hearth/features/recipes/cook_along_screen.dart';
 import 'package:hearth/features/recipes/recipe_detail_screen.dart';
 
@@ -1321,6 +1323,26 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     waypoints: <Finder>[find.text('Servings per package')],
     farEnd: find.text('Confirm & save food'),
   ),
+  SweptSurface(
+    name: 'setting up a multipack',
+    opensFrom: 'lib/features/foods/serving_and_package_screen.dart',
+    // Reached from a food that already is one, rather than by working the
+    // relationship dropdown: at three times the text its five labels are
+    // long sentences that wrap inside the closed field as readily as in the
+    // open menu, and the sweep would be testing the finder rather than the
+    // screen. What this surface is about starts on the other side of that
+    // tap, and `multipack_test.dart` walks the tap itself at 1x.
+    foods: <Food>[_savedMultipack()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.text('Yoghurt pots'));
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+      await tools.reach(find.byKey(const Key('open-multipack')));
+    },
+    arrived: find.text('One inner container'),
+    waypoints: <Finder>[find.text('One outer package')],
+    farEnd: find.textContaining('separate portions'),
+  ),
 ];
 
 /// A food whose package relationship was entered and never confirmed.
@@ -1340,6 +1362,25 @@ Food _unreviewedPackage() => aFood(
     ),
   ],
 );
+
+/// A six-pot multipack, already reviewed (S35).
+///
+/// Built through the draft rather than by hand, so the record is the one the
+/// editor really writes -- a version-2 `multipack` relation, confirmed --
+/// rather than a hand-assembled lookalike that could stay valid here while
+/// the real one stopped being.
+Food _savedMultipack() => const FoodDraft(
+  name: 'Yoghurt pots',
+  packSize: '6 pieces',
+  servingsPerPackage: '6',
+  packageServingId: 'pot',
+  packageEquivalence: PackageEquivalence.multipack,
+  servings: <ServingDraft>[
+    ServingDraft(id: 'pot', amount: '170', unitId: 'g', kcal: '100'),
+  ],
+).confirmPackageNutrition().toFood(idFactory: _yoghurtId);
+
+String _yoghurtId() => 'f-yoghurt-pack';
 
 Future<void> _openUsual(SweepTools tools) async {
   await tools.tab('Recipes');

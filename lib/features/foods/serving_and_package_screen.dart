@@ -7,9 +7,11 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/identity_line.dart';
 import '../../app/widgets/labelled_field.dart';
+import '../../domain/models/package_nutrition.dart';
 import '../../domain/units/mass_display_mode.dart';
 import '../../domain/units/unit.dart';
 import 'food_draft.dart';
+import 'multipack_screen.dart';
 import 'serving_row.dart';
 
 /// Serving sizes and what a package holds (spec §5.6, R9–R11; screens S07,
@@ -224,10 +226,181 @@ class _ServingAndPackageScreenState
       style: context.text.metadata.copyWith(color: context.colors.textMuted),
     ),
     const SizedBox(height: HearthSpacing.sm),
+    ..._relationChooser(context),
+    const SizedBox(height: HearthSpacing.md),
+    ..._basisChooser(context),
+    const SizedBox(height: HearthSpacing.md),
+    if (_draft.packageEquivalence == PackageEquivalence.multipack)
+      ..._multipackLink(context)
+    else
+      ..._packageFields(context),
+    const SizedBox(height: HearthSpacing.xxl),
+    const SizedBox(height: HearthSpacing.lg),
+    ..._weightDisplay(context),
+  ];
+
+  /// Which of the five relationships the package fields are describing
+  /// (spec §4, contract 2; review F10).
+  ///
+  /// F10's finding was that this screen looked general and was not: it could
+  /// state a weighed package against a volume serving and nothing else, so a
+  /// 16 oz bag of 28 g servings met an empty dropdown and no way to say what
+  /// the bag held. Asking which shape first is what lets every field below
+  /// ask for the right thing.
+  List<Widget> _relationChooser(BuildContext context) => <Widget>[
+    Text('What this package holds', style: context.text.label),
+    const SizedBox(height: HearthSpacing.xs),
+    DropdownButtonFormField<PackageEquivalence>(
+      key: const Key('package-equivalence'),
+      initialValue: _draft.packageEquivalence,
+      isExpanded: true,
+      style: context.text.body.copyWith(color: context.colors.textPrimary),
+      dropdownColor: context.colors.surfaceElevated,
+      items: <DropdownMenuItem<PackageEquivalence>>[
+        for (final PackageEquivalence relation in PackageEquivalence.values)
+          DropdownMenuItem<PackageEquivalence>(
+            value: relation,
+            child: Text(FoodDraft.labelForEquivalence(relation)),
+          ),
+      ],
+      onChanged: (PackageEquivalence? relation) {
+        if (relation == null) return;
+        setState(
+          () => _draft = _draft.withPackageField(packageEquivalence: relation),
+        );
+      },
+    ),
+  ];
+
+  /// What state the two amounts were measured in (spec R9).
+  ///
+  /// Here rather than buried in a review note, because it is a fact about the
+  /// label somebody is holding. Saying "drained" records a true thing and
+  /// deliberately does not make it convert: the front weight includes the
+  /// liquid, and no amount of confirming changes that.
+  List<Widget> _basisChooser(BuildContext context) => <Widget>[
+    Text('Measured', style: context.text.label),
+    const SizedBox(height: HearthSpacing.xs),
+    DropdownButtonFormField<PackageNutritionBasis>(
+      key: const Key('package-basis'),
+      initialValue: _draft.packageBasis,
+      isExpanded: true,
+      style: context.text.body.copyWith(color: context.colors.textPrimary),
+      dropdownColor: context.colors.surfaceElevated,
+      items: const <DropdownMenuItem<PackageNutritionBasis>>[
+        DropdownMenuItem<PackageNutritionBasis>(
+          value: PackageNutritionBasis.asPackaged,
+          child: Text('As packaged'),
+        ),
+        DropdownMenuItem<PackageNutritionBasis>(
+          value: PackageNutritionBasis.drained,
+          child: Text('Drained'),
+        ),
+        DropdownMenuItem<PackageNutritionBasis>(
+          value: PackageNutritionBasis.cooked,
+          child: Text('Cooked, from a package sold dry'),
+        ),
+        DropdownMenuItem<PackageNutritionBasis>(
+          value: PackageNutritionBasis.dry,
+          child: Text('Dry, from a package sold cooked'),
+        ),
+      ],
+      onChanged: (PackageNutritionBasis? basis) {
+        if (basis == null) return;
+        setState(() => _draft = _draft.withPackageField(packageBasis: basis));
+      },
+    ),
+    if (_draft.packageBasis != PackageNutritionBasis.asPackaged) ...<Widget>[
+      const SizedBox(height: HearthSpacing.xs),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.info_outline,
+            size: 16,
+            color: context.colors.textSecondary,
+          ),
+          const SizedBox(width: HearthSpacing.xs),
+          Expanded(
+            child: Text(
+              'Kept and shown as you measured it. A package weight that '
+              'includes liquid cannot state this amount, so it is not used '
+              'to work out other portions.',
+              style: context.text.metadata.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
+  ];
+
+  /// The way into S35, for the one shape whose questions are different
+  /// enough to be asked somewhere else.
+  List<Widget> _multipackLink(BuildContext context) => <Widget>[
+    Text(
+      'A multipack is asked about separately: one inner container, and how '
+      'many of them the outer pack holds.',
+      style: context.text.metadata.copyWith(color: context.colors.textMuted),
+    ),
+    const SizedBox(height: HearthSpacing.sm),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: FilledButton.tonal(
+        key: const Key('open-multipack'),
+        onPressed: () async {
+          final FoodDraft? next = await Navigator.of(context).push<FoodDraft>(
+            MaterialPageRoute<FoodDraft>(
+              builder: (BuildContext _) => MultipackScreen(draft: _draft),
+            ),
+          );
+          if (next != null && mounted) setState(() => _draft = next);
+        },
+        child: Text(
+          _draft.originalPackageNutrition?.relation ==
+                  PackageEquivalence.multipack
+              ? 'Edit the multipack'
+              : 'Set up the multipack',
+        ),
+      ),
+    ),
+    if (_draft.packageNutritionPreview case final String preview) ...<Widget>[
+      const SizedBox(height: HearthSpacing.xs),
+      Text(
+        preview,
+        style: context.text.body.copyWith(color: context.colors.textSecondary),
+      ),
+    ],
+    // Said here as well as on S35. Somebody who switched an existing weighed
+    // package to "a multipack" leaves a pack size in ounces behind it, and
+    // without this the only sign would be Save refusing later.
+    if (_draft.hasEnteredPackageFields)
+      if (_draft.packageNutritionError case final String message)
+        Padding(
+          padding: const EdgeInsets.only(top: HearthSpacing.xs),
+          child: Text(
+            message,
+            style: context.text.metadata.copyWith(color: context.colors.error),
+          ),
+        ),
+    if (_draft.originalPackageNutrition != null ||
+        _draft.hasEnteredPackageFields)
+      Padding(
+        padding: const EdgeInsets.only(top: HearthSpacing.xs),
+        child: TextButton(
+          onPressed: () =>
+              setState(() => _draft = _draft.clearPackageNutrition()),
+          child: const Text('Remove package/nutrition link'),
+        ),
+      ),
+  ];
+
+  List<Widget> _packageFields(BuildContext context) => <Widget>[
     LabelledField(
       label: 'Package amount',
       value: _draft.packSize,
-      hint: '10 oz',
+      hint: _draft.packageAmountHint,
       onChanged: (String v) =>
           setState(() => _draft = _draft.copyWith(packSize: v)),
     ),
@@ -236,7 +409,9 @@ class _ServingAndPackageScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         LabelledField(
-          label: 'Servings per package',
+          label: _draft.packageEquivalence == PackageEquivalence.namedCount
+              ? 'Pieces per package'
+              : 'Servings per package',
           value: _draft.servingsPerPackage,
           hint: '2',
           keyboardType: TextInputType.text,
@@ -255,13 +430,15 @@ class _ServingAndPackageScreenState
               ),
             ),
             const SizedBox(height: HearthSpacing.xs),
+            // The rows this relationship can actually anchor to, which is
+            // F10 stated as code: the list used to be volume-only whatever
+            // the package was, so a bag of 28 g servings met an empty
+            // dropdown -- not a hard question, a question with no answers.
             DropdownButtonFormField<String>(
               key: ValueKey('package-serving-${_draft.packageServingId}'),
               initialValue:
-                  _draft.servings.any(
-                    (ServingDraft s) =>
-                        s.id == _draft.packageServingId &&
-                        s.unit.kind == UnitKind.volume,
+                  _draft.eligiblePackageServings.any(
+                    (ServingDraft s) => s.id == _draft.packageServingId,
                   )
                   ? _draft.packageServingId
                   : null,
@@ -272,20 +449,35 @@ class _ServingAndPackageScreenState
               dropdownColor: context.colors.surfaceElevated,
               hint: const Text('Choose a serving'),
               items: <DropdownMenuItem<String>>[
-                for (final ServingDraft serving in _draft.servings)
-                  if (serving.id != null &&
-                      Units.byId(serving.unitId)?.kind == UnitKind.volume)
-                    DropdownMenuItem<String>(
-                      value: serving.id,
-                      child: Text(
-                        serving.label.isEmpty ? 'serving' : serving.label,
-                      ),
+                for (final ServingDraft serving
+                    in _draft.eligiblePackageServings)
+                  DropdownMenuItem<String>(
+                    value: serving.id,
+                    child: Text(
+                      serving.label.isEmpty ? 'serving' : serving.label,
                     ),
+                  ),
               ],
               onChanged: (String? value) => setState(
                 () => _draft = _draft.withPackageField(packageServingId: value),
               ),
             ),
+            // Said rather than left as an empty list. A food with only
+            // weighed rows and a volume-serving relationship selected has
+            // nothing to offer here, and the fix is a serving row or a
+            // different relationship -- neither of which an empty dropdown
+            // suggests.
+            if (_draft.eligiblePackageServings.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                child: Text(
+                  'No serving above is measured the way this relationship '
+                  'needs. Add one, or choose a different relationship.',
+                  style: context.text.metadata.copyWith(
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+              ),
           ],
         ),
       ],
@@ -446,8 +638,9 @@ class _ServingAndPackageScreenState
           child: const Text('Remove package/nutrition link'),
         ),
       ),
-    const SizedBox(height: HearthSpacing.xxl),
-    const SizedBox(height: HearthSpacing.lg),
+  ];
+
+  List<Widget> _weightDisplay(BuildContext context) => <Widget>[
     Text(
       'Weight display',
       style: context.text.metadata.copyWith(
