@@ -258,11 +258,16 @@ void defaultFoodTests() {
     });
   });
 
-  group('a default outranks a remembered match', () {
+  group('a remembered wording outranks a default (spec §5.3)', () {
     test('on a line neither has claimed yet', () {
-      // Marking a default is a deliberate act. A remembered match is recorded
-      // automatically every time anybody picks anything, so when the two
-      // disagree the deliberate one is the newer, broader statement.
+      // This order was the other way round, on the argument that marking a
+      // default is deliberate while a remembered match "is recorded
+      // automatically every time anybody picks anything". That second half
+      // stopped being true when remembering became an unchecked opt-in: a
+      // remembered row now means somebody ticked a box that said it would be
+      // shared with the household. Two deliberate statements, and the more
+      // specific one wins — the default says what this household buys, the
+      // remembered match says what *this wording* means.
       final MatchSuggestion? suggestion = IngredientMatcher.suggest(
         ingredientName: 'ground beef',
         library: <Food>[
@@ -272,11 +277,24 @@ void defaultFoodTests() {
         remembered: <String, String>{'ground beef': 'food-old'},
       );
 
+      expect(suggestion!.foodId, 'food-old');
+      expect(suggestion.origin, MatchOrigin.remembered);
+    });
+
+    test('and a default answers where nothing was remembered', () {
+      final MatchSuggestion? suggestion = IngredientMatcher.suggest(
+        ingredientName: 'ground beef',
+        library: <Food>[
+          beef(),
+          aFood('Old beef', id: 'food-old'),
+        ],
+      );
+
       expect(suggestion!.foodId, 'food-beef');
       expect(suggestion.origin, MatchOrigin.defaultFood);
     });
 
-    test('but a remembered match still wins where no default answers', () {
+    test('a remembered match still wins where no default answers', () {
       final MatchSuggestion? suggestion = IngredientMatcher.suggest(
         ingredientName: 'oyster sauce',
         library: <Food>[
@@ -287,6 +305,20 @@ void defaultFoodTests() {
       );
 
       expect(suggestion!.origin, MatchOrigin.remembered);
+    });
+
+    test('a default outranks a food merely used before', () {
+      final MatchSuggestion? suggestion = IngredientMatcher.suggest(
+        ingredientName: 'ground beef',
+        library: <Food>[
+          beef(),
+          aFood('Old beef', id: 'food-old'),
+        ],
+        previouslyUsed: <String, String>{'ground beef': 'food-old'},
+      );
+
+      expect(suggestion!.foodId, 'food-beef');
+      expect(suggestion.origin, MatchOrigin.defaultFood);
     });
   });
 

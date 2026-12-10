@@ -9,6 +9,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../domain/foods/eatable_foods.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
+import '../../domain/models/recipe.dart';
 import '../../domain/text/text_normaliser.dart';
 import 'external_food_results.dart';
 import 'food_draft.dart';
@@ -28,6 +29,16 @@ Future<String?> showFoodPicker(
   String? currentFoodId,
   String? authoredLine,
   IngredientFoodCapture? capture,
+
+  /// Which kitchen this line came out of, so the list leads with the right
+  /// one (spec §5.2, review F03).
+  ///
+  /// Null where the question does not apply — a picker opened from the food
+  /// library is not standing in any recipe. Given a kind, the other kitchen
+  /// is still reachable, under a heading that says so: the matcher decides
+  /// what is picked *for* you, and this still has to let somebody pick
+  /// anything on purpose.
+  RecipeKind? kind,
   bool rememberOnChoose = true,
   bool offerUnmatch = true,
   List<Food> defaults = const <Food>[],
@@ -47,6 +58,7 @@ Future<String?> showFoodPicker(
     child: _FoodPickerSheet(
       ingredientName: ingredientName,
       authoredLine: authoredLine,
+      kind: kind,
       rememberOnChoose: rememberOnChoose,
       offerUnmatch: offerUnmatch,
       currentFoodId: currentFoodId,
@@ -73,11 +85,15 @@ class _FoodPickerSheet extends ConsumerStatefulWidget {
     this.defaults = const <Food>[],
     this.offerModifiers = false,
     this.offerSeasoning = true,
+    this.kind,
   });
 
   final String ingredientName;
   final String? currentFoodId;
   final String? authoredLine;
+
+  /// Which kitchen this line came out of, or null where it has none.
+  final RecipeKind? kind;
   final bool rememberOnChoose;
   final bool offerUnmatch;
 
@@ -249,6 +265,72 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     ];
   }
 
+  /// The library split into this line's own kitchen and the other one
+  /// (spec §5.2, review F03).
+  ///
+  /// `IngredientMatcher.matchable` draws the same line for automatic
+  /// matching. Drawing it here too is the review's F03: a recipe you cook was
+  /// offering Chipotle's Chicken, Cheese and Sour Cream among the ordinary
+  /// options, ranked on words alone, and a bowl's component is not a thing
+  /// you cook with.
+  ///
+  /// It is a split and not a filter, because the matcher's own doc is right
+  /// that choosing by hand is the override that must keep working. The second
+  /// list is what makes the first one safe to scope.
+  (List<Food>, List<Food>) _splitByKitchen(List<Food> pool) {
+    final RecipeKind? kind = widget.kind;
+    if (kind == null) return (pool, const <Food>[]);
+
+    final bool wantRestaurant = kind == RecipeKind.eatenOut;
+    final List<Food> own = <Food>[];
+    final List<Food> elsewhere = <Food>[];
+    for (final Food food in pool) {
+      // Whatever is already on this line belongs in the main list, whichever
+      // kitchen it came from. Somebody picked it on purpose, possibly through
+      // this very heading, and demoting it next time would undo the decision
+      // a little more each visit — the same defect `_withCurrentFirst` exists
+      // to prevent, arriving by a different door.
+      final bool mine =
+          (food.source == FoodSource.restaurant) == wantRestaurant ||
+          food.id == widget.currentFoodId;
+      (mine ? own : elsewhere).add(food);
+    }
+    return (own, elsewhere);
+  }
+
+  /// The other kitchen's foods that the search actually asked for.
+  ///
+  /// Empty while the box is empty, which is the difference between offering
+  /// an override and burying the list under one. The sheet opens pre-filled
+  /// with the ingredient's wording, so "asked for" is the ordinary state when
+  /// the word genuinely appears on a menu.
+  List<Food> _otherKitchenMatches(List<Food> elsewhere) {
+    if (elsewhere.isEmpty) return const <Food>[];
+    final String query = _search.text;
+    if (normaliseKey(query).isEmpty) return const <Food>[];
+
+    final List<(Food, double)> scored = <(Food, double)>[
+      for (final Food food in elsewhere)
+        (food, wordCoverage(query, '${food.name} ${food.brand ?? ''}')),
+    ];
+    final List<(Food, double)> matched = <(Food, double)>[
+      for (final (Food, double) entry in scored)
+        if (entry.$2 > 0) entry,
+    ]..sort(((Food, double) a, (Food, double) b) => b.$2.compareTo(a.$2));
+
+    return <Food>[for (final (Food, double) entry in matched) entry.$1];
+  }
+
+  String get _otherKitchenHeading => widget.kind == RecipeKind.eatenOut
+      ? 'From your own foods'
+      : 'From a restaurant menu';
+
+  String get _otherKitchenNote => widget.kind == RecipeKind.eatenOut
+      ? 'Not suggested for a meal you ordered. Choose one only if that is '
+            'really what you ate.'
+      : 'Not suggested for a recipe you cook. Choose one only if that is '
+            'really the ingredient.';
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -362,10 +444,12 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                 error: (error, stack) =>
                     const Text('Could not read foods. Try again.'),
                 data: (all) {
-                  final foods = widget.offerModifiers
+                  final pool = widget.offerModifiers
                       ? all.where((food) => !food.isDeleted).toList()
                       : eatableFoods(all);
+                  final (foods, elsewhere) = _splitByKitchen(pool);
                   final visible = _rank(foods);
+                  final otherKitchen = _otherKitchenMatches(elsewhere);
                   final defaultIds = widget.defaults
                       .map((food) => food.id)
                       .toSet();
@@ -384,6 +468,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                         ),
                         for (final food in widget.defaults) ...[
                           _FoodOption(
+                            key: Key('picker-default-${food.id}'),
                             food: food,
                             selected: food.id == widget.currentFoodId,
                             onEdit: food.id == widget.currentFoodId
@@ -397,6 +482,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                       for (final food in visible)
                         if (!defaultIds.contains(food.id)) ...[
                           _FoodOption(
+                            key: Key('picker-option-${food.id}'),
                             food: food,
                             selected: food.id == widget.currentFoodId,
                             onEdit: food.id == widget.currentFoodId
@@ -405,6 +491,29 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                           ),
                           const SizedBox(height: HearthSpacing.sm),
                         ],
+                      if (otherKitchen.isNotEmpty) ...[
+                        _GroupLabel(text: _otherKitchenHeading),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: HearthSpacing.sm,
+                          ),
+                          child: Text(
+                            _otherKitchenNote,
+                            style: context.text.metadata.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        for (final food in otherKitchen) ...[
+                          _FoodOption(
+                            key: Key('picker-elsewhere-${food.id}'),
+                            food: food,
+                            selected: food.id == widget.currentFoodId,
+                            onEdit: null,
+                          ),
+                          const SizedBox(height: HearthSpacing.sm),
+                        ],
+                      ],
                       ExternalFoodResults(
                         query: _search.text,
                         onSaved: _useScanned,
@@ -438,7 +547,12 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _FoodOption extends StatelessWidget {
-  const _FoodOption({required this.food, required this.selected, this.onEdit});
+  const _FoodOption({
+    required this.food,
+    required this.selected,
+    this.onEdit,
+    super.key,
+  });
 
   final Food food;
   final bool selected;

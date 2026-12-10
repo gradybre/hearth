@@ -458,6 +458,10 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       authoredLine: capture.authoredLine,
       capture: capture,
       currentFoodId: current ?? suggestion?.foodId,
+      // The same axis the matcher scopes on, now scoping the list as well
+      // (review F03). The other kitchen stays reachable under its own
+      // heading, so a deliberate cross-kitchen pick is still one tap.
+      kind: _kind,
       defaults: defaults.length > 1 ? defaults : const <Food>[],
       // The same guard the row's own grass icon has carried all along
       // (`_offersNoMatch`): a line the recipe already excluded cannot show a
