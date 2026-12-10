@@ -27,24 +27,96 @@ Food aFood({
 );
 
 class StubSource implements NutritionSource {
-  StubSource(this.displayName, {this.barcodeHit, this.results = const []});
+  StubSource(
+    this.displayName, {
+    this.barcodeHit,
+    this.results = const [],
+    this.unavailable = false,
+  });
 
   @override
   final String displayName;
 
   final NutritionMatch? barcodeHit;
   final List<NutritionMatch> results;
+
+  /// Stands in for a source that cannot answer: a 500 from the Edge Function,
+  /// a timeout, a rate limit. Distinct from a stub with no results, which is
+  /// a source that answered and has nothing.
+  final bool unavailable;
+
   int barcodeCalls = 0;
+  int searchCalls = 0;
 
   @override
   Future<NutritionMatch?> byBarcode(String barcode) async {
     barcodeCalls++;
+    if (unavailable) throw const NutritionSourceUnavailable('stub is down');
     return barcodeHit;
   }
 
   @override
+  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async {
+    searchCalls++;
+    if (unavailable) throw const NutritionSourceUnavailable('stub is down');
+    return results;
+  }
+}
+
+/// A source that answers differently depending on the form of the number.
+///
+/// Both forms of a UPC-A are asked about separately, and a host can fail on
+/// one and answer on the other — a rate limit lands on a single request, not
+/// on a product.
+class VariantSource implements NutritionSource {
+  VariantSource(this.displayName, {required this.downFor, this.hitFor});
+
+  @override
+  final String displayName;
+
+  /// The exact codes this source cannot answer about.
+  final Set<String> downFor;
+
+  /// The code it holds, if any.
+  final String? hitFor;
+
+  final List<String> asked = <String>[];
+
+  @override
+  Future<NutritionMatch?> byBarcode(String barcode) async {
+    asked.add(barcode);
+    if (downFor.contains(barcode)) {
+      throw const NutritionSourceUnavailable('rate limited on this one');
+    }
+    if (barcode == hitFor) {
+      final Food food = aFood(
+        id: 'off:$barcode',
+        name: 'Baked beans',
+        barcode: barcode,
+        source: FoodSource.openFoodFacts,
+      );
+      return NutritionMatch(food: food, source: food.source, confidence: 1);
+    }
+    return null;
+  }
+
+  @override
   Future<List<NutritionMatch>> search(String query, {int limit = 20}) async =>
-      results;
+      const <NutritionMatch>[];
+}
+
+/// A source that throws something that is *not* an availability problem.
+class BrokenSource implements NutritionSource {
+  @override
+  String get displayName => 'Broken';
+
+  @override
+  Future<NutritionMatch?> byBarcode(String barcode) async =>
+      throw StateError('a bug, not a network');
+
+  @override
+  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async =>
+      throw StateError('a bug, not a network');
 }
 
 NutritionMatch match(Food food, {double confidence = 1}) =>
@@ -53,6 +125,7 @@ NutritionMatch match(Food food, {double confidence = 1}) =>
 void main() {
   searchTests();
   redBellPepperTests();
+  unavailableTests();
 
   group('the chain stops at the first answer', () {
     test('the library wins, and nothing else is even asked', () async {
@@ -71,10 +144,10 @@ void main() {
         ),
       );
 
-      final NutritionMatch? found = await NutritionLookup(<NutritionSource>[
+      final NutritionMatch? found = (await NutritionLookup(<NutritionSource>[
         library,
         off,
-      ]).byBarcode('1');
+      ]).byBarcode('1')).match;
 
       expect(found!.food.name, 'My oats');
       expect(off.barcodeCalls, 0);
@@ -87,10 +160,10 @@ void main() {
         barcodeHit: match(aFood(id: 'off:1', name: 'Their oats', barcode: '1')),
       );
 
-      final NutritionMatch? found = await NutritionLookup(<NutritionSource>[
+      final NutritionMatch? found = (await NutritionLookup(<NutritionSource>[
         library,
         off,
-      ]).byBarcode('1');
+      ]).byBarcode('1')).match;
 
       expect(found!.food.name, 'Their oats');
       expect(library.barcodeCalls, 1);
@@ -103,7 +176,7 @@ void main() {
         StubSource('Open Food Facts'),
       ]);
 
-      expect(await lookup.byBarcode('nope'), isNull);
+      expect((await lookup.byBarcode('nope')).match, isNull);
     });
   });
 
@@ -120,7 +193,8 @@ void main() {
         ),
       ]);
 
-      final List<NutritionMatch> results = await lookup.search('oats');
+      final List<NutritionMatch> results = (await lookup.search('oats'))
+          .matches;
       expect(results.first.food.id, 'mine');
       expect(results, hasLength(2));
     });
@@ -143,7 +217,8 @@ void main() {
         ),
       ]);
 
-      final List<NutritionMatch> results = await lookup.search('beans');
+      final List<NutritionMatch> results = (await lookup.search('beans'))
+          .matches;
       expect(results, hasLength(1));
       expect(results.single.food.name, 'My beans');
     });
@@ -160,7 +235,7 @@ void main() {
         ),
       ]);
 
-      expect(await lookup.search('porridge'), hasLength(2));
+      expect((await lookup.search('porridge')).matches, hasLength(2));
     });
 
     test('the limit is honoured across sources, not per source', () async {
@@ -178,7 +253,7 @@ void main() {
         ),
       ]);
 
-      expect(await lookup.search('x', limit: 2), hasLength(2));
+      expect((await lookup.search('x', limit: 2)).matches, hasLength(2));
     });
   });
 
@@ -251,9 +326,9 @@ void searchTests() {
         ],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off, usda],
-      ).search('cheddar cheese');
+      ).search('cheddar cheese')).matches;
 
       expect(
         found.map((NutritionMatch m) => m.food.id),
@@ -272,9 +347,9 @@ void searchTests() {
         results: <NutritionMatch>[match(named('cheddar', id: 'usda-1'))],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off, usda],
-      ).search('cheddar');
+      ).search('cheddar')).matches;
 
       expect(found.first.food.id, 'off-1');
     });
@@ -292,9 +367,9 @@ void searchTests() {
         ],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off],
-      ).search('cheddar cheese');
+      ).search('cheddar cheese')).matches;
 
       expect(found.map((NutritionMatch m) => m.food.id), <String>['keep-1']);
     });
@@ -307,9 +382,9 @@ void searchTests() {
         ],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off],
-      ).search('cathedral city');
+      ).search('cathedral city')).matches;
 
       expect(found, hasLength(1));
     });
@@ -328,9 +403,9 @@ void searchTests() {
         ],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off],
-      ).search('chicken broth');
+      ).search('chicken broth')).matches;
 
       expect(found.map((NutritionMatch m) => m.food.id), <String>[
         'exact',
@@ -358,9 +433,9 @@ void searchTests() {
         results: <NutritionMatch>[match(named('Chicken broth', id: 'theirs'))],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[library, off],
-      ).search('chicken broth');
+      ).search('chicken broth')).matches;
 
       expect(found.first.food.id, 'ours');
     });
@@ -372,9 +447,9 @@ void searchTests() {
         results: <NutritionMatch>[match(named('Oatly Barista', id: 'o-1'))],
       );
 
-      final List<NutritionMatch> found = await NutritionLookup(
+      final List<NutritionMatch> found = (await NutritionLookup(
         <NutritionSource>[off],
-      ).search('oat');
+      ).search('oat')).matches;
 
       expect(found, hasLength(1));
     });
@@ -451,9 +526,9 @@ void redBellPepperTests() {
       ],
     );
 
-    final List<NutritionMatch> found = await NutritionLookup(<NutritionSource>[
+    final List<NutritionMatch> found = (await NutritionLookup(<NutritionSource>[
       source,
-    ]).search('red bell pepper');
+    ]).search('red bell pepper')).matches;
 
     expect(found.map((NutritionMatch m) => m.food.id).take(2), <String>[
       // Says every word that was typed, and is a pepper.
@@ -495,10 +570,225 @@ void redBellPepperTests() {
       ],
     );
 
-    final List<NutritionMatch> found = await NutritionLookup(<NutritionSource>[
+    final List<NutritionMatch> found = (await NutritionLookup(<NutritionSource>[
       source,
-    ]).search('cheddar cheese');
+    ]).search('cheddar cheese')).matches;
 
     expect(found.first.food.id, 'plain');
+  });
+}
+
+/// A source that could not be asked is not a source that had nothing.
+///
+/// The bug these cover shipped and sat there: with `USDA_FDC_API_KEY` unset
+/// the function returns 500, the adapter turned that into an empty list, and
+/// the library told the user "Nothing else found. Add it by hand" for every
+/// food in USDA's catalogue, with nothing anywhere saying a source was down.
+void unavailableTests() {
+  group('a source that cannot answer is not a source with nothing', () {
+    test(
+      'its failure does not discard the results of the ones that worked',
+      () async {
+        // `Future.wait` abandons every result as soon as one future throws, so
+        // this is the test that catches a catch placed around the wait rather
+        // than inside each future.
+        final StubSource off = StubSource(
+          'Open Food Facts',
+          results: <NutritionMatch>[
+            match(aFood(id: 'off:1', name: 'Cheddar cheese')),
+          ],
+        );
+        final StubSource usda = StubSource('USDA', unavailable: true);
+
+        final SearchOutcome outcome = await NutritionLookup(<NutritionSource>[
+          off,
+          usda,
+        ]).search('cheddar cheese');
+
+        expect(outcome.matches, hasLength(1));
+        expect(outcome.matches.single.food.name, 'Cheddar cheese');
+        expect(outcome.unreachable, <String>['USDA']);
+        expect(outcome.isPartial, isTrue);
+      },
+    );
+
+    test('a page of results is still flagged partial', () async {
+      // The case that looks fine and is not: branded hits with USDA down is a
+      // list missing exactly the plain ingredients a recipe asks for.
+      final SearchOutcome outcome = await NutritionLookup(<NutritionSource>[
+        StubSource(
+          'Open Food Facts',
+          results: <NutritionMatch>[
+            match(aFood(id: 'off:1', name: 'Cheddar cheese slices')),
+          ],
+        ),
+        StubSource('USDA', unavailable: true),
+      ]).search('cheddar cheese');
+
+      expect(outcome.matches, isNotEmpty);
+      expect(outcome.isPartial, isTrue);
+    });
+
+    test('everybody failing is not an empty shelf', () async {
+      final SearchOutcome outcome = await NutritionLookup(<NutritionSource>[
+        StubSource('Open Food Facts', unavailable: true),
+        StubSource('USDA', unavailable: true),
+      ]).search('cheddar cheese');
+
+      expect(outcome.matches, isEmpty);
+      // Both named, in chain order, so the screen can say which.
+      expect(outcome.unreachable, <String>['Open Food Facts', 'USDA']);
+      expect(outcome.isPartial, isTrue);
+    });
+
+    test('everybody answering with nothing is an empty shelf', () async {
+      // The other half of the distinction. Without this the fix could report
+      // every empty search as a failure, which is the same lie reversed.
+      final SearchOutcome outcome = await NutritionLookup(<NutritionSource>[
+        StubSource('Open Food Facts'),
+        StubSource('USDA'),
+      ]).search('cheddar cheese');
+
+      expect(outcome.matches, isEmpty);
+      expect(outcome.unreachable, isEmpty);
+      expect(outcome.isPartial, isFalse);
+    });
+
+    test('a bug in a source is not relabelled as a network problem', () async {
+      // Catching broadly here is how the original defect would grow back: a
+      // parsing crash reported as "could not reach" is a message the user can
+      // do nothing with, hiding a fault only the suite can catch.
+      await expectLater(
+        NutritionLookup(<NutritionSource>[BrokenSource()]).search('oats'),
+        throwsStateError,
+      );
+    });
+
+    test('a failing library read leaves the produce path intact', () async {
+      // `fromLibraryByBarcode` backs the PLU path, whose real answer is the
+      // local produce table. An escape here would leave the scan screen
+      // spinning on an error nobody catches.
+      final NutritionLookup lookup = NutritionLookup(<NutritionSource>[
+        StubSource('Your library', unavailable: true),
+      ]);
+
+      expect(await lookup.fromLibraryByBarcode('4011'), isNull);
+    });
+
+    group('by barcode', () {
+      test(
+        'one source being down does not stop the next being asked',
+        () async {
+          final StubSource off = StubSource(
+            'Open Food Facts',
+            unavailable: true,
+          );
+          final StubSource usda = StubSource(
+            'USDA',
+            barcodeHit: match(
+              aFood(id: 'usda:1', name: 'Their oats', barcode: '1'),
+            ),
+          );
+
+          final BarcodeOutcome outcome = await NutritionLookup(
+            <NutritionSource>[off, usda],
+          ).byBarcode('1');
+
+          expect(outcome.match?.food.name, 'Their oats');
+          expect(usda.barcodeCalls, greaterThan(0));
+          // Found is found: the answer is in hand and the source that failed
+          // could only have been overruled by it.
+          expect(outcome.isMiss, isFalse);
+          expect(outcome.isInconclusive, isFalse);
+        },
+      );
+
+      test('nobody answering is inconclusive, not a miss', () async {
+        // The costly one. A miss offers manual entry, and a food typed in
+        // against a barcode becomes this household's answer for that product
+        // for good — so a broken lookup must never present itself as a miss.
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          StubSource('Your library'),
+          StubSource('USDA', unavailable: true),
+        ]).byBarcode('5000157024671');
+
+        expect(outcome.match, isNull);
+        expect(outcome.isInconclusive, isTrue);
+        expect(outcome.isMiss, isFalse);
+        expect(outcome.unreachable, <String>['USDA']);
+      });
+
+      test('everybody answering no is a miss', () async {
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          StubSource('Your library'),
+          StubSource('USDA'),
+        ]).byBarcode('5000157024671');
+
+        expect(outcome.isMiss, isTrue);
+        expect(outcome.isInconclusive, isFalse);
+        expect(outcome.unreachable, isEmpty);
+      });
+    });
+
+    group('one form of the number failing', () {
+      // UPC-A is EAN-13 with a leading zero, so a 12-digit code is asked
+      // about twice. A failure on the first form used to abandon the second,
+      // which threw away the entire reason for trying both.
+      const String scanned = '048707820026';
+      const String padded = '0048707820026';
+
+      test('does not abandon the other form', () async {
+        final VariantSource off = VariantSource(
+          'Open Food Facts',
+          downFor: <String>{scanned},
+          hitFor: padded,
+        );
+
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          off,
+        ]).byBarcode(scanned);
+
+        expect(off.asked, <String>[scanned, padded]);
+        expect(outcome.match, isNotNull);
+        expect(
+          outcome.match!.food.barcode,
+          padded,
+          reason: 'the form that failed was not the form the host stores',
+        );
+      });
+
+      test('a hit means the source is not also reported unreachable', () async {
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource(
+            'Open Food Facts',
+            downFor: <String>{scanned},
+            hitFor: padded,
+          ),
+        ]).byBarcode(scanned);
+
+        expect(outcome.unreachable, isEmpty);
+      });
+
+      test('is still unsettled when no form produced an answer', () async {
+        // One form answered plainly and the other never answered. The code it
+        // never answered about could be the one it holds, so this is not a
+        // settled miss.
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource('Open Food Facts', downFor: <String>{padded}),
+        ]).byBarcode(scanned);
+
+        expect(outcome.isInconclusive, isTrue);
+        expect(outcome.isMiss, isFalse);
+        expect(outcome.unreachable, <String>['Open Food Facts']);
+      });
+
+      test('names a source once however many forms failed', () async {
+        final BarcodeOutcome outcome = await NutritionLookup(<NutritionSource>[
+          VariantSource('Open Food Facts', downFor: <String>{scanned, padded}),
+        ]).byBarcode(scanned);
+
+        expect(outcome.unreachable, <String>['Open Food Facts']);
+      });
+    });
   });
 }

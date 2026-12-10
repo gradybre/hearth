@@ -27,6 +27,39 @@ UsdaNutritionSource sourceReturning(Map<String, Object?> payload) {
   return UsdaNutritionSource(client);
 }
 
+/// A function whose 2xx body is not the contract.
+///
+/// `invoke` only throws on a non-2xx status, so a 200 carrying something the
+/// function never sent — a captive portal's sign-in page, a proxy answering
+/// with nothing — arrives as a perfectly ordinary [FunctionResponse] whose
+/// `data` is a String.
+UsdaNutritionSource sourceReturningData(Object? data) {
+  final _MockClient client = _MockClient();
+  final _MockFunctions functions = _MockFunctions();
+
+  when(() => client.functions).thenReturn(functions);
+  when(() => functions.invoke(any(), body: any(named: 'body')))
+      .thenAnswer((_) async => FunctionResponse(data: data, status: 200));
+
+  return UsdaNutritionSource(client);
+}
+
+/// A function that fails the way the real one does.
+///
+/// `functions.invoke` throws rather than handing back a body for anything
+/// non-2xx, so the missing-key 500 and the 502 the function returns when both
+/// of its FDC passes fail both arrive as an exception.
+UsdaNutritionSource sourceThrowing(Object error) {
+  final _MockClient client = _MockClient();
+  final _MockFunctions functions = _MockFunctions();
+
+  when(() => client.functions).thenReturn(functions);
+  when(() => functions.invoke(any(), body: any(named: 'body')))
+      .thenThrow(error);
+
+  return UsdaNutritionSource(client);
+}
+
 Map<String, Object?> aHit({
   String? servingLabel,
   double servingGrams = 28,
@@ -197,6 +230,145 @@ void main() {
 
         expect(matches.single.food.packSize, isNull, reason: '"$raw"');
       }
+    });
+  });
+
+  group('a function that cannot answer says so', () {
+    // The regression. This returned an empty list, which the library shows as
+    // "Nothing else found. Add it by hand and Hearth will keep it" — for
+    // every food in USDA's catalogue, for as long as the key is missing, with
+    // nothing anywhere saying the source was broken.
+    test('a 500 is not an empty shelf', () {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(
+          status: 500,
+          reasonPhrase: 'Internal Server Error',
+        ),
+      );
+
+      expect(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the 502 from both FDC passes failing is not an empty shelf', () {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(status: 502, reasonPhrase: 'Bad Gateway'),
+      );
+
+      expect(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('an unreachable network is not an empty shelf', () {
+      // What the client throws when the request never left the machine.
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsFetchException(reasonPhrase: 'no route to host'),
+      );
+
+      expect(
+        source.byBarcode('5000157024671'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the reason is carried, and is never the user-facing text', () async {
+      final UsdaNutritionSource source = sourceThrowing(
+        const FunctionsHttpException(
+          status: 500,
+          reasonPhrase: 'Internal Server Error',
+        ),
+      );
+
+      // What a screen shows is the source's own name; `reason` is third-party
+      // text of unknown shape, kept for the console.
+      expect(source.displayName, 'USDA');
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(
+          isA<NutritionSourceUnavailable>().having(
+            (NutritionSourceUnavailable e) => e.reason,
+            'reason',
+            isNotEmpty,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a function that answers with nothing is still an empty shelf',
+      () async {
+        // The distinction has to hold in both directions: a real "no results"
+        // must not start throwing.
+        final UsdaNutritionSource source = sourceReturning(<String, Object?>{
+          'matches': <Object?>[],
+        });
+
+        expect(await source.search('nothing like this exists'), isEmpty);
+      },
+    );
+
+    test('a body without a match list is not an empty shelf', () async {
+      // Rewritten deliberately. This used to assert the opposite — that a
+      // body which is not the contract reads as "asked and has nothing" —
+      // on the reasoning that the function had answered. But a 200 whose
+      // body is not the contract is not this function's answer at all, and
+      // calling it an empty shelf is the defect this file exists to remove.
+      final UsdaNutritionSource source = sourceReturning(<String, Object?>{
+        'matches': 'not a list',
+      });
+
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('a sign-in page answering 200 is not an empty shelf', () async {
+      // Shop wifi. The portal answers every request with HTML and a 200, so
+      // `data` is a String. Read as a miss, this told the user that every
+      // food in USDA's catalogue does not exist.
+      final UsdaNutritionSource source = sourceReturningData(
+        '<html><body>Sign in to continue</body></html>',
+      );
+
+      await expectLater(
+        source.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('an empty body answering 200 is not an empty shelf', () async {
+      // `functions_client` hands back "" for a JSON response with no bytes.
+      final UsdaNutritionSource source = sourceReturningData('');
+
+      await expectLater(
+        source.byBarcode('048707820026'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+    });
+
+    test('the same network fault is not answered two different ways', () async {
+      // A body labelled JSON that does not parse already arrives as a throw
+      // from the client. A body that is not the contract has to be the same
+      // kind of answer, or one captive portal is a miss and another is an
+      // outage depending only on a content-type header.
+      final UsdaNutritionSource portal = sourceReturningData('<html></html>');
+      final UsdaNutritionSource mangled = sourceThrowing(
+        const FormatException('Unexpected character'),
+      );
+
+      await expectLater(
+        portal.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
+      await expectLater(
+        mangled.search('cheddar'),
+        throwsA(isA<NutritionSourceUnavailable>()),
+      );
     });
   });
 }

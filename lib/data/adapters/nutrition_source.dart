@@ -46,6 +46,32 @@ class NutritionMatch {
   bool get isLowConfidence => confidence < 0.7;
 }
 
+/// A source that could not answer at all.
+///
+/// The distinction this draws is the whole point of it. An empty list means
+/// the source was asked and has nothing — a real answer, and the one that
+/// sends the user to manual entry. A source that was never reached has not
+/// answered anything, and reporting that as "nothing found" tells the user a
+/// food does not exist when in fact nobody looked.
+///
+/// This is not hypothetical: with `USDA_FDC_API_KEY` unset the Edge Function
+/// returns 500, `functions.invoke` throws, the adapter swallowed it into an
+/// empty list, and the library said "Nothing else found. Add it by hand" —
+/// for every food in USDA's catalogue, indefinitely, with nothing anywhere
+/// saying the source was broken.
+///
+/// [reason] is for the log, never for the screen. It carries whatever the
+/// transport said, which is third-party text of unknown shape; what the user
+/// is shown is the source's own [NutritionSource.displayName].
+class NutritionSourceUnavailable implements Exception {
+  const NutritionSourceUnavailable(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'NutritionSourceUnavailable: $reason';
+}
+
 /// A source of nutrition data, behind an interface (CLAUDE.md rule 7).
 ///
 /// The lookup chain is personal/household library → Open Food Facts → USDA →
@@ -62,8 +88,15 @@ abstract interface class NutritionSource {
 
   /// Looks a food up by barcode. Null when this source has never heard of it,
   /// which is a normal outcome that hands off to the next link in the chain.
+  ///
+  /// Throws [NutritionSourceUnavailable] when the source could not be asked.
+  /// Not the same as null, and not interchangeable with it: see that class.
   Future<NutritionMatch?> byBarcode(String barcode);
 
   /// Free-text search, best matches first.
+  ///
+  /// An empty list means this source has nothing for the query. A source that
+  /// could not be reached throws [NutritionSourceUnavailable] instead, so that
+  /// "no results" never has to stand in for "no answer".
   Future<List<NutritionMatch>> search(String query, {int limit = 20});
 }

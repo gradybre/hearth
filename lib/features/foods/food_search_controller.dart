@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../data/adapters/nutrition_lookup.dart';
 import '../../data/adapters/nutrition_source.dart';
 
 /// What the search of the outside world is doing (spec §5.5).
@@ -23,9 +24,21 @@ class FoodSearchRunning extends FoodSearchState {
 }
 
 class FoodSearchResults extends FoodSearchState {
-  const FoodSearchResults(this.query, this.matches, {required this.hasMore});
+  const FoodSearchResults(
+    this.query,
+    this.matches, {
+    required this.hasMore,
+    this.unreachable = const <String>[],
+  });
   final String query;
   final List<NutritionMatch> matches;
+
+  /// Sources that could not be asked, by name (spec §5.5).
+  ///
+  /// Kept apart from [matches] because "nothing found" and "not everyone
+  /// answered" are different things to tell someone, and the screen cannot
+  /// work out which it is looking at from an empty list alone.
+  final List<String> unreachable;
 
   /// Whether asking again with a larger limit is likely to turn up more.
   ///
@@ -109,16 +122,25 @@ class FoodSearchController extends Notifier<FoodSearchState> {
     _last = query;
     state = FoodSearchRunning(query);
 
-    final List<NutritionMatch> found = await ref
+    final SearchOutcome outcome = await ref
         .read(nutritionLookupProvider)
         .search(query, limit: _limit);
 
     if (_last != query) return;
 
-    state = FoodSearchResults(query, <NutritionMatch>[
-      for (final NutritionMatch match in found)
-        if (!match.fromLibrary) match,
-    ], hasMore: found.length >= _limit && _limit < _maxLimit);
+    final List<NutritionMatch> found = outcome.matches;
+    state = FoodSearchResults(
+      query,
+      <NutritionMatch>[
+        for (final NutritionMatch match in found)
+          if (!match.fromLibrary) match,
+      ],
+      // A short page because a source was down is not an exhausted one, but
+      // asking again with a bigger limit would not mend it either — the
+      // retry that matters is the search itself, which typing again performs.
+      hasMore: found.length >= _limit && _limit < _maxLimit,
+      unreachable: outcome.unreachable,
+    );
   }
 
   void clear() {

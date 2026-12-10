@@ -287,13 +287,20 @@ class PackFillController extends Notifier<PackFillState> {
   Future<({Quantity size, String from})?> _packFor(String barcode) async {
     final NutritionLookup lookup = ref.read(nutritionLookupProvider);
     for (final NutritionSource source in lookup.sources) {
-      for (final String variant in BarcodeVariants.of(barcode)) {
-        final NutritionMatch? match = await source.byBarcode(variant);
-        if (match == null || match.fromLibrary) continue;
-        final Quantity? pack = match.food.packSize;
-        if (pack != null && !pack.isZero) {
-          return (size: pack, from: source.displayName);
+      try {
+        for (final String variant in BarcodeVariants.of(barcode)) {
+          final NutritionMatch? match = await source.byBarcode(variant);
+          if (match == null || match.fromLibrary) continue;
+          final Quantity? pack = match.food.packSize;
+          if (pack != null && !pack.isZero) {
+            return (size: pack, from: source.displayName);
+          }
         }
+      } on NutritionSourceUnavailable {
+        // Try the next source. This is a suggestion for a field the user is
+        // filling in by hand anyway: the field simply stays empty, which is
+        // where it already was, so there is nothing here to report.
+        continue;
       }
     }
     return null;

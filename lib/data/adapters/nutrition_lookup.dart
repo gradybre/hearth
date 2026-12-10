@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../domain/foods/food_relevance.dart';
 import '../../domain/models/food.dart';
 import '../../domain/text/text_normaliser.dart';
@@ -24,19 +26,43 @@ class NutritionLookup {
   /// Stops at the first hit rather than polling everything: the library
   /// answering means the answer is already the household's own, and asking
   /// the internet afterwards could only produce a worse one.
-  Future<NutritionMatch?> byBarcode(String barcode) async {
+  Future<BarcodeOutcome> byBarcode(String barcode) async {
     // Every form of the number, not just the digits as scanned. UPC-A is
     // EAN-13 with a leading zero and the databases disagree about which they
     // store, so looking up only what the camera read misses half the shelf
     // for no reason anyone could understand.
     final List<String> variants = BarcodeVariants.of(barcode);
+    final List<String> unreachable = <String>[];
     for (final NutritionSource source in sources) {
+      // Per variant, not per source. A transient failure on the first form of
+      // the number used to abandon the rest, which threw away the whole
+      // reason for trying more than one: the form that failed may not be the
+      // form the database stores. Each form gets asked on its own.
+      NutritionSourceUnavailable? failure;
       for (final String variant in variants) {
-        final NutritionMatch? match = await source.byBarcode(variant);
-        if (match != null) return match;
+        try {
+          final NutritionMatch? match = await source.byBarcode(variant);
+          if (match != null) {
+            return BarcodeOutcome(match, unreachable: unreachable);
+          }
+        } on NutritionSourceUnavailable catch (error) {
+          failure = error;
+        }
+      }
+      if (failure != null) {
+        // Recorded once per source however many forms failed, and only when
+        // none of them produced a hit. A source that answered about one form
+        // and never answered about another has not settled the question: the
+        // code it never answered about could be the one it holds.
+        //
+        // The next source still gets its turn either way: one host being down
+        // is no reason to stop asking the others. But the miss this may add
+        // up to is a different miss from everybody having answered.
+        unreachable.add(source.displayName);
+        _log(source, failure);
       }
     }
-    return null;
+    return BarcodeOutcome(null, unreachable: unreachable);
   }
 
   /// The household's own library only, by barcode.
@@ -47,8 +73,16 @@ class NutritionLookup {
   /// unrelated product rather than a better answer.
   Future<NutritionMatch?> fromLibraryByBarcode(String barcode) async {
     for (final NutritionSource source in sources) {
-      final NutritionMatch? match = await source.byBarcode(barcode);
-      if (match != null && match.fromLibrary) return match;
+      try {
+        final NutritionMatch? match = await source.byBarcode(barcode);
+        if (match != null && match.fromLibrary) return match;
+      } on NutritionSourceUnavailable {
+        // Nothing to report: only a library answer counts here, and a library
+        // read that fails leaves the produce table — which is local, and the
+        // real answer for a PLU — to take over. Letting it escape would leave
+        // the scan screen spinning on an error nobody catches.
+        continue;
+      }
     }
     return null;
   }
@@ -65,22 +99,35 @@ class NutritionLookup {
   /// Priority still decides ties: shares are filled in order, leftover slots
   /// go to the earlier sources, and duplicates collapse onto the first
   /// source that offered them.
-  Future<List<NutritionMatch>> search(String query, {int limit = 20}) async {
-    if (sources.isEmpty || limit <= 0) return const <NutritionMatch>[];
+  /// A source that cannot be reached is reported alongside the results rather
+  /// than counted as having nothing: see [NutritionSourceUnavailable].
+  Future<SearchOutcome> search(String query, {int limit = 20}) async {
+    if (sources.isEmpty || limit <= 0) return const SearchOutcome.empty();
 
     // Concurrently, because these are independent network calls and asking
     // them in turn makes the user wait for the sum of every timeout.
-    final List<List<NutritionMatch>> perSource = await Future.wait(
-      <Future<List<NutritionMatch>>>[
+    //
+    // Each is caught on its own, inside the futures rather than around them:
+    // `Future.wait` abandons every result the moment any one future throws,
+    // so catching outside would let one unreachable source discard the
+    // answers of every source that worked.
+    final List<List<NutritionMatch>?> perSource = await Future.wait(
+      <Future<List<NutritionMatch>?>>[
         for (final NutritionSource source in sources)
-          source.search(query, limit: limit),
+          _ask(source, query, limit),
       ],
     );
 
+    final List<String> unreachable = <String>[
+      for (int i = 0; i < sources.length; i++)
+        if (perSource[i] == null) sources[i].displayName,
+    ];
+
     final List<List<NutritionMatch>> relevant = <List<NutritionMatch>>[
-      for (final List<NutritionMatch> matches in perSource)
+      for (final List<NutritionMatch>? matches in perSource)
         <NutritionMatch>[
-          for (final NutritionMatch match in matches)
+          for (final NutritionMatch match
+              in matches ?? const <NutritionMatch>[])
             if (_isRelevant(match, query)) match,
         ],
     ];
@@ -108,7 +155,37 @@ class NutritionLookup {
       take(i, limit);
     }
 
-    return _ranked(found, query);
+    return SearchOutcome(_ranked(found, query), unreachable: unreachable);
+  }
+
+  /// One source's answer, or null when it could not give one.
+  Future<List<NutritionMatch>?> _ask(
+    NutritionSource source,
+    String query,
+    int limit,
+  ) async {
+    try {
+      return await source.search(query, limit: limit);
+    } on NutritionSourceUnavailable catch (error) {
+      _log(source, error);
+      return null;
+    }
+  }
+
+  /// Only [NutritionSourceUnavailable] is caught, here and in [byBarcode].
+  ///
+  /// Anything else thrown by a source is a bug in that source, and quietly
+  /// relabelling it "unreachable" would hide it behind a message the user
+  /// cannot act on — which is the same mistake, one layer up, as the empty
+  /// list this whole type exists to replace.
+  static void _log(NutritionSource source, NutritionSourceUnavailable error) {
+    // The console, and only in debug. What the user is shown is the source's
+    // name; [NutritionSourceUnavailable.reason] is third-party text of
+    // unknown shape, useful for working out *why* at a developer's machine
+    // and not something to put in front of someone mid-shop.
+    if (kDebugMode) {
+      debugPrint('${source.displayName} could not be reached: ${error.reason}');
+    }
   }
 
   /// Puts the likeliest answer first.
@@ -196,6 +273,53 @@ class NutritionLookup {
     );
     return terms.any(haystack.contains);
   }
+}
+
+/// What a search of the outside world came back with.
+///
+/// Carries the sources that could not be asked as well as the matches,
+/// because the two together are the only way to tell an empty shelf from a
+/// broken one. A screen that has only the matches has to guess, and the guess
+/// it makes — "nothing found" — is the wrong one.
+@immutable
+class SearchOutcome {
+  const SearchOutcome(this.matches, {this.unreachable = const <String>[]});
+
+  const SearchOutcome.empty()
+    : matches = const <NutritionMatch>[],
+      unreachable = const <String>[];
+
+  final List<NutritionMatch> matches;
+
+  /// Display names of the sources that could not be reached, in chain order.
+  ///
+  /// Names, not reasons: this is what a screen may show.
+  final List<String> unreachable;
+
+  /// True when some source could not be asked, whatever the matches say.
+  ///
+  /// Worth showing even alongside results: a page of Open Food Facts hits
+  /// with USDA unreachable is missing exactly the whole foods a recipe wants,
+  /// and looks complete.
+  bool get isPartial => unreachable.isNotEmpty;
+}
+
+/// What a barcode lookup turned up, and what it could not ask.
+@immutable
+class BarcodeOutcome {
+  const BarcodeOutcome(this.match, {this.unreachable = const <String>[]});
+
+  final NutritionMatch? match;
+
+  /// Display names of the sources that could not be reached.
+  final List<String> unreachable;
+
+  /// Nobody had it *and* everybody answered — the manual-entry path (§5.5).
+  bool get isMiss => match == null && unreachable.isEmpty;
+
+  /// Nobody had it, but somebody never answered. Not the same thing: offering
+  /// manual entry here invites typing in a food the scan would have found.
+  bool get isInconclusive => match == null && unreachable.isNotEmpty;
 }
 
 /// What a barcode scan turned up, and where from.

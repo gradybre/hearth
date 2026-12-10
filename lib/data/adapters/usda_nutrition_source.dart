@@ -49,29 +49,56 @@ class UsdaNutritionSource implements NutritionSource {
   }
 
   Future<List<NutritionMatch>> _invoke(Map<String, Object?> body) async {
+    // Only the call itself. A function that answers and is then misread is a
+    // bug in this file, and wrapping the parsing in the same catch is how
+    // such a bug comes out looking like an empty shelf for ever.
+    final FunctionResponse response;
     try {
-      final FunctionResponse response = await _client.functions.invoke(
-        functionName,
-        body: body,
-      );
-
-      final Object? data = response.data;
-      if (data is! Map) return const <NutritionMatch>[];
-
-      final Object? matches = data['matches'];
-      if (matches is! List) return const <NutritionMatch>[];
-
-      return <NutritionMatch>[
-        for (final Object? raw in matches)
-          if (raw is Map)
-            if (_toMatch(raw) case final NutritionMatch m) m,
-      ];
-    } on Object {
-      // A source being unreachable is a miss, not a failure: the chain moves
-      // on, and standing in a supermarket aisle is the worst possible place
-      // to be shown a network error.
-      return const <NutritionMatch>[];
+      response = await _client.functions.invoke(functionName, body: body);
+    } on Object catch (error) {
+      // Being unreachable must not stop the chain — standing in a supermarket
+      // aisle is the worst possible place to be shown a network error — but it
+      // is not the same thing as this food not existing, and the caller is the
+      // one that gets to decide what to do about the difference.
+      //
+      // Anything non-2xx arrives here too: `invoke` throws
+      // `FunctionsHttpException` rather than handing back a body. That covers
+      // the missing-API-key 500 and the 502 the function returns when both of
+      // its FDC passes fail.
+      throw NutritionSourceUnavailable('$error');
     }
+
+    // The envelope, not the contents. `invoke` only throws on a non-2xx
+    // status, so a 200 whose body never came from this function at all — a
+    // captive portal's sign-in page, a proxy answering with nothing — arrives
+    // here as a String rather than a Map, which is routine for a phone on
+    // shop wifi. That is not the function answering with nothing; it is
+    // something else answering instead, and reading it as an empty shelf is
+    // the exact bug this file was changed to remove.
+    //
+    // It also keeps one network fault from getting two different answers: a
+    // body labelled JSON that does not parse already arrives as a throw
+    // (`functions_client` rethrows the `FormatException` on a success
+    // status), so a body that is not the contract has to be unreachable too.
+    // A row that is individually unreadable is a different matter and still
+    // just a dropped row — see [_toMatch].
+    final Object? data = response.data;
+    if (data is! Map) {
+      throw NutritionSourceUnavailable(
+        'answered 200 with a ${data.runtimeType}, not an object',
+      );
+    }
+
+    final Object? matches = data['matches'];
+    if (matches is! List) {
+      throw const NutritionSourceUnavailable('answered without a match list');
+    }
+
+    return <NutritionMatch>[
+      for (final Object? raw in matches)
+        if (raw is Map)
+          if (_toMatch(raw) case final NutritionMatch m) m,
+    ];
   }
 
   NutritionMatch? _toMatch(Map<Object?, Object?> json) {

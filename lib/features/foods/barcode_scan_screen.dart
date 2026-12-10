@@ -16,6 +16,7 @@ import '../../data/adapters/label_reader.dart';
 import '../../data/adapters/nutrition_source.dart';
 import '../../domain/foods/produce_plu.dart';
 import '../../domain/models/food.dart';
+import '../../domain/text/list_prose.dart';
 import 'barcode_lookup_controller.dart';
 import 'external_food_results.dart';
 import 'food_capture_guard.dart';
@@ -798,6 +799,22 @@ class _ResultPanel extends ConsumerWidget {
             secondaryLabel: 'Try again',
             onSecondary: onRetry,
           ),
+          BarcodeUnreachable(
+            :final String barcode,
+            :final List<String> unreachable,
+          ) =>
+            _Message(
+              icon: Icons.cloud_off_outlined,
+              title: unreachableTitle(unreachable),
+              detail: unreachableDetail(barcode),
+              // Retry leads and manual entry follows, the reverse of
+              // [BarcodeMissing]: here trying again is likely to work, and
+              // typing it in is the move that is hard to take back.
+              actionLabel: 'Try again',
+              onAction: onRetry,
+              secondaryLabel: 'Add it by hand',
+              onSecondary: () => _addByHand(context, barcode),
+            ),
           ProduceFound(:final ProduceItem produce) => _Produce(
             produce: produce,
             pickFood: pickFood,
@@ -1270,6 +1287,28 @@ class _SourceBadge extends StatelessWidget {
     );
   }
 }
+
+/// The headline when one or more sources never answered a scan.
+///
+/// Pure so the wording can be held by a test: it is the sentence that decides
+/// whether somebody types a guess in against a barcode, and a scan is saved
+/// against the barcode, so that guess becomes the household's answer for the
+/// product for good.
+String unreachableTitle(List<String> unreachable) =>
+    'Could not reach '
+    '${unreachable.isEmpty ? 'the food databases' : joinWithAnd(unreachable)}';
+
+/// The sentence under [unreachableTitle].
+///
+/// Deliberately "at least one database never answered" and not "nobody was
+/// asked". One source can be down while another answers plainly — a library
+/// miss, Open Food Facts timing out, USDA returning a clean empty list — and
+/// in that case somebody *was* asked, so the shorter claim is simply false.
+/// What is true in every case is that the question is not settled.
+String unreachableDetail(String barcode) =>
+    'So this is not a settled "nobody has it" — at least one database never '
+    'answered. Try again in a moment. If you add $barcode by hand now, that '
+    'is the answer Hearth keeps for it.';
 
 class _Message extends StatelessWidget {
   const _Message({
