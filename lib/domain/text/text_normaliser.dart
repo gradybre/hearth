@@ -45,11 +45,19 @@ const int _minimumMatchWordLength = 3;
 ///
 /// Returns 0 when [query] has no significant words (nothing to require) or
 /// when none of them appear.
-double wordCoverage(String query, String haystack) {
-  final List<String> words = <String>[
-    for (final String word in normaliseKey(query).split(' '))
-      if (word.length >= _minimumMatchWordLength) word,
-  ];
+///
+/// With [wholeWordsOnly], a query word no longer counts as present merely for
+/// being *part of* a haystack word. That clause is right when the query is
+/// what somebody typed — "oat" should find "Oatly" — and wrong when the two
+/// sides swap, which the food library does to ask whether a saved name is
+/// wholly contained in a longer search. Without it, a food saved as "Tea" is
+/// an answer to "steak".
+double wordCoverage(
+  String query,
+  String haystack, {
+  bool wholeWordsOnly = false,
+}) {
+  final List<String> words = significantWords(query);
   if (words.isEmpty) return 0;
 
   final List<String> haystackWords = <String>[
@@ -59,12 +67,25 @@ double wordCoverage(String query, String haystack) {
 
   final int hits = words
       .where(
-        (String word) =>
-            haystackWords.any((String other) => _sameWord(word, other)),
+        (String word) => haystackWords.any(
+          (String other) =>
+              _sameWord(word, other, wholeWordsOnly: wholeWordsOnly),
+        ),
       )
       .length;
   return hits / words.length;
 }
+
+/// The words of [text] long enough to be worth matching on.
+///
+/// Exposed because a caller has to be able to tell "nothing here is long
+/// enough to match a word at a time" from "none of these words appear" —
+/// [wordCoverage] answers 0 to both, and the first is the ordinary state of a
+/// search box after one keystroke.
+List<String> significantWords(String text) => <String>[
+  for (final String word in normaliseKey(text).split(' '))
+    if (word.length >= _minimumMatchWordLength) word,
+];
 
 /// Whether two words are the same word, give or take a plural.
 ///
@@ -83,9 +104,9 @@ double wordCoverage(String query, String haystack) {
 /// query word may be part of a longer name word — "oat" finds "Oatly" — but a
 /// name word being part of the query must not count, or "grass" would find
 /// "gras".
-bool _sameWord(String wanted, String found) =>
+bool _sameWord(String wanted, String found, {bool wholeWordsOnly = false}) =>
     wanted == found ||
-    found.contains(wanted) ||
+    (!wholeWordsOnly && found.contains(wanted)) ||
     _stems(wanted).intersection(_stems(found)).isNotEmpty;
 
 Set<String> _stems(String word) => <String>{
