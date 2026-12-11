@@ -22,6 +22,7 @@ import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/parsing/amount_parser.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/logged_portion.dart';
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/planning/nutrient_coverage.dart';
@@ -1073,6 +1074,12 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       context,
       title: 'Add to which days?',
       actionLabel: 'Add to days',
+      // Meal prep keeps its own range — this week and the next, from the day
+      // on screen — and its multi-select. N21 is about copy day; taking
+      // today away from a batch that starts today would be a second change
+      // wearing the first one's name.
+      intent: DayPickerIntent.mealPrep,
+      note: 'Added as planned, not logged.',
     );
     if (days == null || days.isEmpty || !mounted) return;
 

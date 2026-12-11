@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
 import 'package:hearth/app/theme/hearth_theme.dart';
 import 'package:hearth/domain/planning/day_format.dart';
+import 'package:hearth/domain/planning/day_picker_range.dart';
 import 'package:hearth/domain/planning/meal_plan.dart';
 import 'package:hearth/features/plan/day_picker_sheet.dart';
 
@@ -20,7 +21,8 @@ void main() {
         context,
         title: 'Copy this day',
         actionLabel: 'Copy',
-        excluding: _anchor,
+        intent: DayPickerIntent.copyDay,
+        source: _anchor,
       ),
     );
 
@@ -37,7 +39,9 @@ void main() {
 
     // Choose the last offered day first: the returned order must come from
     // the calendar, not the order in which the person found the dates.
-    final DateTime lastDay = DateTime(2026, 9, 13);
+    // The last day the copy range offers: two weeks from the day after the
+    // source, since review N21.
+    final DateTime lastDay = DateTime(2026, 9, 14);
     final DateTime earlierDay = DateTime(2026, 9, 1);
     await _chooseDate(tester, lastDay);
     await _chooseDate(tester, earlierDay, scrollBy: -160);

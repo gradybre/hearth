@@ -20,6 +20,7 @@ import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/day_progress.dart';
 import '../../domain/planning/log_state_change.dart';
 import '../../domain/planning/logged_portion.dart';
@@ -245,7 +246,15 @@ class _DayHeader extends ConsumerWidget {
       context,
       title: 'Copy this day to',
       actionLabel: 'Copy',
-      excluding: from,
+      intent: DayPickerIntent.copyDay,
+      // The day being copied, not the day on screen: the range begins the
+      // day after it, and it cannot be one of its own destinations. Passed
+      // rather than read inside, so navigating behind the sheet cannot
+      // redirect the write (review N21).
+      source: from,
+      note:
+          'Copies arrive planned, not logged. Anything already on those '
+          'days stays.',
     );
     if (targets == null || targets.isEmpty) return;
 
