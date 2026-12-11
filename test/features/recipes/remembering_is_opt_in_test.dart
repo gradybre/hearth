@@ -27,7 +27,7 @@ void main() {
     List<Food> foods = const <Food>[],
   }) async {
     final HearthDatabase db = await pumpHearthApp(tester, foods: foods);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
     await tester.enterText(
       find.byWidgetPredicate(
@@ -63,8 +63,12 @@ void main() {
     final Finder box = find.byKey(const Key('picker-remember'));
     expect(box, findsOneWidget);
     expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    expect(find.text('Remember this choice for "black beans"'), findsOneWidget);
+    // And it says what remembering costs: the household shares it, and
+    // nothing already written changes (S16, F17).
+    expect(find.textContaining('Shared with your household'), findsOneWidget);
     expect(
-      find.text('Remember "black beans" for the household'),
+      find.textContaining('Existing recipes stay as they are'),
       findsOneWidget,
     );
   });
@@ -127,8 +131,19 @@ void main() {
     await tester.tap(find.byKey(const Key('picker-option-food-beans')));
     await pumpFrames(tester, frames: 20);
 
-    await tester.tap(find.text('olive oil'));
+    // The editor leads with the essentials now (S14), so the second line
+    // may be below the fold by the time the sheet has closed.
+    if (find.text('olive oil').evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        find.text('olive oil'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.ensureVisible(find.text('olive oil'));
     await pumpFrames(tester);
+    await tester.tap(find.text('olive oil'));
+    await pumpFrames(tester, frames: 12);
 
     expect(
       tester

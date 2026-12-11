@@ -11,6 +11,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/error_summary.dart';
+import '../../app/widgets/form_section.dart';
 import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/adapters/label_reader.dart';
 import '../../data/adapters/recipe_ai.dart';
@@ -125,6 +126,15 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   bool _saving = false;
   String? _existingId;
   bool _showErrors = false;
+
+  /// Whether the optional half of the form is open.
+  ///
+  /// Shut on a new recipe and on an import, which is where the fields that
+  /// used to sit above the ingredients did the most harm. Opened by a refused
+  /// save when the blocking field is in there, the same way every other
+  /// folded section in the app behaves — a correction you cannot see is a
+  /// correction nobody makes.
+  bool _detailsOpen = false;
 
   /// The same refusal this screen's sibling had (review F01). Smaller here —
   /// a recipe has two blocking fields and both sit at the top of the form, so
@@ -1182,70 +1192,34 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                 textCapitalization: TextCapitalization.sentences,
               ),
               const SizedBox(height: HearthSpacing.lg),
-              const SizedBox(height: HearthSpacing.lg),
-              // A photo needs a recipe to belong to, so it is offered only once
-              // there is one to attach it to (spec §5.2).
-              if (_isVariation &&
-                  (widget.variationPhotoUrl != null ||
-                      (widget.variationSourceRecipeId != null &&
-                          hasRecipePhoto(
-                            ref,
-                            widget.variationSourceRecipeId!,
-                          ))) &&
-                  _existingId == null)
-                Text(
-                  'The photo from your saved usual will be kept.',
-                  style: text.metadata.copyWith(color: colors.textMuted),
-                )
-              else
-                RecipePhotoField(recipeId: _existingId),
-              const SizedBox(height: HearthSpacing.lg),
-              RecipeIconField(
-                recipeId: _existingId,
-                svg: _iconSvg,
-                onCleared: () => setState(() => _iconSvg = null),
+              // What the recipe makes, which scaling, planning and every
+              // per-serving figure below divide by. The times that used to
+              // share this row went into the details section: a recipe with
+              // no prep time still works, and one with no yield does not.
+              _Field(
+                controller: _servings,
+                focusNode: _servingsFocus,
+                label: 'Makes (servings)',
+                // A number pad on iOS has no decimal point, so a recipe that
+                // serves 4.5 could not be typed.
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                errorText: _showErrors ? draft.servingsError : null,
+                onChanged: _rebuild,
               ),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _Field(
-                      controller: _servings,
-                      focusNode: _servingsFocus,
-                      label: 'Serves',
-                      // A number pad on iOS has no decimal point, so a recipe
-                      // that serves 4.5 could not be typed. Prep and cook
-                      // beside it stay whole minutes.
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      errorText: _showErrors ? draft.servingsError : null,
-                      onChanged: _rebuild,
-                    ),
-                  ),
-                  // Nothing to prep and nothing to cook when somebody else did
-                  // both (spec §5.2).
-                  if (_kind == RecipeKind.cooked) ...<Widget>[
-                    const SizedBox(width: HearthSpacing.md),
-                    Expanded(
-                      child: _Field(
-                        controller: _prep,
-                        label: 'Prep (min)',
-                        keyboardType: TextInputType.number,
-                        onChanged: _rebuild,
-                      ),
-                    ),
-                    const SizedBox(width: HearthSpacing.md),
-                    Expanded(
-                      child: _Field(
-                        controller: _cook,
-                        label: 'Cook (min)',
-                        keyboardType: TextInputType.number,
-                        onChanged: _rebuild,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              if (draft.parsedIngredients.isNotEmpty) ...<Widget>[
+                const SizedBox(height: HearthSpacing.lg),
+                // Above the ingredients rather than below the directions.
+                // It is the answer to the question the editor exists to
+                // answer, and it was three screens down — past the photo,
+                // the sketch, the times, both text areas and a preview —
+                // so the figure nobody could see was the figure everything
+                // else is for. Whole-recipe, not per section: a section's
+                // macros on their own are not a number anyone eats (spec
+                // §5.2's flatten-for-nutrition).
+                _LiveMacros(recipe: preview, macros: macros, foods: _foods),
+              ],
               const SizedBox(height: HearthSpacing.xl),
               for (int i = 0; i < _sections.length; i++) ...<Widget>[
                 if (_sections.length > 1) ...<Widget>[
@@ -1339,85 +1313,147 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                 _DirectionsPreview(directions: draft.parsedDirections),
               ],
               const SizedBox(height: HearthSpacing.xl),
-              Row(
+              // Everything a recipe works without (review F14). The old form
+              // put the photo, the sketch and the two times between the title
+              // and the ingredients, so the screen opened on decoration and
+              // the task was below the fold. These are worth having and none
+              // of them is why anybody opened the editor.
+              FormSection(
+                title: 'Timing, notes & recipe details',
+                expanded: _detailsOpen,
+                onExpandedChanged: (bool open) =>
+                    setState(() => _detailsOpen = open),
+                summary: _detailsSummary(draft),
+                sectionKey: const Key('recipe-details'),
                 children: <Widget>[
-                  Expanded(
-                    child: _Field(
-                      controller: _cuisine,
-                      label: 'Cuisine',
-                      onChanged: _rebuild,
-                      textCapitalization: TextCapitalization.words,
+                  const SizedBox(height: HearthSpacing.lg),
+                  const SizedBox(height: HearthSpacing.lg),
+                  // A photo needs a recipe to belong to, so it is offered only once
+                  // there is one to attach it to (spec §5.2).
+                  if (_isVariation &&
+                      (widget.variationPhotoUrl != null ||
+                          (widget.variationSourceRecipeId != null &&
+                              hasRecipePhoto(
+                                ref,
+                                widget.variationSourceRecipeId!,
+                              ))) &&
+                      _existingId == null)
+                    Text(
+                      'The photo from your saved usual will be kept.',
+                      style: text.metadata.copyWith(color: colors.textMuted),
+                    )
+                  else
+                    RecipePhotoField(recipeId: _existingId),
+                  const SizedBox(height: HearthSpacing.lg),
+                  RecipeIconField(
+                    recipeId: _existingId,
+                    svg: _iconSvg,
+                    onCleared: () => setState(() => _iconSvg = null),
+                  ),
+                  if (_kind == RecipeKind.cooked)
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _Field(
+                            controller: _prep,
+                            label: 'Prep (min)',
+                            keyboardType: TextInputType.number,
+                            onChanged: _rebuild,
+                          ),
+                        ),
+                        const SizedBox(width: HearthSpacing.md),
+                        Expanded(
+                          child: _Field(
+                            controller: _cook,
+                            label: 'Cook (min)',
+                            keyboardType: TextInputType.number,
+                            onChanged: _rebuild,
+                          ),
+                        ),
+                      ],
+                    ),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _Field(
+                          controller: _cuisine,
+                          label: 'Cuisine',
+                          onChanged: _rebuild,
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                      ),
+                      const SizedBox(width: HearthSpacing.md),
+                      Expanded(
+                        child: _Field(
+                          controller: _tags,
+                          label: 'Tags',
+                          hint: 'weeknight, batch',
+                          onChanged: _rebuild,
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Merged so a screen reader says "Eaten out, switch, off" as one
+                  // thing rather than three (§6.3).
+                  MergeSemantics(
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text('Eaten out', style: context.text.body),
+                              Text(
+                                'A meal you ordered. Never goes on the shopping '
+                                'list.',
+                                style: context.text.metadata.copyWith(
+                                  color: colors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _kind == RecipeKind.eatenOut,
+                          onChanged: (bool value) => setState(() {
+                            _kind = value
+                                ? RecipeKind.eatenOut
+                                : RecipeKind.cooked;
+                            // Times belong to a recipe you cook. Cleared rather than
+                            // hidden, so a bowl saved after the switch is flipped
+                            // does not keep a prep time nobody can see.
+                            if (value) {
+                              _prep.clear();
+                              _cook.clear();
+                            }
+                            // Anything *Hearth* matched was matched against the
+                            // wrong kitchen and is dropped, so the auto-apply can
+                            // answer again with the other library. Hand-picked
+                            // matches are left exactly where they are — a person
+                            // choosing a food is not a guess to revisit.
+                            final Map<String, String> next = <String, String>{
+                              ..._matches,
+                            };
+                            for (final String key in _autoApplied) {
+                              next.remove(key);
+                            }
+                            _autoApplied.clear();
+                            _matches = next;
+                          }),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: HearthSpacing.md),
-                  Expanded(
-                    child: _Field(
-                      controller: _tags,
-                      label: 'Tags',
-                      hint: 'weeknight, batch',
-                      onChanged: _rebuild,
-                    ),
+                  const SizedBox(height: HearthSpacing.lg),
+                  _Field(
+                    controller: _notes,
+                    label: 'Notes',
+                    minLines: 2,
+                    maxLines: 6,
+                    onChanged: _rebuild,
+                    textCapitalization: TextCapitalization.sentences,
                   ),
                 ],
-              ),
-              const SizedBox(height: HearthSpacing.md),
-              // Merged so a screen reader says "Eaten out, switch, off" as one
-              // thing rather than three (§6.3).
-              MergeSemantics(
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text('Eaten out', style: context.text.body),
-                          Text(
-                            'A meal you ordered. Never goes on the shopping '
-                            'list.',
-                            style: context.text.metadata.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _kind == RecipeKind.eatenOut,
-                      onChanged: (bool value) => setState(() {
-                        _kind = value ? RecipeKind.eatenOut : RecipeKind.cooked;
-                        // Times belong to a recipe you cook. Cleared rather than
-                        // hidden, so a bowl saved after the switch is flipped
-                        // does not keep a prep time nobody can see.
-                        if (value) {
-                          _prep.clear();
-                          _cook.clear();
-                        }
-                        // Anything *Hearth* matched was matched against the
-                        // wrong kitchen and is dropped, so the auto-apply can
-                        // answer again with the other library. Hand-picked
-                        // matches are left exactly where they are — a person
-                        // choosing a food is not a guess to revisit.
-                        final Map<String, String> next = <String, String>{
-                          ..._matches,
-                        };
-                        for (final String key in _autoApplied) {
-                          next.remove(key);
-                        }
-                        _autoApplied.clear();
-                        _matches = next;
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: HearthSpacing.lg),
-              _Field(
-                controller: _notes,
-                label: 'Notes',
-                minLines: 2,
-                maxLines: 6,
-                onChanged: _rebuild,
-                textCapitalization: TextCapitalization.sentences,
               ),
               // Last, deliberately. It is for correcting what the reader got
               // wrong, which is something you notice after reading down the
@@ -1482,6 +1518,22 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     }
     final NavigatorState navigator = Navigator.of(context);
     if (await UnsavedWorkGuard.confirm(context, 'recipe')) navigator.pop();
+  }
+
+  /// What is already filled in down there, said while it is shut.
+  ///
+  /// A folded section with nothing to say that it holds anything reads as an
+  /// empty one, and somebody re-enters what they already entered.
+  String? _detailsSummary(RecipeDraft draft) {
+    final List<String> has = <String>[
+      if (_prep.text.trim().isNotEmpty || _cook.text.trim().isNotEmpty) 'times',
+      if (_cuisine.text.trim().isNotEmpty) 'cuisine',
+      if (_tags.text.trim().isNotEmpty) 'tags',
+      if (_kind == RecipeKind.eatenOut) 'eaten out',
+      if (_notes.text.trim().isNotEmpty) 'notes',
+    ];
+    if (has.isEmpty) return null;
+    return has.join(', ');
   }
 
   void _rebuild(String _) => setState(() {});

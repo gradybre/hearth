@@ -311,6 +311,9 @@ void main() {
         RecipePhotoRow? chosenPhotoBefore;
         final String chosenUrl = 'fixture-household/$variationId/chosen.png';
         if (chooseOwnPhoto) {
+          // The photo sits behind the editor's one disclosure now (S14):
+          // essentials lead, and everything optional folds.
+          await openRecipeDetails(tester);
           final Finder addPhoto = find.text('Add a photo');
           await _backTo(tester, addPhoto);
           await _tapWithPhotoIo(tester, photos, addPhoto);
@@ -740,7 +743,7 @@ Future<HearthDatabase> _openVariation(
   if (date == null) {
     await tools.tab('Recipes');
     await tools.reach(find.text('Add'));
-    await tools.reach(find.text('Eat out'));
+    await tools.reach(find.text('Build what you ordered'));
   } else {
     await tools.tab('Plan');
     await tools.reach(find.byTooltip('Add to dinner'));

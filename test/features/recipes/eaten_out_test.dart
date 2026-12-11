@@ -41,6 +41,12 @@ void main() {
   Future<void> openRecipe(WidgetTester tester, String title) async {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
+    // The library opens on homemade (S22), so a restaurant order is one
+    // named tap away rather than in the list already.
+    if (find.text(title).evaluate().isEmpty) {
+      await tester.tap(find.byKey(const Key('recipe-scope-Restaurant orders')));
+      await pumpFrames(tester, frames: 12);
+    }
     await tester.tap(find.text(title));
     await pumpFrames(tester, frames: 12);
   }
@@ -49,31 +55,36 @@ void main() {
     WidgetTester tester,
   ) async {
     // Not a separate section and not hidden. A tab that quietly omitted a
-    // third of what you eat would be worse than useless.
+    // third of what you eat would be worse than useless — so the half it
+    // lives in is named on screen, in words, beside the half you are in.
     await pumpHearthApp(tester, recipes: <Recipe>[burritoBowl(), chilli()]);
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
 
-    expect(find.text('My usual bowl'), findsOneWidget);
     expect(find.text('Chilli'), findsOneWidget);
+    expect(
+      find.text('Restaurant orders'),
+      findsOneWidget,
+      reason: 'the other half is named here, not left to be found',
+    );
   });
 
-  testWidgets('and the filter narrows to it rather than hiding it', (
+  testWidgets('and it lives in the half of the library named for it', (
     WidgetTester tester,
   ) async {
+    // It was a filter chip two taps inside the Filters sheet, combining
+    // with the All / Favourites scope rather than replacing it. S22 made it
+    // a scope of its own: both halves are named above the list, so nothing
+    // is hidden and the list never has to be guessed at. See
+    // `library_scope_test.dart` for what that buys.
     await pumpHearthApp(tester, recipes: <Recipe>[burritoBowl(), chilli()]);
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
 
-    // Behind Filters with the other narrowings since the November 2026
-    // templates: the row above the list is All / Favourites, which is a
-    // scope, and "eaten out" is a filter that combines with it rather than
-    // a third scope that replaces it.
-    await tester.tap(find.textContaining(RegExp(r'^Filters')));
-    await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Eaten out'));
-    await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Done'));
+    expect(find.text('Chilli'), findsOneWidget);
+    expect(find.text('My usual bowl'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('recipe-scope-Restaurant orders')));
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('My usual bowl'), findsOneWidget);
@@ -124,12 +135,13 @@ void main() {
     final HearthDatabase db = await pumpHearthApp(tester);
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
 
     await tester.enterText(find.byType(TextField).first, 'My usual bowl');
     await pumpFrames(tester);
 
+    await openRecipeDetails(tester);
     final Finder toggle = find.byType(Switch);
     await tester.ensureVisible(toggle);
     await pumpFrames(tester);
@@ -189,18 +201,17 @@ void main() {
   }
 
   Future<void> markEatenOut(WidgetTester tester) async {
-    // `scrollUntilVisible`, not `ensureVisible`: the editor is a lazy
-    // ListView and the switch sits below the ingredient rows, so with a few
-    // lines typed it has not been built yet and there is no element to scroll
-    // to.
+    // Behind the disclosure since S14: a recipe you ate out is a fact about
+    // the recipe rather than part of writing one down.
+    await openRecipeDetails(tester);
     final Finder toggle = find.byType(Switch);
-    await tester.scrollUntilVisible(
-      toggle,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.ensureVisible(toggle);
     await pumpFrames(tester);
     await tester.tap(toggle);
+    await pumpFrames(tester, frames: 12);
+    // Back up to the ingredients, which is what the flip is *about* and
+    // which a lazy list has let go of while the details section was open.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
     await pumpFrames(tester, frames: 12);
   }
 
@@ -213,7 +224,7 @@ void main() {
     await pumpHearthApp(tester, foods: chipotleMenu());
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
 
     await typeIngredients(
@@ -240,7 +251,7 @@ void main() {
     await pumpHearthApp(tester, foods: chipotleMenu());
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
 
     await typeIngredients(tester, '4 oz chicken');
@@ -278,7 +289,7 @@ void main() {
     );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
     await tester.enterText(
       find.byWidgetPredicate(

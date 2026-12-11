@@ -52,7 +52,7 @@ void main() {
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Chopt'));
     await pumpFrames(tester, frames: 12);
@@ -305,7 +305,7 @@ void main() {
     await pumpHearthApp(tester, foods: longMenu());
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('Eat out'), findsWidgets);

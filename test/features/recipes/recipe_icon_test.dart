@@ -371,6 +371,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
+      // The sketch is behind the disclosure since S14: a picture is one of
+      // the things a recipe works perfectly well without, and it used to sit
+      // between the title and the ingredients.
+      await openRecipeDetails(tester);
     }
 
     Future<void> save(WidgetTester tester) async {
@@ -434,7 +438,7 @@ void main() {
       await pumpHearthApp(tester, recipeIcon: source);
       await tester.pumpAndSettle();
 
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester);
       await tester.enterText(find.byType(TextField).first, 'Pumpkin muffins');
       await pumpFrames(tester);
@@ -461,6 +465,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await openEditor(tester);
+      await tester.ensureVisible(find.text('Remove icon'));
+      await tester.pump();
       await tester.tap(find.text('Remove icon'));
       await tester.pumpAndSettle();
       await save(tester);
@@ -532,6 +538,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
+      // The sketch is behind the disclosure since S14: a picture is one of
+      // the things a recipe works perfectly well without, and it used to sit
+      // between the title and the ingredients.
+      await openRecipeDetails(tester);
     }
 
     testWidgets('a redraw that fails says so, because somebody is waiting', (
@@ -550,6 +560,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await openEditor(tester);
+      await tester.ensureVisible(find.text('Draw one now'));
+      await tester.pump();
       await tester.tap(find.text('Draw one now'));
       await tester.pumpAndSettle();
 
@@ -569,6 +581,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await openEditor(tester);
+      await tester.ensureVisible(find.text('Draw one now'));
+      await tester.pump();
       await tester.tap(find.text('Draw one now'));
       await tester.pumpAndSettle();
 

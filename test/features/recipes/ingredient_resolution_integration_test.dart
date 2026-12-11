@@ -55,6 +55,15 @@ Finder get _ingredientField => find.byWidgetPredicate(
 Finder get _foodName => find.widgetWithText(TextField, 'Greek yogurt');
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
+  // A lazy ListView has not built what is below the fold, so there is no
+  // element for `ensureVisible` to find — it has to be scrolled to first.
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.ensureVisible(finder);
   await tester.pump();
   await tester.tap(finder);
@@ -96,7 +105,7 @@ Future<HearthDatabase> _openEditor(
     labelReader: reader,
     photoPicker: FakeCamera(),
   );
-  await addRecipeVia(tester, 'Write a recipe');
+  await addRecipeVia(tester, 'Write or paste a recipe');
   await pumpFrames(tester, frames: 20);
   await tester.enterText(
     find.widgetWithText(TextField, 'Braised short ribs'),
