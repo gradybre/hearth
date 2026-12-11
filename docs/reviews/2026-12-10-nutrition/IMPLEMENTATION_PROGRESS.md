@@ -858,7 +858,29 @@ labels, the shopping row's context chain and cook-along's progress line.
   household six months in should never see it. Four is arbitrary and the
   dismissal is the real control.
 
-## Phase I — fit, acceptance and ship · in progress
+## Phase I — fit, acceptance and ship · done but for the device walk
+
+### The four requirements that came with the packet
+
+Checked against the rendered screens rather than against the code.
+
+1. **The compact meal headers are preserved.** `today.png`: meal name left,
+   `kcal / Protein / Carbs / Fat` columns alongside, Add right, and the
+   planned / logged / incomplete distinctions intact. The superseded
+   expanded mockups were not built.
+2. **One divider between adjacent meal sections, empty ones included.**
+   `today-first-use.png` shows the rule between an empty Preworkout and an
+   empty Breakfast, with the compact "Nothing yet" rows and Add actions
+   unchanged.
+3. **Font option 2 throughout.** Lora on every heading and title, Inter on
+   body, controls, labels and numbers, both bundled. Checked at 1×, 2× and
+   3× on 320 and 390, light and dark, and on desktop; one clipping defect
+   was found this way and fixed.
+4. **Multi-date Copy day, starting the calendar day after the source**,
+   with Move meal left alone — Phase D, and its regression tests sit
+   against exactly that distinction.
+
+
 
 ### The gate
 
@@ -957,9 +979,14 @@ reach at all, and both are named below rather than counted here.
 
 ### Remaining limitations across the whole packet
 
-- **The ` · ` sweep is unfinished.** Phase F counted 109 sites; F, G and H
-  closed the ones they were already editing. What is left is a change to
-  every screen and wants its own pass.
+- **The ` · ` sweep is unfinished: 100 sites left**, down from Phase F's
+  109. F, G, H and I closed the ones they were already editing. The
+  remainder is spread thin — seven in the log sheet, seven in menu import,
+  six each in match review and the food archive, five in the food editor,
+  and a long tail of ones and twos — which is why it wants its own pass
+  rather than a rider on somebody else's finding: it is a change to every
+  screen, and each one needs its own judgement about whether the facts are
+  one statement or several.
 - **Two migrations are local-only**: `20261210120000` and
   `20261211090000_pinned_foods.sql`. A dev push carries both. Prod is the
   phones and is not on this prompt's authority.
