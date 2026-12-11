@@ -931,6 +931,23 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
     and each is a ground that carries text, so each is held to AA. Adding one
     is Brendan's call, not a quiet addition.
 - **Typography:** a serif for recipe titles and headers (editorial, warm); a clean humanist sans for body and data.
+  *(Named December 2026, review finding N24.)* The pairing is **Lora** for
+  headings and food and recipe titles, **Inter** for body, controls, labels
+  and numbers — font option 2 of the December exploration, approved against
+  `docs/reviews/2026-12-10-nutrition/approved-font-option-2.png`. Both are
+  SIL OFL and both are **bundled**, roman and real italic, because the app
+  has to work in a kitchen and a shop with no network (§7.1); nothing is
+  fetched at runtime. It replaced Fraunces and Source Sans 3.
+  - Sizes are **painted sizes, not point sizes**. Lora's cap height is
+    Fraunces' (0.700 em) so no serif size moved. Inter's is 0.7275 against
+    Source Sans 3's 0.660, so every sans size was re-derived by that ratio —
+    body is 14.5, not 16 — and the ink on the page is unchanged. A test that
+    means "legible at arm's length across a counter" asserts the ink through
+    `HearthTypography.sansInk`, which is the only measure that survives the
+    next change of face.
+  - Tabular figures belong to the figures. Lora's `tnum` widens the space
+    glyph as well as the digits, so a mixed line draws through `FigureText`,
+    which puts the feature on the numbers alone.
 - **Texture & depth:** soft shadows, gentle rounding, subtle warmth — tactile rather than flat-clinical.
   *(Qualified November 2026.)* On the boards the depth is mostly an **edge and
   a rule**, not a shadow and a card. A raised surface is 1.03:1 from the page,
