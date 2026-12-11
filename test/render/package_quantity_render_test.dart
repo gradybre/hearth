@@ -10,6 +10,7 @@ import 'package:hearth/domain/shopping/shopping_line.dart';
 import 'package:hearth/domain/units/quantity.dart';
 import 'package:hearth/domain/units/unit.dart';
 
+import '../features/foods/editor_navigation.dart';
 import '../support/app_harness.dart';
 import '../support/package_fixtures.dart';
 import 'gallery.dart';
@@ -31,6 +32,36 @@ class _Photos implements PhotoPicker {
   );
   @override
   Future<List<PickedPhoto>> pickMultiple({int max = 10}) async => [];
+}
+
+/// Opens S07's "Package & nutrition" from wherever the editor has landed.
+///
+/// S06 moved the package fields off the editor and onto the "Serving &
+/// package" screen a tap away, so the old path here -- scroll the editor
+/// until the words appear -- was scrolling a screen that no longer holds
+/// them, for thirty tries, and then failing on an empty finder.
+Future<void> openPackageSection(WidgetTester tester) async {
+  await openServingAndPackage(tester);
+  final Finder target = find.text('Package & nutrition');
+  final Finder own = find.descendant(
+    of: find.byKey(const Key('serving-package-scroll')),
+    matching: find.byType(Scrollable),
+  );
+  // The editor's own scroll view is still mounted under the pushed route and
+  // comes first in the tree, so `.first` scrolls the wrong one -- silently.
+  final Finder list = own.evaluate().isNotEmpty
+      ? own.first
+      : find.byType(Scrollable).first;
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      250,
+      scrollable: list,
+      maxScrolls: 30,
+    );
+  }
+  await tester.ensureVisible(target);
+  await pumpFrames(tester);
 }
 
 void main() {
@@ -58,14 +89,11 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.text('Frozen corn'));
       await pumpFrames(tester);
-      await tester.scrollUntilVisible(
-        find.text('Package & nutrition'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-        maxScrolls: 30,
-      );
-      await tester.ensureVisible(find.text('Package & nutrition'));
-      await pumpFrames(tester);
+      // S23 put a portion-first detail screen between the library and the
+      // editor, so the library no longer lands on fields at all.
+      await tester.tap(find.text('Edit food'));
+      await pumpFrames(tester, frames: 12);
+      await openPackageSection(tester);
       expect(tester.takeException(), isNull);
       await writeScene(tester, scene);
       await tester.scrollUntilVisible(
@@ -120,14 +148,7 @@ void main() {
       await writeScene(tester, Scene(name: '${scene.name}-selected'));
       await tester.tap(find.text('Read photos'));
       await pumpFrames(tester);
-      await tester.scrollUntilVisible(
-        find.text('Package & nutrition'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-        maxScrolls: 30,
-      );
-      await tester.ensureVisible(find.text('Package & nutrition'));
-      await pumpFrames(tester);
+      await openPackageSection(tester);
       await writeScene(tester, Scene(name: '${scene.name}-review'));
     }, skip: !renderingGallery);
   }
@@ -228,14 +249,7 @@ void main() {
     await tester.ensureVisible(find.text('Read photos'));
     await tester.tap(find.text('Read photos'));
     await pumpFrames(tester);
-    await tester.scrollUntilVisible(
-      find.text('Package & nutrition'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 30,
-    );
-    await tester.ensureVisible(find.text('Package & nutrition'));
-    await pumpFrames(tester);
+    await openPackageSection(tester);
     expect(find.text('Package servings in use.'), findsNothing);
     await writeScene(tester, const Scene(name: 'package-partial-review'));
   }, skip: !renderingGallery);

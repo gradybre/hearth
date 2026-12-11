@@ -10,6 +10,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../support/app_harness.dart';
 import '../support/fixtures.dart';
+import '../support/swept_surfaces.dart';
 import 'gallery.dart';
 
 /// Phase 4's restaurant stages, as pictures.
@@ -231,6 +232,11 @@ void main() {
         find.byKey(const Key('recipe-scope-Restaurant orders')),
       );
 
+      // Brought into frame rather than assumed: the library's own heading
+      // is shorter now that a screen title stops growing at 1.6x, so the
+      // scope chip no longer scrolls the groups up behind it.
+      await SweepTools(tester)
+          .bring(find.byKey(const Key('orders-at-Freddys')));
       expect(find.byKey(const Key('orders-at-Freddys')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await writeScene(tester, scene);

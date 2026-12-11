@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../features/foods/editor_navigation.dart';
 import '../support/app_harness.dart';
 import '../support/walmart_fixtures.dart';
 import 'gallery.dart';
@@ -53,7 +54,11 @@ void main() {
       await t.tap(find.text('Enter it by hand'));
       await pumpFrames(t);
       final field = find.widgetWithText(TextField, 'walmart.com/ip/…/10450479');
-      await reach(t, field);
+      // S06 folded everything a food works without -- the Walmart link
+      // included -- behind one disclosure, so the field is in the tree and
+      // collapsed to no height. Scrolling to a widget with no height scrolls
+      // nowhere, which reads as a field that is simply not there.
+      await revealPreference(t, field);
       await t.enterText(field, '98765432');
       await reach(t, find.text('Read link from screenshot'));
       await t.tap(find.text('Read link from screenshot'));

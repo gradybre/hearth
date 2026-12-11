@@ -1716,21 +1716,31 @@ const List<Scene> scenes = <Scene>[
     target: LaunchTarget.today,
     taps: <String>['Add to lunch', 'Peanut butter, smooth'],
   ),
-  // The eat-out builder, in the four states a redesign has to answer for. All
-  // four carry [choptMenu], because the complaint the redesign is about is a
-  // property of a long menu and invisible on a short one.
+  // The restaurant flow, in the four states the redesign had to answer for.
+  // All four carry [choptMenu], because the complaint the redesign is about
+  // is a property of a long menu and invisible on a short one — and these
+  // keep the same names as the review's baseline PNGs so the pair can be
+  // held up side by side.
   //
-  // Reached by pressing what a person presses — Recipes, Add recipe, Eat out —
-  // because `/recipe/eat-out` is a pushed route and no launch target opens it.
+  // Reached by pressing what a person presses — Recipes, Add, Build what you
+  // ordered — because `/recipe/eat-out` is a pushed route and no launch
+  // target opens it. The stage names changed with the flow: "Eat out" is now
+  // "Build what you ordered", and a chain's items are a stage of their own
+  // rather than every chain's items at once (S17/S18).
   Scene(
     name: 'eat-out-restaurants',
     longMenu: true,
-    taps: <String>['Recipes', 'Add', 'Eat out'],
+    taps: <String>['Recipes', 'Add', 'Build what you ordered'],
   ),
   Scene(
     name: 'eat-out-menu',
     longMenu: true,
-    taps: <String>['Recipes', 'Add', 'Eat out', 'Chopt Creative Salad Co.'],
+    taps: <String>[
+      'Recipes',
+      'Add',
+      'Build what you ordered',
+      'Chopt Creative Salad Co.',
+    ],
   ),
   // A salad and two things on it, which is what somebody actually orders —
   // and it takes three taps spread over thirty-six rows to say so.
@@ -1752,8 +1762,11 @@ const List<Scene> scenes = <Scene>[
     taps: <String>[
       'Recipes',
       'Add',
-      'Eat out',
+      'Build what you ordered',
       'Chopt Creative Salad Co.',
+      // The builder is a deliberate second route off the item stage now,
+      // rather than the only thing a chain's menu can do.
+      'Build an order with several items',
       'Kale Caesar',
       'Guacamole',
       'Tortilla chips',
@@ -1823,6 +1836,11 @@ const List<Scene> scenes = <Scene>[
     longMenu: true,
     size: Size(320, 640),
     textScale: 2.0,
-    taps: <String>['Recipes', 'Add', 'Eat out', 'Chopt Creative Salad Co.'],
+    taps: <String>[
+      'Recipes',
+      'Add',
+      'Build what you ordered',
+      'Chopt Creative Salad Co.',
+    ],
   ),
 ];
