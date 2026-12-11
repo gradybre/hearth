@@ -380,8 +380,13 @@ class _CookAlongScreenState extends ConsumerState<CookAlongScreen> {
     final NavigatorState navigator = Navigator.of(context);
     final bool? log = await showModalBottomSheet<bool>(
       context: context,
+      // Scrollable, not a fixed Column. At 3x text on a 320-point phone
+      // the Column overflowed by 446 pixels and put "Not now" off the
+      // bottom — a sheet offering a choice has to show both halves of it,
+      // and no fixed height can promise that at every text size.
+      isScrollControlled: true,
       builder: (BuildContext sheet) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(HearthSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,

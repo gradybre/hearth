@@ -43,6 +43,7 @@ Future<(FakeScreenKeeper, FakeTimerAlerts)> pumpCookAlong(
   bool showAllSteps = false,
   StoredCookProgress? saved,
   Size? size,
+  double textScale = 1,
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
@@ -64,9 +65,19 @@ Future<(FakeScreenKeeper, FakeTimerAlerts)> pumpCookAlong(
           () => FakeCookStepView(showAllSteps),
         ),
       ],
-      child: MaterialApp(
-        theme: HearthTheme.light(),
-        home: CookAlongScreen(recipe: recipe ?? aCookableRecipe()),
+      // **Above MaterialApp**, not around `home`. A modal sheet is a route,
+      // built from the Navigator's context, so a MediaQuery inside `home`
+      // never reaches it: the first version of this scaled the screen and
+      // left every sheet at 1x, and the test that wanted a sheet overflow
+      // passed without ever seeing one. `fromView` keeps the size
+      // `tester.view` was just given.
+      child: MediaQuery(
+        data: MediaQueryData.fromView(tester.view)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: MaterialApp(
+          theme: HearthTheme.light(),
+          home: CookAlongScreen(recipe: recipe ?? aCookableRecipe()),
+        ),
       ),
     ),
   );
@@ -971,6 +982,29 @@ void main() {
 
       expect(find.text('Finished cooking'), findsNothing);
       expect(find.text('Finish'), findsNothing, reason: 'the screen is gone');
+    });
+
+    testWidgets('and the offer fits a small phone at 3× text', (
+      WidgetTester tester,
+    ) async {
+      // My own sheet overflowed by 446 pixels here, which put "Not now"
+      // off the bottom: a sheet offering a choice has to show both halves
+      // of it, and a fixed Column cannot promise that at any text size.
+      await pumpCookAlong(tester, size: const Size(320, 568), textScale: 3);
+      await tester.tap(find.text('Finish'));
+      await pumpFrames(tester, frames: 14);
+
+      expect(tester.takeException(), isNull);
+      final Finder notNow = find.byKey(
+        const ValueKey<String>('cook-log-not-now'),
+      );
+      await tester.ensureVisible(notNow);
+      await pumpFrames(tester);
+      expect(notNow.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('cook-log-portion')).hitTestable(),
+        findsOneWidget,
+      );
     });
   });
 }

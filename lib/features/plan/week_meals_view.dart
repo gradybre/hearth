@@ -524,7 +524,9 @@ class _Meal extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  'Full recipe · ${writeAmount(recipe!.servings)} '
+                  // One statement, not two joined by a dot: the yield is
+                  // what "the full recipe" means here.
+                  'The full recipe, ${writeAmount(recipe!.servings)} '
                   '${recipe!.servings == 1 ? 'serving' : 'servings'}',
                   style: context.text.metadata.copyWith(
                     color: context.colors.textMuted,

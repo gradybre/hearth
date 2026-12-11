@@ -1984,7 +1984,11 @@ class _EntryRow extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            'Full recipe · ${_portion(recipe!.servings)}',
+                            // "The full recipe, 6 servings" — the yield is
+                            // what "full recipe" *means* here, so it reads
+                            // as one statement rather than two items the
+                            // dot joined.
+                            'The full recipe, ${_portion(recipe!.servings)}',
                             style: text.metadata.copyWith(
                               color: colors.textMuted,
                             ),

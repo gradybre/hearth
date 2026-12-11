@@ -816,6 +816,15 @@ replaced it shrink-wraps, and the artefact went with it. There are two
 tests there now: the all-steps header is centred, and the step card's is
 left-aligned, which is what `_Progress` has always documented.
 
+**The finish sheet I added overflowed by 446 pixels**, at 3× text on a
+320-point phone, putting "Not now" off the bottom — a sheet offering a
+choice showing one half of it. The full suite found it, through the meal
+actions test, not the cook-along suite that owns the screen: my own
+harness put the text scale around `home`, and a modal sheet is a route
+built from the Navigator's context, so every sheet in every cook-along test
+had been rendering at 1× whatever the test asked for. The scale is above
+`MaterialApp` now and the sheet scrolls.
+
 Three test-mechanics facts worth keeping: an open popup menu's barrier
 covers the app bar, so a test that opens the menu and then taps a bar
 button dismisses the menu instead of acting; a popup dismisses over several

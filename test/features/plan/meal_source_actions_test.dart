@@ -232,7 +232,7 @@ void main() {
     final Recipe original = _recipe();
     final HearthDatabase db = await _day(tester, recipe: original);
     final List<MealPlanEntryRow> before = await _stored(db);
-    expect(find.text('Full recipe · 6 servings'), findsOneWidget);
+    expect(find.text('The full recipe, 6 servings'), findsOneWidget);
 
     await _tap(tester, find.byKey(_cook));
 
@@ -244,7 +244,11 @@ void main() {
     expect(cook.recipe.allIngredients.single.quantity!.canonicalAmount, 600);
     expect(find.text('Simmer the oats gently until creamy.'), findsWidgets);
     expect(await _stored(db), before);
-    await _tap(tester, find.byTooltip('Finish cooking'));
+    // "Finish" carries a word now (review N18), and it offers a portion
+    // on the way out. Declining writes nothing, which is the assertion
+    // below and the whole point of the offer being an offer.
+    await _tap(tester, find.text('Finish'));
+    await _tap(tester, find.byKey(const ValueKey<String>('cook-log-not-now')));
     expect(await _stored(db), before);
     expect(find.byKey(_open), findsOneWidget);
     expect(find.byTooltip('Log Warm breakfast oats'), findsOneWidget);
@@ -401,7 +405,8 @@ void main() {
     await pumpFrames(tester, frames: 12);
     expect(find.byType(CookAlongScreen), findsOneWidget);
     expect(await _stored(db), before);
-    await _tap(tester, find.byTooltip('Finish cooking'));
+    await _tap(tester, find.text('Finish'));
+    await _tap(tester, find.byKey(const ValueKey<String>('cook-log-not-now')));
 
     await _tabTo(tester, find.byKey(_log));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -436,7 +441,11 @@ void main() {
         await _back(tester);
         await _tap(tester, find.byKey(_cook));
         expect(find.byType(CookAlongScreen), findsOneWidget);
-        await _tap(tester, find.byTooltip('Finish cooking'));
+        await _tap(tester, find.text('Finish'));
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('cook-log-not-now')),
+        );
         expect(await _stored(db), before);
 
         await _tap(tester, find.byTooltip('Edit Warm breakfast oats'));
