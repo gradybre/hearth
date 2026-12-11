@@ -465,10 +465,10 @@ void main() {
     await _open(tester, session);
     await tester.enterText(_field('kcal'), 'NaN');
     await _tap(tester, 'Save targets');
-    expect(
-      find.textContaining('Enter a number of zero or more'),
-      findsOneWidget,
-    );
+    // Since review N07 the refusal names the field rather than restating
+    // the rule for all seven of them, and it is drawn above the fields
+    // instead of under them.
+    expect(find.textContaining('kcal needs a number'), findsWidgets);
     expect(await session.repository.targetsFor(_week), isNull);
     await _reach(tester, _field('kcal'));
     expect(tester.widget<TextField>(_field('kcal')).controller!.text, 'NaN');

@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/error_summary.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/planning/day_format.dart';
 import '../../domain/planning/day_progress.dart';
@@ -108,6 +109,19 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
   bool _saving = false;
   String? _error;
 
+  /// What a refused save objected to, and where (review N07).
+  ///
+  /// It used to be one sentence — "Enter a number of zero or more for each
+  /// target" — drawn below the fields, which on a phone is below the fold.
+  /// Pressing Save appeared to do nothing, and finding the offending field
+  /// was the reader's job. [FormErrorSummary] is the app's existing answer
+  /// to exactly that (F01); this is the third form to use it.
+  List<FormProblem> _problems = <FormProblem>[];
+
+  final Map<String, FocusNode> _focus = <String, FocusNode>{};
+
+  FocusNode _focusFor(String label) => _focus.putIfAbsent(label, FocusNode.new);
+
   List<TextEditingController> get _controllers => <TextEditingController>[
     _kcal,
     _protein,
@@ -144,6 +158,9 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
 
   @override
   void dispose() {
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     for (final TextEditingController controller in _controllers) {
       controller.dispose();
     }
@@ -216,21 +233,57 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
     return _initial != null;
   }
 
+  /// The fields, paired with what they are called on screen.
+  ///
+  /// The same order and the same labels the sheet draws them in, so a
+  /// problem can name the field rather than the position.
+  List<(TextEditingController, String)> get _labelled =>
+      <(TextEditingController, String)>[
+        (_kcal, 'kcal'),
+        (_protein, 'Protein'),
+        (_carbs, 'Carbs'),
+        (_fat, 'Fat'),
+        (_fiber, 'Fiber g'),
+        (_sodium, 'Sodium mg'),
+        (_cholesterol, 'Chol. mg'),
+      ];
+
+  /// Every field that cannot be saved, in the order they are read.
+  ///
+  /// A blank optional nutrient is not one of them: blank means the Daily
+  /// Value, which is documented behaviour and must not become an error.
+  List<FormProblem> _validate() => <FormProblem>[
+    for (final (TextEditingController controller, String label) in _labelled)
+      if (controller.text.trim().isNotEmpty)
+        if (double.tryParse(controller.text.trim()) case final double? value
+            when value == null || !value.isFinite || value < 0)
+          FormProblem(
+            // NaN and infinity parse: `double.tryParse('NaN')` returns a
+            // double, not null. They are not numbers anybody can be asked
+            // to eat, so they read as the same mistake as a word.
+            message: value == null || !value.isFinite
+                ? '$label needs a number. Leave an optional nutrient blank '
+                      'to use its Daily Value.'
+                : '$label must be zero or more.',
+            fieldLabel: label,
+            goTo: () => _focusFor(label).requestFocus(),
+          ),
+  ];
+
   Future<void> _save() async {
     if (!_canWrite(ongoing: _useOngoing)) return;
-    for (final TextEditingController controller in _controllers) {
-      final String text = controller.text.trim();
-      if (text.isEmpty) continue;
-      final double? value = double.tryParse(text);
-      if (value == null || !value.isFinite || value < 0) {
-        setState(
-          () => _error =
-              'Enter a number of zero or more for each '
-              'target. Optional nutrients can be left blank.',
-        );
-        return;
-      }
+    final List<FormProblem> problems = _validate();
+    if (problems.isNotEmpty) {
+      setState(() {
+        _problems = problems;
+        _error = null;
+      });
+      // The first blocking field takes focus, which is also what scrolls it
+      // into view. Working down from there is the reader's own order.
+      problems.first.goTo();
+      return;
     }
+    setState(() => _problems = <FormProblem>[]);
     final MacroTargets targets = _enteredTargets();
     await _write(
       () => _useOngoing
@@ -326,6 +379,13 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
                   const Center(child: CircularProgressIndicator()),
               ],
               if (_initial != null && sameAccount) ...<Widget>[
+                // Above the fields, which is the only place an explanation
+                // of a refused save can be read — the old one sat under
+                // them, below the fold on a phone (review N07, defect F01).
+                if (_problems.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.lg),
+                  FormErrorSummary(problems: _problems),
+                ],
                 const SizedBox(height: HearthSpacing.lg),
                 if (_openedOnCurrentWeek && !_hasOngoing)
                   CheckboxListTile(
@@ -482,8 +542,12 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
               child: _TargetField(
                 controller: controller,
                 label: label,
+                focusNode: _focusFor(label),
                 enabled: editable,
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: (_) => setState(() {
+                  _error = null;
+                  _problems = <FormProblem>[];
+                }),
               ),
             ),
         ],
@@ -496,12 +560,14 @@ class _TargetField extends StatelessWidget {
   const _TargetField({
     required this.controller,
     required this.label,
+    required this.focusNode,
     required this.enabled,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final String label;
+  final FocusNode focusNode;
   final bool enabled;
   final ValueChanged<String> onChanged;
 
@@ -523,6 +589,7 @@ class _TargetField extends StatelessWidget {
         child: TextField(
           key: ValueKey<String>('target-$label'),
           controller: controller,
+          focusNode: focusNode,
           enabled: enabled,
           onChanged: onChanged,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
