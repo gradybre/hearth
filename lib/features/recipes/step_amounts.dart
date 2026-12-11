@@ -74,7 +74,7 @@ class StepAmounts extends StatelessWidget {
   /// Kept as one named constant so that adjustment is a one-line change.
   /// Accessibility text scaling is not capped by this value — it is an
   /// ordinary `fontSize` on a `Text` widget under the ambient `MediaQuery`.
-  static const double _cookingIngredientFontSize = 22;
+  static const double _cookingIngredientFontSize = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +161,7 @@ class StepAmounts extends StatelessWidget {
             Text(
               'For this step',
               style: context.text.label.copyWith(
-                fontSize: 18,
+                fontSize: 16.5,
                 color: colors.textPrimary,
               ),
             ),

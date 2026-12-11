@@ -92,7 +92,7 @@ class ScaleControl extends StatelessWidget {
                   child: Text(
                     _servings(targetServings),
                     textAlign: TextAlign.center,
-                    style: context.text.ingredient.copyWith(fontSize: 20),
+                    style: context.text.ingredient.copyWith(fontSize: 18),
                   ),
                 ),
                 _Step(

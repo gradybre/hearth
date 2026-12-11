@@ -993,7 +993,7 @@ class _MacroRow extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         value.round().toString(),
-                        style: context.text.ingredient.copyWith(fontSize: 22),
+                        style: context.text.ingredient.copyWith(fontSize: 20),
                       ),
                       Text(
                         target == null ? label : '$label of ${target.round()}',

@@ -591,7 +591,7 @@ class _Progress extends StatelessWidget {
         textAlign: TextAlign.left,
         style: context.text.metadata.copyWith(
           color: colors.textMuted,
-          fontSize: 17,
+          fontSize: 15.5,
         ),
       );
     }
@@ -770,7 +770,7 @@ class _StepListRow extends StatelessWidget {
                           Text(
                             '${step.stepNumber}.  ${step.text}',
                             style: context.text.ingredient.copyWith(
-                              fontSize: 17,
+                              fontSize: 15.5,
                               height: 1.35,
                               color: isChecked
                                   ? colors.textMuted
@@ -919,7 +919,7 @@ class _StepCard extends StatelessWidget {
             // counter (spec §6.1). All paragraphs share one size,
             // weight and colour; the split is visual only.
             style: context.text.body.copyWith(
-              fontSize: 24,
+              fontSize: 21.75,
               height: 1.4,
               color: textColor,
             ),
@@ -1090,7 +1090,7 @@ class _BigButton extends StatelessWidget {
                       textAlign: TextAlign.center,
                       softWrap: true,
                       style: context.text.label.copyWith(
-                        fontSize: 18,
+                        fontSize: 16.5,
                         color: filled ? colors.onAccent : colors.textPrimary,
                       ),
                     ),
@@ -1176,7 +1176,7 @@ class _NavButton extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: context.text.label.copyWith(fontSize: 17),
+            style: context.text.label.copyWith(fontSize: 15.5),
           ),
         ],
       ),
@@ -1482,7 +1482,7 @@ class _IngredientCheckRow extends StatelessWidget {
       if (ingredient.isOptional) 'optional',
     ].join(' · ');
     final TextStyle ingredientStyle = context.text.ingredient.copyWith(
-      fontSize: 22,
+      fontSize: 20,
       height: 1.4,
       color: checked ? colors.textSecondary : colors.textPrimary,
     );
@@ -1619,7 +1619,7 @@ class _RunningTimerLabel extends StatelessWidget {
                       : '${countdown(timer.remainingAt(now))} left',
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: context.text.label.copyWith(fontSize: 18),
+                  style: context.text.label.copyWith(fontSize: 16.5),
                 ),
               ),
             ],

@@ -37,7 +37,7 @@ class MacroStatsRow extends StatelessWidget {
               children: <Widget>[
                 Text(
                   value.round().toString(),
-                  style: text.ingredient.copyWith(fontSize: 20),
+                  style: text.ingredient.copyWith(fontSize: 18),
                 ),
                 Text(
                   label,
