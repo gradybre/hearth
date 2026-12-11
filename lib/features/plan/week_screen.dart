@@ -9,6 +9,8 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
+import '../../app/widgets/undo_snackbar.dart';
+import '../../data/repositories/plan_repository.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
@@ -863,28 +865,32 @@ class _WeekHeader extends ConsumerWidget {
     final WeekTemplate? template = await showApplyTemplateSheet(context);
     if (template == null || !context.mounted) return;
 
-    final int added = await ref
-        .read(planRepositoryProvider)
-        .applyTemplate(
-          template: template,
-          anchor: ref.read(selectedDateProvider),
-        );
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    final List<MealPlanEntry> added = await repository.applyTemplate(
+      template: template,
+      anchor: ref.read(selectedDateProvider),
+    );
     if (!context.mounted) return;
 
     ref.invalidate(dayEntriesProvider);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          // Says how many it added rather than "done": applying is additive, so
-          // the count is how you tell it landed on a week that already had
-          // things on it.
-          content: Text(
-            'Added $added ${added == 1 ? 'meal' : 'meals'} '
-            'from "${template.name}".',
-          ),
-        ),
-      );
+    final int count = added.length;
+    // Says how many it added rather than "done": applying is additive, so the
+    // count is how you tell it landed on a week that already had things on
+    // it — and the Undo takes back those meals and only those, for a week
+    // that is seven days of navigation to unpick by hand (review N05).
+    showUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      message:
+          'Added $count ${count == 1 ? 'meal' : 'meals'} '
+          'from "${template.name}".',
+      stackedAction: true,
+      onUndo: () async {
+        for (final MealPlanEntry entry in added) {
+          await repository.removeEntry(entry.id);
+        }
+        ref.invalidate(dayEntriesProvider);
+      },
+    );
   }
 }
 

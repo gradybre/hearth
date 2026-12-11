@@ -13,6 +13,7 @@ import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../app/widgets/undo_snackbar.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/format/figure_format.dart';
 import '../../domain/models/food.dart';
@@ -248,21 +249,39 @@ class _DayHeader extends ConsumerWidget {
     );
     if (targets == null || targets.isEmpty) return;
 
-    final int copied = await ref
-        .read(planRepositoryProvider)
-        .copyDay(from: from, to: targets);
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    final List<MealPlanEntry> copied = await repository.copyDay(
+      from: from,
+      to: targets,
+    );
     ref.invalidate(dayEntriesProvider);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          copied == 0
-              ? 'Nothing on this day to copy.'
-              : 'Copied $copied ${copied == 1 ? 'item' : 'items'} to '
-                    '${targets.length} ${targets.length == 1 ? 'day' : 'days'}.',
-        ),
-      ),
+    if (copied.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nothing on this day to copy.')),
+      );
+      return;
+    }
+
+    // Undo of this operation, not of those days. A copy can land on four
+    // days at once, and putting them back by hand is four navigations and
+    // however many swipes — while the entries the destination already had
+    // must survive it untouched (review N05).
+    final int days = targets.length;
+    showUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      message:
+          'Copied ${copied.length} '
+          '${copied.length == 1 ? 'item' : 'items'} to '
+          '$days ${days == 1 ? 'day' : 'days'}.',
+      stackedAction: true,
+      onUndo: () async {
+        for (final MealPlanEntry entry in copied) {
+          await repository.removeEntry(entry.id);
+        }
+        ref.invalidate(dayEntriesProvider);
+      },
     );
   }
 }

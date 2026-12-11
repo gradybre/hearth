@@ -99,6 +99,20 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
   final Set<DateTime> _selected = <DateTime>{};
   late MealSlot _slot = widget.slot ?? MealSlot.breakfast;
 
+  /// Whether the action has been taken once already (review N05).
+  ///
+  /// The button pops the sheet, and a second press landing in the same frame
+  /// pops the screen underneath it. Four surfaces share this sheet — copy
+  /// day, meal prep, move meal, plan again — so the guard belongs here
+  /// rather than four times over in their callers.
+  bool _submitted = false;
+
+  void _confirm(Object result) {
+    if (_submitted) return;
+    setState(() => _submitted = true);
+    Navigator.of(context).pop(result);
+  }
+
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
@@ -218,9 +232,9 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
                       child: const Text('Cancel'),
                     ),
                     FilledButton(
-                      onPressed: _selected.isEmpty
+                      onPressed: _selected.isEmpty || _submitted
                           ? null
-                          : () => Navigator.of(context).pop(
+                          : () => _confirm(
                               widget.single
                                   ? MealDestination(
                                       date: _selected.single,
