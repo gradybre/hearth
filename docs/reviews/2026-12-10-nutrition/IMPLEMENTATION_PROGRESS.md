@@ -858,4 +858,76 @@ labels, the shopping row's context chain and cook-along's progress line.
   household six months in should never see it. Four is arbitrary and the
   dismissal is the real control.
 
-## Phase I — fit, acceptance and ship · not started
+## Phase I — fit, acceptance and ship · in progress
+
+### The gate
+
+`dart format`, `flutter analyze` clean, the full suite with the JSON
+reporter, then `dart run tool/check_suite_coverage.dart` — which is the
+only thing that proves the local run was not silently partial, and the
+reason a green `flutter test` on this machine is evidence about part of the
+suite rather than about the suite.
+
+### The pictures
+
+The render gallery writes to
+`docs/reviews/2026-12-10-nutrition/implemented/` with `HEARTH_RENDER=1`
+and `HEARTH_RENDER_DIR` pointing there. **They are not committed.** One
+pass is 56 MB of PNG, against about 1 MB for the packet's own reference
+images, and `.gitignore` already carries a note about a `git add -A` that
+committed the gallery's run report by accident. The pictures stay on disk
+to be looked at; anything worth keeping gets chosen and added by name,
+which is Brendan's call rather than mine.
+
+**Forty-one tests across seven files held finders this packet invalidated**,
+and none of them were in the suites that own the screens. N18's labelled
+controls accounted for most: `byTooltip('Ingredients')`,
+`byTooltip('Start over')`, `byTooltip('All steps')` and
+`byTooltip('Finish cooking')` were each read by a test in another feature's
+file, and one read Start over's disabled state off an `IconButton` that is
+now a menu entry. N18's progress line accounted for eight more, which
+asserted `'Step 2 of 2  ·  1 done'` as one string where there are now two.
+
+Two were not finders at all. `compact_day_summary_test` collapsed the
+nutrition card and then looked for a control the shortened list no longer
+built under an unmoved scroll position — the mirror of a trap whose comment
+is already in that file, three lines above, about the expansion. And the
+`'Full recipe · 6 servings'` sites were two more of the dot chain.
+
+Two render tests held strings this packet changed, and both were found by
+running the gallery rather than by reading: the receipt's
+`'Serving basis: 1 can · 400 kcal'`, which N14 split into two lines, and
+cook-along's `byTooltip('Finish cooking')`, which N18 gave a word to. The
+second now photographs the finish offer on its way past, which is a
+picture the packet asks for and nothing else was taking.
+
+### Still Brendan's to check
+
+- **The simulator wants one sign-in I cannot perform.** Everything behind
+  it is unverified by me on a device.
+- **Physical-camera label reading**, which is the cheddar flow's real
+  input and cannot be exercised from a test.
+- **Two-device sync**, including N17's stopped state against a phone that
+  genuinely cannot reach the server.
+- **Native VoiceOver.** Semantics labels are asserted throughout; what
+  VoiceOver actually says in order is not the same claim.
+- **Nothing is pushed.** No CI has run on this branch, no dev push has
+  happened, and `/ship` has not been invoked — all three are his word, not
+  mine.
+
+### Remaining limitations across the whole packet
+
+- **The ` · ` sweep is unfinished.** Phase F counted 109 sites; F, G and H
+  closed the ones they were already editing. What is left is a change to
+  every screen and wants its own pass.
+- **Two migrations are local-only**: `20261210120000` and
+  `20261211090000_pinned_foods.sql`. A dev push carries both. Prod is the
+  phones and is not on this prompt's authority.
+- **"Today, Monday 8 December" keeps its comma**, in `day_screen.dart` and
+  `recipe_plan_sheet.dart`. My reading is that the brief's rule targets
+  chains of unlike facts, and a relative day in apposition with its date is
+  one fact said twice. One line in two files if he disagrees.
+- **"Choose other dates" uses Material's calendar.** Whether it should get
+  a bespoke Hearth one was raised in Phase D and never answered.
+- **N16's Walmart explanation is untouched** — it belongs to the export
+  review sheet, whose wording this packet did not read.

@@ -974,7 +974,9 @@ final List<_Destination> _destinations = <_Destination>[
       await tools.reach(find.text(_recipeTitle));
       await tools.reach(find.widgetWithText(FilledButton, 'Start cooking'));
     },
-    arrived: find.byTooltip('Finish cooking'),
+    // Finish carries a word now (review N18) and never folds away: the
+    // one action on this screen that must not be a tap behind a menu.
+    arrived: find.byKey(const ValueKey<String>('cook-finish')),
   ),
   _Destination(
     name: 'the week',

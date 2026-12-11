@@ -244,7 +244,8 @@ void main() {
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
     });
 
     testWidgets(
@@ -299,7 +300,8 @@ void main() {
     await tester.ensureVisible(find.text('Mark done'));
     await tester.tap(find.text('Mark done'));
     await tester.pump();
-    expect(find.text('Step 2 of 3  ·  1 done'), findsOneWidget);
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(find.text('1 done'), findsOneWidget);
     expect(find.text('1 tsp garlic'), findsOneWidget);
     expect(find.text('Start 2 min timer'), findsOneWidget);
     expect(find.text('Serve.'), findsNothing);

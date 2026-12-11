@@ -235,7 +235,12 @@ void main() {
       expect(cook.recipe, same(recipe));
       expect(cook.recipe.servings, 6);
       expect(before.single.servings, 0.5);
-      await SweepTools(tester).reach(find.byTooltip('Finish cooking'));
+      // Finishing offers a portion now (review N18); declining is what
+      // keeps this assertion about a plan nothing wrote to.
+      await SweepTools(tester)
+          .reach(find.byKey(const ValueKey<String>('cook-finish')));
+      await SweepTools(tester)
+          .reach(find.byKey(const ValueKey<String>('cook-log-not-now')));
       expect(await db.select(db.mealPlanEntries).get(), before);
     },
   );

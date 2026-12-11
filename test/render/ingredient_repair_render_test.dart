@@ -75,7 +75,10 @@ void main() {
         "Read the packet's label",
         'Match a different food',
         'Scan the packet instead',
-        'Unmatch this line',
+        // N20 split one unmatch into two actions: removing the line's
+        // match, and forgetting the household rule it taught. This sheet
+        // offers the first.
+        'Remove from this recipe',
         "Nothing to match — it's a seasoning",
       ];
       for (var index = 0; index < choices.length; index++) {

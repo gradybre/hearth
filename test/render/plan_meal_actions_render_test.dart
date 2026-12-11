@@ -124,7 +124,15 @@ void main() {
             tester,
             Scene(name: '${scene.name}-full-recipe-cook'),
           );
-          await tester.tap(find.byTooltip('Finish cooking'));
+          // "Finish" carries a word now, and offers a portion on the way
+          // out (review N18). The picture is worth taking, and declining
+          // is what keeps the assertions below about an unlogged plan.
+          await tester.tap(find.text('Finish'));
+          await pumpFrames(tester, frames: 12);
+          await writeScene(tester, Scene(name: '${scene.name}-finish-offer'));
+          await tester.tap(
+            find.byKey(const ValueKey<String>('cook-log-not-now')),
+          );
           await pumpFrames(tester, frames: 10);
         }
         final MealPlanEntryRow saved =
