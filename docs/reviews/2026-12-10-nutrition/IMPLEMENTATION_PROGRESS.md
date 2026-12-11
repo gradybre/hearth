@@ -89,7 +89,61 @@ landmark that sat below the fold.
 - Two things only Brendan can check: the faces on the phones' own screens, and
   VoiceOver reading the re-derived sizes.
 
-## Phase B — Today: dividers, summaries, Diary (N23, N22, N09) · not started
+## Phase B — the diary: dividers, summaries, Diary (N23, N22, N09) · done
+
+**N23 — one line between every pair of meals.** The day drew no section
+divider at all; what read as one was each entry row's own bottom border, so a
+meal with food in it ended in a rule and an empty meal ended in nothing. Empty
+Breakfast ran straight into Lunch. Each section now closes with the same
+token, thickness and width as those row borders, the last row in a section
+gives its border up so no boundary doubles, and the last section draws none.
+Nothing else moved: the compact "Nothing yet" row, the Add actions, the meal
+headers, the macro columns and the ordering are untouched.
+
+*Tests:* six, counting painted hairlines from the render tree rather than
+named widgets — an empty meal between two full ones, consecutive empties, an
+entirely empty day, planned-only, several entries in one meal, and dark mode.
+A fix that gave empty meals a divider and left the last row's border alone
+would double every occupied boundary, and a test that counted dividers by
+name would have passed it.
+
+**N22 — the compact meal header, unchanged.** No code change, which is the
+point: the decision to keep it was a sentence in `SUPERSEDED_VISUALS.md`, and
+a sentence does not stop a later change. Six tests: name on the left, kcal,
+Protein, Carbs and Fat in that order, Add on the right; all four figures for
+logged, planned, mixed and uncostable meals; em dashes rather than zeros where
+there is no figure; the stacked form at 3× keeping all four as whole phrases.
+The expanded meal header the review drew stays unbuilt.
+
+**N09 — Diary, first.** The tab is renamed and leads the section, so Nutrition
+opens on the day rather than the recipe library. The route is unchanged, so a
+device told to open on Today keeps the path it stored and "open in Nutrition"
+keeps meaning the room rather than the tab — nobody sets a preference again.
+Four destinations still, and no separate logging tab. Spec §6.2 amended.
+
+The density half: at 3× on a small phone, Log food sat about two hundred
+points below a summary that had grown to six lines. Above the reflow
+threshold the summary and the action swap places — nothing hidden, nothing
+shrunk. Ten tests assert the action is on screen and tappable at 1×, 1.4×, 2×
+and 3× on both phone sizes, that the summary is still drawn either way, and
+that the summary still leads where there is room for both.
+
+**A real defect found on the way in.** The day header's date menu is 111 by 44
+points and had been failing Android's 48-point floor since it became a button
+— unnoticed because the shell's tap-target sweep checks whatever Nutrition
+opens on, and that was the recipe library. Hand-built controls get no padding
+from Material, so it now asks for the higher of the two floors.
+
+**Remaining limitations.**
+
+- About two hundred tests assumed the app opens on the recipe library.
+  `pumpHearthApp` takes a `startTab` and each of them names its screen now.
+  Honest, but a wide diff: 129 call sites across 24 files, mechanical.
+- The hero's own height is unchanged at ordinary text. The review also asks
+  for a quieter summary; what is here is the order, not a smaller card, and
+  the first meal row still sits near the fold on a 390-point phone.
+- "Logged + planned" and "Known meal subtotal · incomplete" still join with
+  centred dots. That is N10, phase F.
 
 ## Phase C — plan data integrity (N01, N05) · not started
 
