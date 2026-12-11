@@ -554,6 +554,13 @@ void main() {
     //
     // Asserted on the resolved style rather than through the guideline,
     // because the guideline is what could not be reproduced here.
+    //
+    // 600 rather than a step down from it: the measured ratio had to more
+    // than double, and a single weight step was not worth a CI cycle to
+    // find out. The selected tab went to 700 with it, so the weight still
+    // says which tab is chosen — `recipe_library_tabs_test` asserts that
+    // as the third cue after the underline and the ink, and it is a design
+    // assertion rather than an obstacle.
     testWidgets('is not drawn thinner than the smaller size can carry', (
       WidgetTester tester,
     ) async {
@@ -562,7 +569,7 @@ void main() {
       final TextStyle? style = tester.widget<Text>(find.text('Filters')).style;
       expect(
         style?.fontWeight?.value,
-        greaterThanOrEqualTo(500),
+        greaterThanOrEqualTo(600),
         reason: 'w400 at 13.5pt is below the contrast guideline on Linux',
       );
     });
