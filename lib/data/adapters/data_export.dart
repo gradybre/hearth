@@ -282,6 +282,13 @@ class DataExport {
         row.recipeId,
     ];
 
+    // Pinned foods are the user's own, like the favourites above, and go in
+    // the export for the same reason: a restore that dropped them would lose
+    // somebody's daily shortcuts silently (review N13).
+    final List<PinnedFoodRow> pinnedFoods = await (_db.select(
+      _db.pinnedFoods,
+    )..where(($PinnedFoodsTable p) => p.userId.equals(userId))).get();
+
     final List<MacroTargetRow> targets = await (_db.select(
       _db.macroTargets,
     )..where(($MacroTargetsTable t) => t.userId.equals(userId))).get();
@@ -343,6 +350,7 @@ class DataExport {
       for (final ShoppingContribution contribution in shoppingContributions)
         if (contribution.kind == ShoppingSourceKind.food)
           if (contribution.refId case final String id) id,
+      for (final PinnedFoodRow row in pinnedFoods) row.foodId,
     };
     final Set<String> recipeRefs = <String>{
       for (final MealPlanEntryRow entry in entries)
@@ -426,6 +434,7 @@ class DataExport {
       'plan_templates': templates.length,
       'collections': collections.length,
       'favorite_recipes': favorites.length,
+      'pinned_foods': pinnedFoods.length,
       'ingredient_matches': matches.length,
       'food_profiles': profile == null ? 0 : 1,
       'shopping_lists': lists.length,
@@ -521,6 +530,18 @@ class DataExport {
           },
       ],
       'favorite_recipe_ids': favorites,
+      'pinned_foods': <Map<String, Object?>>[
+        for (final PinnedFoodRow row in pinnedFoods)
+          <String, Object?>{
+            'food_id': row.foodId,
+            // Null is a real answer in both: the food's own preference, and a
+            // count of one. Written rather than omitted so a reader does not
+            // have to guess which it was.
+            'serving_option_id': row.servingOptionId,
+            'amount': row.amount,
+            'sort_order': row.sortOrder,
+          },
+      ],
       'ingredient_matches': <Map<String, Object?>>[
         for (final IngredientMatchRow row in matches)
           <String, Object?>{

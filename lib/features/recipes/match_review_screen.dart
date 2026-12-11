@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../data/adapters/recipe_ai.dart';
@@ -40,11 +41,19 @@ Future<ReviewedIngredientMatches?> showMatchReview(
   BuildContext context, {
   required List<ParsedIngredient> ingredients,
   List<AiEstimate> estimates = const <AiEstimate>[],
+
+  /// Which kitchen this recipe came out of, so the candidates are scoped the
+  /// way every other matching path scopes them (spec §5.2, review F04).
+  RecipeKind kind = RecipeKind.cooked,
 }) => Navigator.of(context).push<ReviewedIngredientMatches>(
   MaterialPageRoute<ReviewedIngredientMatches>(
     builder: (context) => ProviderScope(
       overrides: [matchReviewProvider.overrideWith(MatchReviewController.new)],
-      child: _MatchReviewScreen(ingredients: ingredients, estimates: estimates),
+      child: _MatchReviewScreen(
+        ingredients: ingredients,
+        estimates: estimates,
+        kind: kind,
+      ),
     ),
   ),
 );
@@ -53,10 +62,12 @@ class _MatchReviewScreen extends ConsumerStatefulWidget {
   const _MatchReviewScreen({
     required this.ingredients,
     required this.estimates,
+    required this.kind,
   });
 
   final List<ParsedIngredient> ingredients;
   final List<AiEstimate> estimates;
+  final RecipeKind kind;
 
   @override
   ConsumerState<_MatchReviewScreen> createState() => _MatchReviewScreenState();
@@ -91,13 +102,17 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
     _household = ref.read(currentHouseholdIdProvider);
     _user = ref.read(currentUserIdProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref
-            .read(matchReviewProvider.notifier)
-            .findMatches(widget.ingredients, estimates: widget.estimates);
-      }
+      if (mounted) _search();
     });
   }
+
+  void _search() => ref
+      .read(matchReviewProvider.notifier)
+      .findMatches(
+        widget.ingredients,
+        estimates: widget.estimates,
+        kind: widget.kind,
+      );
 
   Future<void> _advance(int index) async {
     final state = ref.read(matchReviewProvider);
@@ -136,7 +151,9 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
       String? chosen;
       switch (action) {
         case _Resolution.search:
-          chosen = await showFoodPicker(
+          // No remember box here: this row already has one of its own, and
+          // two controls for one decision is how they come to disagree.
+          chosen = (await showFoodPicker(
             context,
             ingredientName: row.ingredient.name,
             authoredLine: row.authoredLine,
@@ -144,8 +161,8 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
             currentFoodId: row.fromLibrary ? row.food?.id : null,
             offerSeasoning: false,
             offerUnmatch: false,
-            rememberOnChoose: false,
-          );
+            offerRemember: false,
+          ))?.foodId;
         case _Resolution.scan:
           chosen = await context.push<String>(
             '/food/scan?pick=1',
@@ -369,6 +386,13 @@ class _MatchReviewScreenState extends ConsumerState<_MatchReviewScreen> {
                                 '${state.skippedCount} skipped for now',
                                 style: context.text.metadata,
                               ),
+                            if (state.isPartial) ...[
+                              const SizedBox(height: HearthSpacing.sm),
+                              _SourcesUnreachable(
+                                sources: state.unreachable,
+                                onRetry: _busy ? null : _search,
+                              ),
+                            ],
                             const SizedBox(height: HearthSpacing.lg),
                             for (int i = 0; i < state.rows.length; i++)
                               Padding(
@@ -707,6 +731,79 @@ class _MatchRow extends StatelessWidget {
                   style: context.text.metadata,
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What this screen says when the chain was not all there (review F04).
+///
+/// The single-pick path has said this all along, in `external_food_results`:
+/// an empty shelf and a shelf nobody could reach are different answers, and
+/// only one of them is worth trying again. Bulk review discarded the
+/// distinction at the call site — `.matches` on a `SearchOutcome` — so an
+/// ingredient nobody could look up was shown exactly like an ingredient
+/// nobody has.
+///
+/// Named sources, not "a source": "USDA" tells you the whole-foods half of
+/// the chain was missing, which is most of what a recipe asks for. And a
+/// retry, because that is the one action that can change the answer.
+class _SourcesUnreachable extends StatelessWidget {
+  const _SourcesUnreachable({required this.sources, this.onRetry});
+
+  final List<String> sources;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final String named = sources.join(', ');
+    final String sentence = sources.length == 1
+        ? 'Could not reach $named, so some foods may be missing.'
+        : 'Could not reach these sources: $named. Some foods may be missing.';
+
+    return Container(
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surfaceSunken,
+        borderRadius: BorderRadius.circular(HearthRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            label: sentence,
+            child: ExcludeSemantics(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: MediaQuery.textScalerOf(context).scale(16),
+                    color: colors.textSecondary,
+                  ),
+                  const SizedBox(width: HearthSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      sentence,
+                      key: const Key('match-review-unreachable'),
+                      style: context.text.metadata.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (onRetry != null)
+            TextButton(
+              key: const Key('match-review-retry'),
+              onPressed: onRetry,
+              child: const Text('Look again'),
             ),
         ],
       ),

@@ -75,7 +75,7 @@ void main() {
           foods: [food(removed: removed)],
           recentLogs: RecentLogs.from([source]),
         );
-        await tester.tap(find.text('Plan').last);
+        await tester.tap(find.text('Diary').last);
         await pumpFrames(tester);
         await tester.tap(find.byTooltip('Add to breakfast'));
         await pumpFrames(tester);
@@ -113,7 +113,7 @@ void main() {
         foods: [food()],
         recentLogs: RecentLogs.from([source]),
       );
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.text('Diary').last);
       await pumpFrames(tester);
       await tester.tap(find.byTooltip('Add to breakfast'));
       await pumpFrames(tester);
@@ -167,7 +167,7 @@ void main() {
               ? RecentLogs.from([source])
               : const <RecentLog>[],
         );
-        await tester.tap(find.text('Plan').last);
+        await tester.tap(find.text('Diary').last);
         await pumpFrames(tester);
         await tester.tap(find.byTooltip('Add to breakfast'));
         await pumpFrames(tester);
@@ -270,7 +270,7 @@ void main() {
           );
           expect(find.widgetWithText(TextField, rawAmount), findsOneWidget);
         }
-        await tester.tap(find.textContaining('Log as eaten · Breakfast ·'));
+        await tester.tap(find.textContaining('Log as eaten for breakfast'));
         await pumpFrames(tester, frames: 16);
         final saved = (await db.select(db.mealPlanEntries).get())
             .map(PlanMapper.entryToDomain)

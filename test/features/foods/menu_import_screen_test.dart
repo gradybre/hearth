@@ -28,19 +28,22 @@ void main() {
   Future<void> openImporter(WidgetTester tester) async {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Paste a menu'));
+    // S17 names the affordance for what it does — pasting is one of three
+    // ways in (a PDF, a photo, typed rows), and the empty restaurant list
+    // offers it as the only thing to do there.
+    await tester.tap(find.text('Add menu information'));
     await pumpFrames(tester, frames: 12);
   }
 
   Future<void> paste(WidgetTester tester, String text) async {
-    await tester.enterText(find.byType(TextField).at(1), text);
+    await tester.enterText(find.byKey(const Key('menu-paste')), text);
     await pumpFrames(tester, frames: 12);
   }
 
   testWidgets('shows what it read as you paste', (WidgetTester tester) async {
-    await pumpHearthApp(tester);
+    await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
 
     expect(find.text('Nothing pasted yet.'), findsOneWidget);
@@ -57,7 +60,7 @@ void main() {
   ) async {
     // A silent skip in a paste of thirty rows is how a menu ends up missing
     // its chicken with nobody any the wiser.
-    await pumpHearthApp(tester);
+    await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
 
     await paste(
@@ -80,9 +83,9 @@ void main() {
   testWidgets('a pasted heading becomes a section, shown as one', (
     WidgetTester tester,
   ) async {
-    final HearthDatabase db = await pumpHearthApp(tester);
+    final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
-    await tester.enterText(find.byType(TextField).first, 'Cava');
+    await tester.enterText(find.byKey(const Key('menu-restaurant')), 'Cava');
     await pumpFrames(tester);
     await paste(
       tester,
@@ -110,10 +113,10 @@ void main() {
   testWidgets('saving writes them as that restaurant\'s foods', (
     WidgetTester tester,
   ) async {
-    final HearthDatabase db = await pumpHearthApp(tester);
+    final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'Cava');
+    await tester.enterText(find.byKey(const Key('menu-restaurant')), 'Cava');
     await pumpFrames(tester);
     await paste(
       tester,
@@ -147,7 +150,7 @@ void main() {
   ) async {
     // A restaurant food with no restaurant belongs to no menu, so it would be
     // saved and invisible.
-    final HearthDatabase db = await pumpHearthApp(tester);
+    final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
     await paste(tester, 'Falafel, 4 oz, 330, 12, 30, 18');
 
@@ -167,21 +170,161 @@ void main() {
     // and asserting otherwise would be asserting the harness. The two halves
     // are covered where they are real: the rows written here, and
     // `RestaurantMenu.restaurantsIn` picking up exactly such a food.
-    final HearthDatabase db = await pumpHearthApp(tester);
+    final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
     await openImporter(tester);
-    await tester.enterText(find.byType(TextField).first, 'Cava');
+    await tester.enterText(find.byKey(const Key('menu-restaurant')), 'Cava');
     await pumpFrames(tester);
     await paste(tester, 'Falafel, 4 oz, 330, 12, 30, 18');
 
     await tester.tap(find.text('Save 1'));
     await pumpFrames(tester, frames: 20);
 
-    // Back on the builder — its empty state, because the stubbed library
-    // cannot have grown. "Paste a menu" is on that screen too, so the title
-    // is what tells the two apart.
-    expect(find.text('Eat out'), findsWidgets);
+    // Back on the restaurant list — its empty state, because the stubbed
+    // library cannot have grown. "Add menu information" is on that screen
+    // too, so the title is what tells the two apart.
+    expect(find.text('Restaurant'), findsWidgets);
     expect(find.text('No restaurants yet'), findsOneWidget);
     expect(await db.select(db.foods).get(), hasLength(1));
+  });
+
+  group('typing one published item (S28, spec §5.2, Q1)', () {
+    Future<void> openTyping(WidgetTester tester) async {
+      await tester.tap(find.text('Enter a published item manually'));
+      await pumpFrames(tester, frames: 12);
+    }
+
+    Future<void> type(
+      WidgetTester tester, {
+      required String name,
+      String? section,
+      String portion = '',
+      String kcal = '',
+      String protein = '',
+      String carb = '',
+      String fat = '',
+    }) async {
+      await tester.enterText(find.byKey(const Key('typed-item-name')), name);
+      if (section != null) {
+        await tester.enterText(
+          find.byKey(const Key('typed-item-section')),
+          section,
+        );
+      }
+      await tester.enterText(
+        find.byKey(const Key('typed-item-portion')),
+        portion,
+      );
+      await tester.enterText(find.byKey(const Key('typed-item-kcal')), kcal);
+      await tester.enterText(
+        find.byKey(const Key('typed-item-protein')),
+        protein,
+      );
+      await tester.enterText(find.byKey(const Key('typed-item-carb')), carb);
+      await tester.enterText(find.byKey(const Key('typed-item-fat')), fat);
+      await pumpFrames(tester, frames: 12);
+    }
+
+    testWidgets('it writes a row into the box and reads it back', (
+      WidgetTester tester,
+    ) async {
+      // The whole design: a typed item becomes exactly the line a person
+      // would have pasted, so it goes through one parser, one review and
+      // one set of rules about what a menu food is.
+      final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
+      await openImporter(tester);
+      await openTyping(tester);
+      await type(
+        tester,
+        name: 'Nuggets (8 count)',
+        section: 'Entrées',
+        portion: '8 pieces',
+        kcal: '250',
+        protein: '13',
+        carb: '11',
+        fat: '17',
+      );
+      await tester.tap(find.byKey(const Key('add-typed-item')));
+      await pumpFrames(tester, frames: 12);
+
+      final TextField box = tester.widget(find.byKey(const Key('menu-paste')));
+      expect(box.controller!.text, contains('Entrées'));
+      expect(
+        box.controller!.text,
+        contains('Nuggets (8 count), 8 pieces, 250, 13, 11, 17'),
+      );
+      // Read back by the same parser, under the heading it typed.
+      expect(find.text('1 to add'), findsOneWidget);
+      expect(find.text('Entrées'), findsWidgets);
+      // And nothing written until Save (rule 4).
+      expect(await db.select(db.foods).get(), isEmpty);
+    });
+
+    testWidgets('a second item in the same section does not repeat it', (
+      WidgetTester tester,
+    ) async {
+      await pumpHearthApp(tester, size: _tall);
+      await openImporter(tester);
+      await openTyping(tester);
+      await type(
+        tester,
+        name: 'Nuggets',
+        section: 'Entrées',
+        portion: '8 pieces',
+        kcal: '250',
+      );
+      await tester.tap(find.byKey(const Key('add-typed-item')));
+      await pumpFrames(tester, frames: 12);
+      await type(
+        tester,
+        name: 'Fries',
+        section: 'Entrées',
+        portion: '6 oz',
+        kcal: '320',
+      );
+      await tester.tap(find.byKey(const Key('add-typed-item')));
+      await pumpFrames(tester, frames: 12);
+
+      final TextField box = tester.widget(find.byKey(const Key('menu-paste')));
+      expect(
+        box.controller!.text.split('Entrées'),
+        hasLength(2),
+        reason: 'the heading was written twice for one section',
+      );
+      expect(find.textContaining('2 to add'), findsOneWidget);
+    });
+
+    testWidgets('a blank column is left blank, never written as a zero', (
+      WidgetTester tester,
+    ) async {
+      // §5.5: a column nobody filled in is a fact nobody recorded. Writing
+      // 0 g of protein would turn an unknown into a claim.
+      await pumpHearthApp(tester, size: _tall);
+      await openImporter(tester);
+      await openTyping(tester);
+      await type(tester, name: 'Side salad', portion: '1 bowl', kcal: '45');
+      await tester.tap(find.byKey(const Key('add-typed-item')));
+      await pumpFrames(tester, frames: 12);
+
+      final TextField box = tester.widget(find.byKey(const Key('menu-paste')));
+      expect(box.controller!.text.trim(), 'Side salad, 1 bowl, 45');
+    });
+
+    testWidgets('and it will not add an item with no calories', (
+      WidgetTester tester,
+    ) async {
+      // A menu row with no energy figure is the one thing this screen
+      // cannot use, so the action waits rather than adding a line the
+      // review would only flag.
+      await pumpHearthApp(tester, size: _tall);
+      await openImporter(tester);
+      await openTyping(tester);
+      await type(tester, name: 'Nuggets');
+
+      final FilledButton add = tester.widget(
+        find.byKey(const Key('add-typed-item')),
+      );
+      expect(add.onPressed, isNull);
+    });
   });
 
   group('reading a menu off pictures (spec §5.2)', () {
@@ -190,7 +333,7 @@ void main() {
     ) async {
       // Null is the honest state of a build with no backend, and a button
       // that fails on tap is worse than one that is not there.
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, size: _tall);
       await openImporter(tester);
 
       expect(find.text('Read from screenshots'), findsNothing);
@@ -205,6 +348,7 @@ void main() {
       // (rule 4).
       final HearthDatabase db = await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FakeMenuReader(
           const MenuReading(
@@ -226,19 +370,22 @@ void main() {
       await pumpFrames(tester, frames: 20);
 
       // The box holds exactly what a person would have pasted…
-      final TextField box = tester.widget(find.byType(TextField).at(1));
+      final TextField box = tester.widget(find.byKey(const Key('menu-paste')));
       expect(box.controller!.text, contains('Falafel'));
       // …including the section, so it becomes a heading the same way.
       expect(box.controller!.text, contains('Mains'));
 
+      // The page named the restaurant, so the field is filled rather than
+      // asked for. Read before the scroll below: the field is at the top of
+      // a lazy list, and scrolling to the review unbuilds it.
+      final TextField name = tester.widget(
+        find.byKey(const Key('menu-restaurant')),
+      );
+      expect(name.controller!.text, 'Cava');
+
       // …and the same parser read it back. The list is lazy, so the review's
       // tail is scrolled to rather than assumed built.
       expect(find.text('1 to add'), findsOneWidget);
-
-      // The page named the restaurant, so the field is filled rather than
-      // asked for.
-      final TextField name = tester.widget(find.byType(TextField).first);
-      expect(name.controller!.text, 'Cava');
 
       // And none of it is in the library until Save (rule 4).
       expect(await db.select(db.foods).get(), isEmpty);
@@ -249,6 +396,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FakeMenuReader(
           const MenuReading(
@@ -265,7 +413,10 @@ void main() {
       );
       await openImporter(tester);
       // A name already typed is a decision; a page's branding is a guess.
-      await tester.enterText(find.byType(TextField).first, 'Cava Mezze');
+      await tester.enterText(
+        find.byKey(const Key('menu-restaurant')),
+        'Cava Mezze',
+      );
       await pumpFrames(tester);
 
       await tester.tap(find.text('Read from screenshots'));
@@ -281,6 +432,7 @@ void main() {
       // every day it is later logged into.
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FakeMenuReader(
           const MenuReading(
@@ -316,6 +468,7 @@ void main() {
       // the same box. Overwriting destroys both, with no undo.
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FakeMenuReader(
           const MenuReading(
@@ -331,7 +484,7 @@ void main() {
       );
       await openImporter(tester);
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const Key('menu-paste')),
         'Chicken, 4 oz, 180, 32, 0, 7',
       );
       await pumpFrames(tester, frames: 12);
@@ -339,7 +492,7 @@ void main() {
       await tester.tap(find.text('Read from screenshots'));
       await pumpFrames(tester, frames: 20);
 
-      final TextField box = tester.widget(find.byType(TextField).at(1));
+      final TextField box = tester.widget(find.byKey(const Key('menu-paste')));
       expect(box.controller!.text, contains('Chicken'));
       expect(box.controller!.text, contains('Falafel'));
     });
@@ -351,6 +504,7 @@ void main() {
       // warning: it teaches you to ignore the panel.
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FakeMenuReader(
           const MenuReading(
@@ -373,7 +527,7 @@ void main() {
       expect(find.text('Check these before saving'), findsOneWidget);
 
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const Key('menu-paste')),
         'Chicken, 4 oz, 180, 32, 0, 7',
       );
       await pumpFrames(tester, frames: 12);
@@ -389,6 +543,7 @@ void main() {
       // nothing said.
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _ThrowingPicker(),
         menuReader: _FakeMenuReader(const MenuReading(rows: <MenuRow>[])),
       );
@@ -405,6 +560,7 @@ void main() {
     ) async {
       final HearthDatabase db = await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         menuReader: _FailingMenuReader(),
       );
@@ -441,6 +597,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 18);
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -466,6 +623,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 18);
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -495,6 +653,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 2);
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -523,6 +682,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 6, wontRender: <int>{3});
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -548,6 +708,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 6, wontRender: <int>{3});
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -568,6 +729,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 2, wontRender: <int>{1, 2});
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -592,6 +754,7 @@ void main() {
       // did nothing at all and said nothing at all.
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: FakePdf(pageCount: 0),
         menuReader: _FakeMenuReader(oneRow('Falafel')),
       );
@@ -616,6 +779,7 @@ void main() {
       // screen with the warnings that belonged to them gone.
       await pumpHearthApp(
         tester,
+        size: _tall,
         photoPicker: _OnePhoto(),
         pdfPages: FakePdf(picks: false),
         menuReader: _FakeMenuReader(
@@ -678,6 +842,7 @@ void main() {
       final FakePdf pdf = FakePdf(pageCount: 18);
       await pumpHearthApp(
         tester,
+        size: _tall,
         pdfPages: pdf,
         menuReader: _FailingMenuReader(),
       );
@@ -703,7 +868,12 @@ void main() {
     ) async {
       final FakePdf pdf = FakePdf(pageCount: 18);
       final _FlakyMenuReader reader = _FlakyMenuReader(oneRow('Falafel'));
-      await pumpHearthApp(tester, pdfPages: pdf, menuReader: reader);
+      await pumpHearthApp(
+        tester,
+        size: _tall,
+        pdfPages: pdf,
+        menuReader: reader,
+      );
       await openImporter(tester);
 
       await tester.tap(find.text('Read from a PDF'));
@@ -728,6 +898,7 @@ void main() {
       late _HalfFailingFoods repository;
       final HearthDatabase db = await pumpHearthApp(
         tester,
+        size: _tall,
         extraOverrides: <Object>[
           foodRepositoryProvider.overrideWith((Ref ref) {
             final HearthDatabase database = ref.watch(databaseProvider);
@@ -744,7 +915,7 @@ void main() {
         ],
       );
       await openImporter(tester);
-      await tester.enterText(find.byType(TextField).first, 'Cava');
+      await tester.enterText(find.byKey(const Key('menu-restaurant')), 'Cava');
       await paste(
         tester,
         'Chicken, 4 oz, 180, 32, 0, 7\n'
@@ -788,6 +959,7 @@ void main() {
         final _FlakyMenuReader reader = _FlakyMenuReader(oneRow('Falafel'));
         await pumpHearthApp(
           tester,
+          size: _tall,
           pdfPages: pdf,
           photoPicker: _OnePhoto(),
           menuReader: reader,
@@ -815,9 +987,12 @@ void main() {
       // Deriving the id made a retry safe; deriving it from the name alone
       // would make a menu lossy. "Fries" at two sizes is two foods, and the
       // random ids this replaced could not have collapsed them.
-      final HearthDatabase db = await pumpHearthApp(tester);
+      final HearthDatabase db = await pumpHearthApp(tester, size: _tall);
       await openImporter(tester);
-      await tester.enterText(find.byType(TextField).first, 'Chipotle');
+      await tester.enterText(
+        find.byKey(const Key('menu-restaurant')),
+        'Chipotle',
+      );
       await paste(
         tester,
         'Fries, 4 oz, 300, 4, 40, 14\nFries, 8 oz, 600, 8, 80, 28',
@@ -840,7 +1015,12 @@ void main() {
       // batch one's flagged values sat in the box with nothing marking them.
       final FakePdf pdf = FakePdf(pageCount: 18);
       final _NumberedMenuReader reader = _NumberedMenuReader();
-      await pumpHearthApp(tester, pdfPages: pdf, menuReader: reader);
+      await pumpHearthApp(
+        tester,
+        size: _tall,
+        pdfPages: pdf,
+        menuReader: reader,
+      );
       await openImporter(tester);
 
       await tester.tap(find.text('Read from a PDF'));
@@ -974,3 +1154,14 @@ class _ThrowingPicker implements PhotoPicker {
   Future<List<PickedPhoto>> pickMultiple({int max = 10}) async =>
       throw Exception('photo access denied');
 }
+
+/// A window tall enough to hold the whole importer.
+///
+/// S28 put a typed-item disclosure and the document's provenance between
+/// the paste box and the live review, so on a phone-sized window the review
+/// is below the fold — and a lazy list does not build what is below the
+/// fold, which would turn every "this warning is gone" assertion in this
+/// file into "this warning was never built". Scrolling to each one would
+/// weaken them the same way. Reflow at a real phone size is covered where
+/// it belongs, in the a11y sweeps.
+const Size _tall = Size(390, 2400);

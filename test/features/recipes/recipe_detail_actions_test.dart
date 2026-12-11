@@ -12,6 +12,7 @@ import 'package:hearth/data/repositories/shopping_repository.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/models/recipe.dart';
+import 'package:hearth/domain/planning/cooked_batch.dart';
 import 'package:hearth/domain/planning/logged_portion.dart';
 import 'package:hearth/domain/planning/meal_plan.dart';
 import 'package:hearth/domain/planning/nutrient_coverage.dart';
@@ -43,12 +44,16 @@ Future<HearthDatabase> openDinner(
   final Recipe chosen = recipe ?? dinnerRecipe();
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     recipes: <Recipe>[chosen],
     extraOverrides: extraOverrides,
   );
   await pumpFrames(tester);
-  await tester.tap(find.text(chosen.title));
-  await pumpFrames(tester, frames: 12);
+  await openRecipeNamed(
+    tester,
+    chosen.title,
+    eatenOut: chosen.kind == RecipeKind.eatenOut,
+  );
   return db;
 }
 
@@ -595,6 +600,7 @@ class RecordingPlans extends Mock implements PlanRepository {
     LoggedPortion? loggedPortion,
     bool usesApproximatePackage = false,
     String? label,
+    CookedBatch? cookedBatch,
   }) async {
     additions.add((
       date: date,

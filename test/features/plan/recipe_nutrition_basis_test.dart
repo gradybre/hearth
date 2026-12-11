@@ -171,9 +171,13 @@ void main() {
       find.text('Known nutrition · some ingredients are not counted'),
       findsOneWidget,
     );
+    // Was "... F 5 g (known)". This file's own word for partial, and
+    // three other files each had a different one (review N03). One
+    // phrase now, on the calorie figure the macros break down — and "or
+    // more" says what "(known)" was trying to.
     expect(
       find.textContaining(
-        'Your portion · 200 kcal · P 10 g · C 30 g · F 5 g (known)',
+        'Your portion · 200 kcal or more · P 10 g · C 30 g · F 5 g',
       ),
       findsOneWidget,
     );

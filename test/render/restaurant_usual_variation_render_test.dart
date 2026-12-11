@@ -65,7 +65,7 @@ void main() {
         selectedDate: addDays(DateTime.now(), -2),
       );
       final SweepTools tools = SweepTools(tester);
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to dinner'));
       await tools.reach(find.text('Restaurant meal'));
       await tools.reach(find.text('Corner Kitchen'));
@@ -78,7 +78,7 @@ void main() {
         find.text('The photo from your saved usual will be kept.'),
       );
       await _capture(tester, scene, 'artwork');
-      await tools.bring(find.byKey(const Key('variation-save')));
+      await tools.bring(find.byKey(const Key('save-order')));
       await _capture(tester, scene, 'save-review');
 
       // The input stays full-size with a keyboard-sized inset, and the long
@@ -92,9 +92,9 @@ void main() {
       await tester.tap(title);
       tester.view.viewInsets = const FakeViewPadding(bottom: 220);
       await pumpFrames(tester);
-      await tools.bring(find.byKey(const Key('variation-save')));
+      await tools.bring(find.byKey(const Key('save-order')));
       await _capture(tester, scene, 'keyboard-save-review');
-      await tools.reach(find.byKey(const Key('variation-save')));
+      await tools.reach(find.byKey(const Key('save-order')));
       tester.view.viewInsets = const FakeViewPadding();
       final List<RecipeRow> rows = await db.select(db.recipes).get();
       expect(rows, hasLength(2));
@@ -117,15 +117,13 @@ Future<void> _capture(WidgetTester tester, Scene scene, String suffix) async {
   await writeScene(tester, Scene(name: '${scene.name}-$suffix'));
 }
 
+/// Brings something the flow has scrolled away from back into view.
 Future<void> _backTo(WidgetTester tester, Finder target) async {
-  if (target.evaluate().isEmpty) {
-    await tester.dragUntilVisible(
-      target,
-      SweepTools.verticalScroller,
-      const Offset(0, 180),
-      maxIteration: 100,
-    );
-  }
-  await tester.ensureVisible(target);
-  await pumpFrames(tester);
+  // `SweepTools.bring` covers the whole list: down first, and if nothing is
+  // below, back to the top in one jump and down again from there. Written
+  // out here once because the two directions are not interchangeable --
+  // at three times the text on a 320pt phone the order review's name field
+  // is below the fold and has never been built, while on a roomy window it
+  // is above where the list is standing.
+  await SweepTools(tester).bring(target);
 }

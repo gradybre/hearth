@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/app/theme/hearth_typography.dart';
 import 'package:hearth/domain/models/recipe.dart';
 import 'package:hearth/domain/units/unit.dart';
 
@@ -90,7 +91,19 @@ void main() {
           );
           final double? size = widget.style?.fontSize;
           expect(size, isNotNull);
-          expect(size, inInclusiveRange(24, 26));
+          // The ink, not the point size. This read `inInclusiveRange(24, 26)`
+          // while the sans was Source Sans 3, whose cap height is 0.660 em;
+          // Inter's is 0.7275, so the same paragraph is 21.5 points and
+          // draws the same letter. What the boards actually asked for is a
+          // paragraph legible at arm's length across a counter, which is a
+          // height of ink: 24-26 points of the old sans, 15.8-17.2 of it.
+          expect(
+            HearthTypography.sansInk(size!),
+            inInclusiveRange(15.8, 17.2),
+            reason:
+                'cook-along paragraphs must keep their painted size '
+                '(spec §6.1 kitchen-first legibility)',
+          );
         }
       },
     );

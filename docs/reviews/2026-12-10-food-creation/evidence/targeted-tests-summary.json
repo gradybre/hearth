@@ -1,0 +1,22 @@
+{
+  "baseline": "95a2a6e",
+  "suiteCount": 10,
+  "passedNonHiddenTests": 191,
+  "runResult": {
+    "success": true,
+    "type": "done",
+    "time": 11629
+  },
+  "testPaths": [
+    "/Users/brendan/Developer/hearth/test/features/foods/package_editor_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/foods/package_nutrition_draft_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/foods/serving_units_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/recipes/ingredient_capture_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/recipes/match_resolution_flow_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/plan/log_raw_units_test.dart",
+    "/Users/brendan/Developer/hearth/test/features/plan/log_serving_units_test.dart",
+    "/Users/brendan/Developer/hearth/test/domain/recipes/package_count_units_test.dart",
+    "/Users/brendan/Developer/hearth/test/domain/recipes/package_nutrition_test.dart",
+    "/Users/brendan/Developer/hearth/test/domain/recipes/ingredient_matcher_test.dart"
+  ]
+}

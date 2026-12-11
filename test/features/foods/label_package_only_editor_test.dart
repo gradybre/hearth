@@ -13,6 +13,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
 /// Reading a label from the editor, through the real sheet (spec §5.5, R11).
 ///
@@ -191,9 +192,9 @@ void main() {
     ) async {
       await openExistingAndReadFront(tester);
 
-      // The Serving sizes header was on screen a moment ago — Read label sits
-      // in the same row — so its one row is too.
-      expect(find.text('Serving sizes'), findsOneWidget);
+      // The nutrition panel was on screen a moment ago — Read label sits in
+      // the same row as its header — so the serving it describes is too.
+      expect(find.text('Nutrition on the label'), findsOneWidget);
       expect(
         find.text('cup'),
         findsOneWidget,
@@ -206,7 +207,7 @@ void main() {
     ) async {
       await openExistingAndReadFront(tester);
 
-      expect(find.text('Serving sizes'), findsOneWidget);
+      expect(find.text('Nutrition on the label'), findsOneWidget);
       expect(
         find.widgetWithText(TextField, '100'),
         findsNothing,
@@ -250,12 +251,12 @@ void main() {
     ) async {
       await openNewAndReadBoth(tester);
 
-      await tester.scrollUntilVisible(
-        find.widgetWithText(TextField, '85'),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
+      // On "Serving & package" since S06: the editor leads with the one
+      // serving its figures describe, and the rest of the list lives a tap
+      // away. Both rows the read produced are still there.
+      await openServingAndPackage(tester);
       expect(find.widgetWithText(TextField, '85'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '2/3'), findsOneWidget);
       // One 'g' row, not two: the starter is gone rather than sitting above
       // the rows that were actually read.
       expect(find.text('g'), findsOneWidget);
@@ -266,7 +267,7 @@ void main() {
     ) async {
       await openNewAndReadBoth(tester);
 
-      expect(find.text('Serving sizes'), findsOneWidget);
+      expect(find.text('Nutrition on the label'), findsOneWidget);
       expect(find.widgetWithText(TextField, '100'), findsNothing);
     });
   });

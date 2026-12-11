@@ -110,12 +110,21 @@ flutter:
   fonts:
     # Bundled, not fetched at runtime: the app must work offline in the kitchen
     # and the store (spec §7.1). Both are SIL OFL; licences live beside them.
-    - family: Fraunces
+    #
+    # The italics are real faces, not the engine's synthetic slant. Hearth
+    # italicises exactly two things — a planned meal, and the house's own
+    # aside on Home — and a slanted roman is visibly not the same letterforms
+    # at the size a planned meal is read.
+    - family: Lora
       fonts:
-        - asset: assets/fonts/Fraunces.ttf
-    - family: SourceSans3
+        - asset: assets/fonts/Lora.ttf
+        - asset: assets/fonts/Lora-Italic.ttf
+          style: italic
+    - family: Inter
       fonts:
-        - asset: assets/fonts/SourceSans3.ttf
+        - asset: assets/fonts/Inter.ttf
+        - asset: assets/fonts/Inter-Italic.ttf
+          style: italic
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/planning/nutrient_contributors.dart';
 import 'logged_details_sheet.dart';
@@ -376,7 +377,18 @@ String _amount(double value, SupportedNutrient nutrient) {
   final String number = displayed == 0
       ? '0'
       : displayed.toString().replaceFirst(RegExp(r'\.0$'), '');
-  return '${displayed == value ? '' : 'about '}$number ${nutrient.unit}';
+  // The rounding is this file's to decide; the word for it is not
+  // (review N03).
+  return Qualify.phrase(
+    QualifiedFigure(
+      value,
+      caveats: displayed == value
+          ? const <NutritionCaveat>{}
+          : const <NutritionCaveat>{NutritionCaveat.approximateConversion},
+    ),
+    digits: number,
+    unit: nutrient.unit,
+  );
 }
 
 String _percentage(double value) {

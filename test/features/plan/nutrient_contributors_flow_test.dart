@@ -402,7 +402,13 @@ void main() {
       expect(find.byType(LoggedDetailsSheet), findsNothing);
       expect(find.text('Frozen meal name'), findsOneWidget);
       expect(
-        find.text('Lunch · ${relativeDay(_date) ?? 'Wednesday 9/30'}'),
+        // "Lunch · Wednesday 9/30" was a centred-dot chain; the sheet
+        // says it as English now (review N10).
+        find.text(
+          relativeDay(_date) == null
+              ? 'Lunch on Wednesday 9/30'
+              : 'Lunch ${relativeDay(_date)!.toLowerCase()}',
+        ),
         findsOneWidget,
       );
       expect(find.text('Saved servings'), findsOneWidget);

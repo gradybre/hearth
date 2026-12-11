@@ -42,6 +42,28 @@ class AppDestination {
 
 /// The Nutrition section's tabs, in navigation order (spec §6.2).
 const List<AppDestination> foodDestinations = <AppDestination>[
+  // First, and called Diary.
+  //
+  // It was second, behind Recipes, and called Plan. Both were wrong in the
+  // same way: this is where the day is written down, and the day is what
+  // Hearth is judged on — two weeks of daily logging replacing MacrosFirst.
+  // A section opens on its first destination, so a tap on Nutrition used to
+  // land in the recipe library, one tap further from the thing the app is
+  // for; and "Plan" named the half of the screen that looks forward while
+  // the other half is the record of what was eaten (review N09, spec §6.2).
+  //
+  // Day and Week stay inside it. The path does not change: a device that has
+  // been told to open on Today stores `/plan`, and a rename is not a reason
+  // to make somebody set that again.
+  AppDestination(
+    path: '/plan',
+    label: 'Diary',
+    icon: Icons.calendar_today_outlined,
+    selectedIcon: Icons.calendar_today,
+    semanticLabel:
+        'Diary. What you have eaten today, and the week\'s meals ahead.',
+    builder: PlanScreen.new,
+  ),
   AppDestination(
     path: '/recipes',
     label: 'Recipes',
@@ -49,14 +71,6 @@ const List<AppDestination> foodDestinations = <AppDestination>[
     selectedIcon: Icons.menu_book,
     semanticLabel: 'Recipes. Your household recipe library.',
     builder: RecipeLibraryScreen.new,
-  ),
-  AppDestination(
-    path: '/plan',
-    label: 'Plan',
-    icon: Icons.calendar_today_outlined,
-    selectedIcon: Icons.calendar_today,
-    semanticLabel: 'Plan. This week\'s meals and your daily logging.',
-    builder: PlanScreen.new,
   ),
   AppDestination(
     path: '/shopping',

@@ -83,6 +83,7 @@ void main() {
   }) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: size,
       textScale: scale,
       recipes: recipes,
@@ -103,7 +104,11 @@ void main() {
       // The corner carried two icon-only buttons with their meaning in a
       // tooltip — a hover, on a device with no pointer (review §6.2.6, the
       // complaint Foods answered in #64).
-      await pumpHearthApp(tester, recipes: <Recipe>[broken()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[broken()],
+      );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
       await tester.tap(find.byIcon(Icons.more_vert));
@@ -119,7 +124,11 @@ void main() {
       // The shell carries Settings on every screen since #58 and #61, so a
       // second door to it in this corner — labelled "Household", which is
       // not what it opens — was the duplicate §6.2.1 is about.
-      await pumpHearthApp(tester, recipes: <Recipe>[broken()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[broken()],
+      );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
 
@@ -260,5 +269,41 @@ void main() {
     expect(find.textContaining('Plain flour'), findsOneWidget);
     expect(find.textContaining('things to fix'), findsNothing);
     expect(find.textContaining('Nothing is wrong'), findsOneWidget);
+  });
+  testWidgets('a brand sits on its own line, not chained to the name', (
+    WidgetTester tester,
+  ) async {
+    // Review N14, and the brief's rule against centred-dot separators:
+    // "Skyr · Arla" joined two unlike facts, and a brand is not part of a
+    // name. The food's own page already puts it on its own line.
+    await openRepair(
+      tester,
+      foods: <Food>[
+        aFood(
+          'Skyr',
+          id: 'skyr',
+          brand: 'Arla',
+          servingOptions: const <ServingOption>[],
+        ),
+      ],
+    );
+
+    expect(find.text('Skyr'), findsOneWidget);
+    expect(find.text('Arla'), findsOneWidget);
+    expect(find.text('Skyr · Arla'), findsNothing);
+    // And the screen reader still hears both, in order.
+    final Finder row = find.ancestor(
+      of: find.text('Skyr'),
+      matching: find.byType(Semantics),
+    );
+    expect(
+      tester
+          .widgetList<Semantics>(row)
+          .any(
+            (Semantics s) =>
+                s.properties.label?.startsWith('Skyr. Arla') ?? false,
+          ),
+      isTrue,
+    );
   });
 }

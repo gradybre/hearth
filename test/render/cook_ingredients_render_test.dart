@@ -147,7 +147,12 @@ void main() {
       expect(tester.takeException(), isNull);
       final SweepTools tools = SweepTools(tester);
       if (resetRetry) {
-        await tools.reach(find.byTooltip('Start over'));
+        // Start over moved into the labelled actions menu (review N18).
+        await tools.reach(find.byKey(const ValueKey<String>('cook-more')));
+        for (int frame = 0; frame < 12; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tools.reach(find.text('Start over'));
         await tools.reach(find.widgetWithText(FilledButton, 'Start over'));
         expect(tester.takeException(), isNull);
       }
@@ -164,7 +169,23 @@ void main() {
         await tester.pump();
         await writeScene(tester, Scene(name: '${scene.name}-scrolled'));
       }
-      await tester.tap(find.byTooltip('Ingredients'));
+      // Ingredients is a labelled button on a wide bar and a menu entry
+      // on a narrow one, and never reached through the menu when the
+      // button is there: an open menu's barrier covers the bar.
+      final Finder ingredientsButton = find.byKey(
+        const ValueKey<String>('cook-ingredients'),
+      );
+      if (ingredientsButton.evaluate().isNotEmpty) {
+        await tester.tap(ingredientsButton);
+      } else {
+        await tester.tap(find.byKey(const ValueKey<String>('cook-more')));
+        // A popup opens over several frames, not one: a single pump leaves
+        // the entry unpainted and the tap lands on nothing.
+        for (int frame = 0; frame < 12; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.tap(find.text('Ingredients'));
+      }
       await tester.pump(const Duration(milliseconds: 400));
       final Finder retry = find.text(
         resetRetry ? 'Retry Start over' : 'Retry saved progress',

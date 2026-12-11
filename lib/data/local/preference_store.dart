@@ -28,6 +28,15 @@ class PreferenceStore {
   /// Day destination and is never shared with another device or household.
   static const String weekContentView = 'plan.week_content_view';
 
+  /// Whether the getting-started card has been dismissed (review N19).
+  ///
+  /// Device-local like the rest: the second phone to be set up has its own
+  /// first use, and a card the other person dismissed is not the same thing
+  /// as one you have read. It is also why this is a dismissal rather than a
+  /// "completed onboarding" flag — nothing here has to be done, and a step
+  /// skipped is not a step owed.
+  static const String gettingStartedDismissed = 'app.getting_started_done';
+
   /// Which screen the app opens on — see `LaunchTarget`. Device-local for the
   /// same reason as the theme: where your app opens is not a household
   /// decision.

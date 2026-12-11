@@ -74,7 +74,7 @@ Future<HearthDatabase> openMealPicker(
     recipes: recipes,
     nutritionSources: sources,
   );
-  await tester.tap(find.text('Plan').last);
+  await tester.tap(find.text('Diary').last);
   await pumpFrames(tester);
   await tester.tap(find.byTooltip('Add to breakfast'));
   await pumpFrames(tester);

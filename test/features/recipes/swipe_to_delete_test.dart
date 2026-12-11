@@ -11,7 +11,7 @@ import '../../support/fixtures.dart';
 
 /// Removing a recipe from the shared library (spec §5.2, §4).
 Future<void> openLibrary(WidgetTester tester, List<Recipe> recipes) async {
-  await pumpHearthApp(tester, recipes: recipes);
+  await pumpHearthApp(tester, startTab: 'Recipes', recipes: recipes);
   await pumpFrames(tester);
 }
 
@@ -40,7 +40,11 @@ void main() {
     final Recipe ribs = aRecipe(title: 'Braised short ribs', id: 'ribs');
     final Recipe soup = aRecipe(title: 'Leek and potato soup', id: 'soup');
 
-    await pumpHearthApp(tester, recipeStream: library.stream);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      recipeStream: library.stream,
+    );
     library.add(<Recipe>[ribs, soup]);
     await pumpFrames(tester);
 

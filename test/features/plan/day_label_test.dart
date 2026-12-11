@@ -39,7 +39,7 @@ void main() {
         selectedDateProvider.overrideWith(_FixedDate.new),
       ],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
   }
 

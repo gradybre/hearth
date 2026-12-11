@@ -7,17 +7,22 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/figure_text.dart';
 import '../../app/widgets/ink_card.dart';
 import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../app/widgets/sync_trouble_notice.dart';
+import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/format/figure_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/day_progress.dart';
 import '../../domain/planning/log_state_change.dart';
 import '../../domain/planning/logged_portion.dart';
@@ -28,8 +33,10 @@ import '../../domain/planning/portion_unit.dart';
 import '../../domain/planning/target_schedule.dart';
 import '../../domain/planning/week.dart';
 import '../../domain/recipes/macro_calculator.dart';
+import '../account/report_problem_screen.dart';
 import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
+import 'getting_started_card.dart';
 import 'log_sheet.dart';
 import 'log_slot_sheet.dart';
 import 'log_state_feedback.dart';
@@ -81,11 +88,25 @@ class DayScreen extends ConsumerWidget {
     final bool compact =
         MediaQuery.sizeOf(context).width < 372 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
+    final bool actionLeads = A11y.scaleOf(context) >= A11y.reflowThreshold;
 
     return entries.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object e, StackTrace s) =>
-          Center(child: Text('The day could not be read.\n$e')),
+      // The day is the screen Hearth opens on, so this is the failure most
+      // likely to be the first thing somebody sees. It said the exception
+      // and offered nothing (review N07).
+      error: (Object e, StackTrace s) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(HearthSpacing.lg),
+          child: UnreadableNotice(
+            what: 'This day could not be read.',
+            reassurance:
+                'Nothing has been lost — this is a read, not a write. '
+                'Anything you logged is still here.',
+            onRetry: () => ref.invalidate(dayEntriesProvider),
+          ),
+        ),
+      ),
       data: (List<MealPlanEntry> raw) {
         final List<ResolvedEntry> resolved = EntryResolver.resolveAll(
           raw,
@@ -107,25 +128,61 @@ class DayScreen extends ConsumerWidget {
               gutter * 3,
             ),
             children: <Widget>[
+              // What this device has not managed to send (review N17).
+              // Above the day rather than in Settings: this is the screen
+              // the logging happens on, and a log the other phone has not
+              // got looks exactly like one it has.
+              SyncTroubleNotice(
+                onOpenDetails: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ReportProblemScreen(),
+                  ),
+                ),
+              ),
               _DayHeader(date: date),
               SizedBox(height: compact ? HearthSpacing.sm : HearthSpacing.lg),
-              _RemainingCard(
-                date: date,
-                rawEntries: raw,
-                entries: resolved,
-                targets: targets,
-                targetResolution: targetResolution,
-              ),
+              // The summary and the action, in the order the room allows.
+              //
+              // Ordinarily the action goes directly under the figure it
+              // changes: logging used to be a 24pt `+` at the end of a
+              // meal's heading — one per slot, each the smallest control on
+              // the screen, on the screen the success bar is measured on.
+              // The `+`s are still there for somebody who has already
+              // scrolled to the meal they mean; this is the way in for
+              // somebody who has just eaten.
+              //
+              // Above [A11y.reflowThreshold] they swap. The summary is five
+              // or six lines of large type by then and it pushed Log food
+              // clean off the bottom of the screen — at three times the text
+              // on a small phone the action was some two hundred points
+              // below the fold, on the one screen the app is judged on
+              // (review N09). Nothing is hidden and nothing shrinks: the
+              // order simply puts the thing you came to do first, at exactly
+              // the sizes where there is no room for both.
+              ...<Widget>[
+                if (actionLeads) ...<Widget>[
+                  _LogFoodButton(date: date),
+                  const SizedBox(height: HearthSpacing.lg),
+                  _RemainingCard(
+                    date: date,
+                    rawEntries: raw,
+                    entries: resolved,
+                    targets: targets,
+                    targetResolution: targetResolution,
+                  ),
+                ] else ...<Widget>[
+                  _RemainingCard(
+                    date: date,
+                    rawEntries: raw,
+                    entries: resolved,
+                    targets: targets,
+                    targetResolution: targetResolution,
+                  ),
+                  const SizedBox(height: HearthSpacing.lg),
+                  _LogFoodButton(date: date),
+                ],
+              ],
               const SizedBox(height: HearthSpacing.lg),
-              // The primary action, directly under the figure it changes.
-              // Logging used to be a 24pt `+` at the end of a meal's heading
-              // — one per slot, each the smallest control on the screen, on
-              // the screen the success bar is measured on. The `+`s are
-              // still there for somebody who has already scrolled to the
-              // meal they mean; this is the way in for somebody who has just
-              // eaten.
-              _LogFoodButton(date: date),
-              const SizedBox(height: HearthSpacing.xl),
               // "Meals", which the templates have always drawn and this
               // screen could not afford. It cost a line on the one
               // screen where the fold is the binding constraint —
@@ -144,9 +201,27 @@ class DayScreen extends ConsumerWidget {
                   date: date,
                   recipes: recipes,
                   foods: foods,
+                  isLastSlot: slot == MealSlot.values.last,
                 ),
                 const SizedBox(height: HearthSpacing.lg),
               ],
+              // A short way in for an empty library (review N19). Hides
+              // itself once there is one, and on a dismissal.
+              //
+              // **At the end**, below the meals. It went above the header
+              // first and pushed Log food off a 320-point phone at ordinary
+              // text; below the summary it pushed the "Meals" heading off
+              // instead. Both break N09's promise about what this screen
+              // shows without scrolling, and a card explaining how to log a
+              // meal, in the way of logging a meal, is a joke the review
+              // did not make.
+              //
+              // Its first step reads "any meal above", which is now
+              // literally true: on a first use the five slots above it are
+              // compact "Nothing yet" rows, so the card is a short scroll
+              // down from a day with nothing in it and absent from a day
+              // with anything.
+              const GettingStartedCard(),
             ],
           ),
         );
@@ -216,25 +291,51 @@ class _DayHeader extends ConsumerWidget {
       context,
       title: 'Copy this day to',
       actionLabel: 'Copy',
-      excluding: from,
+      intent: DayPickerIntent.copyDay,
+      // The day being copied, not the day on screen: the range begins the
+      // day after it, and it cannot be one of its own destinations. Passed
+      // rather than read inside, so navigating behind the sheet cannot
+      // redirect the write (review N21).
+      source: from,
+      note:
+          'Copies arrive planned, not logged. Anything already on those '
+          'days stays.',
     );
     if (targets == null || targets.isEmpty) return;
 
-    final int copied = await ref
-        .read(planRepositoryProvider)
-        .copyDay(from: from, to: targets);
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    final List<MealPlanEntry> copied = await repository.copyDay(
+      from: from,
+      to: targets,
+    );
     ref.invalidate(dayEntriesProvider);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          copied == 0
-              ? 'Nothing on this day to copy.'
-              : 'Copied $copied ${copied == 1 ? 'item' : 'items'} to '
-                    '${targets.length} ${targets.length == 1 ? 'day' : 'days'}.',
-        ),
-      ),
+    if (copied.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nothing on this day to copy.')),
+      );
+      return;
+    }
+
+    // Undo of this operation, not of those days. A copy can land on four
+    // days at once, and putting them back by hand is four navigations and
+    // however many swipes — while the entries the destination already had
+    // must survive it untouched (review N05).
+    final int days = targets.length;
+    showUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      message:
+          'Copied ${copied.length} '
+          '${copied.length == 1 ? 'item' : 'items'} to '
+          '$days ${days == 1 ? 'day' : 'days'}.',
+      stackedAction: true,
+      onUndo: () async {
+        for (final MealPlanEntry entry in copied) {
+          await repository.removeEntry(entry.id);
+        }
+        ref.invalidate(dayEntriesProvider);
+      },
     );
   }
 }
@@ -711,7 +812,7 @@ class _DayHero extends StatelessWidget {
                 runSpacing: HearthSpacing.xxs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Text(headline, style: context.text.heroReadout),
+                  FigureText(headline, style: context.text.heroReadout),
                   if (indicator != null)
                     Icon(indicator.icon, size: 20, color: tone),
                 ],
@@ -1103,6 +1204,7 @@ class _SlotSection extends ConsumerWidget {
     required this.date,
     required this.recipes,
     required this.foods,
+    required this.isLastSlot,
   });
 
   final MealSlot slot;
@@ -1110,6 +1212,11 @@ class _SlotSection extends ConsumerWidget {
   final DateTime date;
   final Map<String, Recipe> recipes;
   final Map<String, Food> foods;
+
+  /// The last section draws no closing rule: there is nothing under it to be
+  /// separated from, and a line across the foot of the day reads as a cut-off
+  /// list rather than as a boundary.
+  final bool isLastSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1177,13 +1284,37 @@ class _SlotSection extends ConsumerWidget {
               style: context.text.metadata.copyWith(color: colors.textMuted),
             ),
         ],
-        for (final ResolvedEntry entry in entries)
+        for (final (int index, ResolvedEntry entry) in entries.indexed)
           _EntryRow(
             entry: entry,
             date: date,
             recipe: recipes[entry.entry.refId],
             food: foods[entry.entry.refId],
+            // The rules between the rows belong to the meal. The one after
+            // its last row would sit exactly where the section's own
+            // boundary goes, and two hairlines a few points apart read as a
+            // mistake rather than as emphasis — so the last row gives its
+            // border up and the section draws the boundary (review N23).
+            isLastInSection: index == entries.length - 1,
           ),
+        if (!isLastSlot) ...<Widget>[
+          // An empty meal has no row to leave the gap its rows leave.
+          if (entries.isEmpty) const SizedBox(height: HearthSpacing.sm),
+          // One boundary between every pair of meals, whether or not either
+          // has anything in it. The day used to draw no section rule at all:
+          // what read as one was each entry row's own bottom border, so a
+          // meal with food in it ended in a line and an empty meal ended in
+          // nothing, and empty Breakfast ran straight into Lunch (N23).
+          //
+          // The same token, thickness and full width as those row borders,
+          // because it is the same line — it has simply stopped depending on
+          // whether anybody ate.
+          Container(
+            key: ValueKey<String>('meal-section-rule-${slot.name}'),
+            height: 1,
+            color: colors.outline,
+          ),
+        ],
       ],
     );
   }
@@ -1200,12 +1331,17 @@ class _EntryRow extends ConsumerWidget {
     required this.date,
     required this.recipe,
     required this.food,
+    this.isLastInSection = false,
   });
 
   final ResolvedEntry entry;
   final DateTime date;
   final Recipe? recipe;
   final Food? food;
+
+  /// Whether the meal's own boundary follows this row, in which case the row
+  /// draws no border of its own (review N23).
+  final bool isLastInSection;
 
   bool get _sourceAvailable => switch (entry.entry.refType) {
     PlanRefType.recipe => recipe != null && !recipe!.isDeleted,
@@ -1337,6 +1473,22 @@ class _EntryRow extends ConsumerWidget {
     ref.invalidate(dayEntriesProvider);
   }
 
+  /// The menu's Remove, with the same Undo the swipe has (review N04).
+  ///
+  /// There are three ways to take a meal off a day — swipe it, this menu,
+  /// and Remove inside the portion editor — and only the swipe could be
+  /// taken back. Which route somebody happened to use is not a decision
+  /// about how much they meant it.
+  Future<void> _removeWithUndo(BuildContext context, WidgetRef ref) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await _remove(ref);
+    showUndoSnackBar(
+      messenger,
+      message: 'Removed $_label.',
+      onUndo: () => _restore(ref),
+    );
+  }
+
   /// Puts back what a swipe took away — the same row, not a copy of it.
   ///
   /// The delete is real rather than a flag, but the entry keeps its identity
@@ -1454,7 +1606,7 @@ class _EntryRow extends ConsumerWidget {
       case _EntryAction.planAgain:
         await _planAgain(context, ref);
       case _EntryAction.remove:
-        await _remove(ref);
+        await _removeWithUndo(context, ref);
     }
   }
 
@@ -1599,7 +1751,9 @@ class _EntryRow extends ConsumerWidget {
           color: colors.background,
           child: Container(
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.outline)),
+              border: isLastInSection
+                  ? null
+                  : Border(bottom: BorderSide(color: colors.outline)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1614,7 +1768,7 @@ class _EntryRow extends ConsumerWidget {
                         button: true,
                         label:
                             'Open ${_sourceKind.toLowerCase()} $_label. '
-                            '$_detail. $calories.',
+                            '$_detail. $calories.$_spokenWarning',
                         hint: 'Shows current library details',
                         onTap: () => _openSource(context),
                         onLongPress: () => _showOptions(context, ref),
@@ -1830,7 +1984,11 @@ class _EntryRow extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            'Full recipe · ${_portion(recipe!.servings)}',
+                            // "The full recipe, 6 servings" — the yield is
+                            // what "full recipe" *means* here, so it reads
+                            // as one statement rather than two items the
+                            // dot joined.
+                            'The full recipe, ${_portion(recipe!.servings)}',
                             style: text.metadata.copyWith(
                               color: colors.textMuted,
                             ),
@@ -1859,6 +2017,20 @@ class _EntryRow extends ConsumerWidget {
     return null;
   }
 
+  /// What this row is, as a sentence, for the row's spoken label.
+  ///
+  /// This was `'$_sourceKind · $status · $portion'` with a warning dotted
+  /// on the end — up to five parts joined by centred dots (review N10).
+  /// On screen the row never showed that: the portion, the calories and
+  /// [_warning] are separate lines. The chain only ever existed in the
+  /// semantics label, where a centred dot is read as nothing at all, so
+  /// a screen-reader user heard "Recipe planned 2 servings serving no
+  /// longer available" — a run-on, while a sighted reader got structure.
+  /// The same asymmetry N03 found between `≈` and "about".
+  ///
+  /// So: English. The warning is a sentence of its own, because on screen
+  /// it is a line of its own, and [_spokenWarning] is where the label
+  /// adds it.
   String get _detail {
     final MacroSnapshot? snapshot = entry.entry.isLogged
         ? entry.entry.macroSnapshot
@@ -1866,12 +2038,13 @@ class _EntryRow extends ConsumerWidget {
     final String portion = snapshot == null
         ? _portion(entry.entry.servings)
         : loggedPortionLabel(snapshot);
-    final String status = entry.entry.isLogged ? 'logged' : 'planned';
-    final String detail = '$_sourceKind · $status · $portion';
-    if (!_sourceAvailable) return '$detail · source no longer in your library';
-    if (entry.isUncostable) return '$detail · serving no longer available';
-    return detail;
+    final String status = entry.entry.isLogged ? 'Logged' : 'Planned';
+    return '$status ${_sourceKind.toLowerCase()}, $portion';
   }
+
+  /// [_warning] as its own sentence, or nothing. Empty rather than null so
+  /// a label can interpolate it without a conditional.
+  String get _spokenWarning => _warning == null ? '' : ' $_warning!.';
 
   static String _portion(double servings) {
     final String amount = servings == servings.roundToDouble()

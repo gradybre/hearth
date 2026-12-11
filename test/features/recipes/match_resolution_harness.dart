@@ -11,6 +11,7 @@ import 'package:hearth/data/adapters/recipe_ai.dart';
 import 'package:hearth/data/local/editor_draft_store.dart';
 import 'package:hearth/data/repositories/food_repository.dart';
 import 'package:hearth/domain/models/food.dart';
+import 'package:hearth/domain/models/recipe.dart';
 import 'package:hearth/domain/parsing/ingredient_parser.dart';
 import 'package:hearth/features/foods/barcode_scan_screen.dart';
 import 'package:hearth/features/foods/food_editor_screen.dart';
@@ -71,9 +72,19 @@ class ResolutionDrafts extends Fake implements EditorDraftStore {
 }
 
 class ResolutionSource implements NutritionSource {
-  ResolutionSource({this.answers = const {}, this.barcodes = const {}});
+  ResolutionSource({
+    this.answers = const {},
+    this.barcodes = const {},
+    this.unreachableFor = const <String>{},
+  });
   Map<String, List<NutritionMatch>> answers;
   final Map<String, NutritionMatch> barcodes;
+
+  /// Queries this source throws on, so a test can have the chain come back
+  /// genuinely incomplete rather than merely empty. `NutritionLookup` catches
+  /// per source and records [displayName] as unreachable.
+  final Set<String> unreachableFor;
+
   final List<String> queries = [];
   @override
   String get displayName => 'Synthetic resolution fixture';
@@ -82,6 +93,12 @@ class ResolutionSource implements NutritionSource {
   @override
   Future<List<NutritionMatch>> search(String query, {int limit = 20}) async {
     queries.add(query);
+    if (unreachableFor.contains(query)) {
+      // The only thing the chain catches, by design: anything else is a bug
+      // in a source, and `NutritionLookup` deliberately refuses to relabel
+      // it "unreachable".
+      throw const NutritionSourceUnavailable('synthetic outage');
+    }
     return answers[query] ?? [];
   }
 }
@@ -122,6 +139,7 @@ Future<ResolutionHarness> pumpResolution(
   Size size = const Size(390, 844),
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  RecipeKind kind = RecipeKind.cooked,
 }) async {
   final harness = ResolutionHarness(
     foods ?? ResolutionFoods(),
@@ -174,6 +192,7 @@ Future<ResolutionHarness> pumpResolution(
                       .map(IngredientParser.parse)
                       .toList(),
                   estimates: estimates,
+                  kind: kind,
                 );
                 harness.returned = true;
               },

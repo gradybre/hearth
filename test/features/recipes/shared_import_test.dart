@@ -59,7 +59,7 @@ void main() {
       const SharedContent(url: 'https://halfbakedharvest.com/short-ribs/'),
     );
 
-    expect(find.text('Read the recipe'), findsOneWidget);
+    expect(find.text('Read recipe'), findsOneWidget);
     expect(
       find.widgetWithText(
         TextField,
@@ -93,7 +93,7 @@ void main() {
     );
 
     final FilledButton read = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Read the recipe'),
+      find.widgetWithText(FilledButton, 'Read recipe'),
     );
     expect(read.onPressed, isNull);
   });
@@ -109,7 +109,7 @@ void main() {
 
     expect(find.widgetWithText(TextField, dm), findsOneWidget);
 
-    await tester.tap(find.text('Read the recipe'));
+    await tester.tap(find.text('Read the text'));
     await pumpFrames(tester);
 
     expect(ai.lastText, dm);
@@ -125,11 +125,11 @@ void main() {
     // does not build what is off screen — so it has to be scrolled to before
     // it can be said to exist.
     await tester.scrollUntilVisible(
-      find.text('Read the recipe'),
+      find.text('Read 1 image'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Read the recipe'), findsOneWidget);
+    expect(find.text('Read 1 image'), findsOneWidget);
   });
 
   testWidgets('a share while nothing was shared changes nothing', (
@@ -139,6 +139,6 @@ void main() {
     await pumpFrames(tester, frames: 12);
 
     // Still on the library, not pushed into an empty import.
-    expect(find.text('Read the recipe'), findsNothing);
+    expect(find.textContaining('Read '), findsNothing);
   });
 }

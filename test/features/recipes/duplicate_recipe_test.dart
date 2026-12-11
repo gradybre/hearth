@@ -85,7 +85,7 @@ void main() {
     );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await tester.tap(find.text('My usual bowl'));
+    await openRecipeNamed(tester, 'My usual bowl', eatenOut: true);
     await pumpFrames(tester, frames: 12);
 
     await tester.tap(find.byTooltip('Duplicate this recipe'));
@@ -104,7 +104,7 @@ void main() {
     );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await tester.tap(find.text('My usual bowl'));
+    await openRecipeNamed(tester, 'My usual bowl', eatenOut: true);
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.byTooltip('Duplicate this recipe'));
     await pumpFrames(tester, frames: 12);

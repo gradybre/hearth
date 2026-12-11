@@ -30,7 +30,7 @@ Food _currentFood() => aFood(
 );
 
 Future<void> _edit(WidgetTester tester) async {
-  await tester.tap(find.text('Plan').last);
+  await tester.tap(find.text('Diary').last);
   await pumpFrames(tester, frames: 12);
   await tester.longPress(find.text('Greek yoghurt').last);
   await pumpFrames(tester, frames: 12);

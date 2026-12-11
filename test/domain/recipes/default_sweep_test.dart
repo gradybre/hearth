@@ -23,6 +23,85 @@ Recipe chilli({
 );
 
 void main() {
+  group('a sweep matches each recipe against its own kitchen (§5.2)', () {
+    // The matcher scopes by recipe kind, but this sweep handed it the whole
+    // library and let the default `RecipeKind.cooked` stand — so a meal you
+    // ate out was swept against the shelf you cook from, which is the one
+    // direction §5.2 says is never automatic.
+    Food restaurantChicken() => aFood(
+      'Chicken',
+      id: 'food-chipotle-chicken',
+      brand: 'Chipotle',
+      source: FoodSource.restaurant,
+    ).asDefault();
+
+    Food ownChicken() =>
+        aFood('Chicken breast', id: 'food-own-chicken').asDefault();
+
+    Recipe bowl() => aRecipe(
+      title: 'Burrito bowl',
+      id: 'recipe-bowl',
+      kind: RecipeKind.eatenOut,
+      ingredients: <RecipeIngredient>[
+        anIngredient('chicken', id: 'recipe-bowl-chicken'),
+      ],
+    );
+
+    Recipe stirFry() => aRecipe(
+      title: 'Stir fry',
+      id: 'recipe-fry',
+      ingredients: <RecipeIngredient>[
+        anIngredient('chicken', id: 'recipe-fry-chicken'),
+      ],
+    );
+
+    test('a meal eaten out is never swept against your own shelf', () {
+      final List<DefaultSweepChange> changes = DefaultSweep.proposals(
+        recipes: <Recipe>[bowl()],
+        library: <Food>[ownChicken()],
+      );
+
+      expect(changes, isEmpty);
+    });
+
+    test('and it is swept against that restaurant\'s menu', () {
+      final List<DefaultSweepChange> changes = DefaultSweep.proposals(
+        recipes: <Recipe>[bowl()],
+        library: <Food>[ownChicken(), restaurantChicken()],
+      );
+
+      expect(changes, hasLength(1));
+      expect(changes.single.food.id, 'food-chipotle-chicken');
+    });
+
+    test('a recipe you cook is never swept against a menu', () {
+      final List<DefaultSweepChange> changes = DefaultSweep.proposals(
+        recipes: <Recipe>[stirFry()],
+        library: <Food>[restaurantChicken()],
+      );
+
+      expect(changes, isEmpty);
+    });
+
+    test('two kinds in one library are each answered from their own set', () {
+      final List<DefaultSweepChange> changes = DefaultSweep.proposals(
+        recipes: <Recipe>[bowl(), stirFry()],
+        library: <Food>[ownChicken(), restaurantChicken()],
+      );
+
+      expect(changes, hasLength(2));
+      expect(
+        <String, String>{
+          for (final DefaultSweepChange c in changes) c.recipe.id: c.food.id,
+        },
+        <String, String>{
+          'recipe-bowl': 'food-chipotle-chicken',
+          'recipe-fry': 'food-own-chicken',
+        },
+      );
+    });
+  });
+
   group('what a sweep proposes', () {
     test('a line a default answers, with no food on it', () {
       final List<DefaultSweepChange> changes = DefaultSweep.proposals(

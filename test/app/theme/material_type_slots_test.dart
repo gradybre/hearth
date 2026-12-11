@@ -43,9 +43,9 @@ void main() {
   // Regression: `headlineSmall` was never set, and Material 3 resolves an
   // AlertDialog's title from exactly that slot. So every confirmation title in
   // the app — "Sign out?", "Discard this recipe?" — was drawn in Material's
-  // default face while every other label in the app was Fraunces. Nothing
-  // about it was visible to a colour or a layout check; only the typeface was
-  // wrong.
+  // default face while every other label in the app was Hearth's serif.
+  // Nothing about it was visible to a colour or a layout check; only the
+  // typeface was wrong.
   //
   // This asserts the requirement (a dialog title is Hearth's serif) through
   // AlertDialog's own resolution, so it keeps holding if Flutter ever moves

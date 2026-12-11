@@ -90,7 +90,7 @@ Future<void> openChat(
   await pumpHearthApp(tester, recipeAi: ai, nutritionSources: nutrition);
   // Through the menu, as a person does. This tapped the old AI button's icon
   // directly; that icon is now a row inside the Add recipe sheet (U05).
-  await addRecipeVia(tester, 'Generate with AI');
+  await addRecipeVia(tester, 'Create with AI');
 }
 
 Future<void> say(WidgetTester tester, String text) async {
@@ -107,7 +107,7 @@ void main() {
     await openChat(tester, ai: FakeAi(answers: <AiRecipe>[pasta()]));
 
     // So nobody has to wonder whether their allergy was remembered.
-    expect(find.textContaining('Describe what you want'), findsOneWidget);
+    expect(find.textContaining('Create a recipe'), findsOneWidget);
     expect(find.textContaining('food profile is empty'), findsOneWidget);
   });
 
@@ -121,7 +121,7 @@ void main() {
     expect(find.text('A quick weeknight pasta'), findsOneWidget);
     expect(find.text('A quick one, plenty of heat.'), findsOneWidget);
     expect(find.text('Chilli garlic pasta'), findsOneWidget);
-    expect(find.text('Read it and save'), findsOneWidget);
+    expect(find.text('Review recipe draft'), findsOneWidget);
   });
 
   testWidgets(
@@ -162,7 +162,7 @@ void main() {
 
     expect(find.text('Mild pasta'), findsOneWidget);
     expect(find.text('Fiery pasta'), findsOneWidget);
-    expect(find.text('Read it and save'), findsNWidgets(2));
+    expect(find.text('Review recipe draft'), findsNWidgets(2));
   });
 
   testWidgets('a failure keeps the conversation and offers another go', (
@@ -191,7 +191,7 @@ void main() {
   ) async {
     await openChat(tester, ai: FakeAi(answers: <AiRecipe>[pasta()]));
     await say(tester, 'A quick weeknight pasta');
-    await tester.tap(find.text('Read it and save'));
+    await tester.tap(find.text('Review recipe draft'));
     await pumpFrames(tester, frames: 20);
 
     expect(find.text('Check and save'), findsOneWidget);
@@ -241,7 +241,7 @@ void main() {
       ],
     );
     await say(tester, 'A quick weeknight pasta');
-    await tester.tap(find.text('Read it and save'));
+    await tester.tap(find.text('Review recipe draft'));
     await pumpFrames(tester, frames: 20);
     await tester.tap(find.text('Find nutrition for 1 ingredient'));
     await pumpFrames(tester, frames: 30);
@@ -270,7 +270,7 @@ void main() {
         ),
       );
       await say(tester, 'Something spicy');
-      await tester.tap(find.text('Read it and save'));
+      await tester.tap(find.text('Review recipe draft'));
       await pumpFrames(tester, frames: 20);
       await tester.tap(find.text('Find nutrition for 1 ingredient'));
       await pumpFrames(tester, frames: 30);

@@ -40,7 +40,7 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.text('Diary').last);
       await pumpFrames(tester);
       // Scrolled to first: the day screen's primary "Log food" button sits
       // between the summary and the meals, so a meal near the bottom of
@@ -51,11 +51,10 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.text('Plan a restaurant meal'));
       await pumpFrames(tester);
-      await tester.tap(find.text("Freddy's").last);
-      await pumpFrames(tester);
+      await openRestaurantBuilder(tester, "Freddy's");
       await tester.tap(find.text('Steakburger').last);
       await pumpFrames(tester);
-      await tester.tap(find.text('Review meal'));
+      await tester.tap(find.text('Review order'));
       await pumpFrames(tester);
       await tester.enterText(find.byType(TextField).first, "Friday's burger");
       await tester.tap(find.text('Save and add to dinner'));

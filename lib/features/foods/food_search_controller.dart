@@ -138,6 +138,15 @@ class FoodSearchController extends Notifier<FoodSearchState> {
       // A short page because a source was down is not an exhausted one, but
       // asking again with a bigger limit would not mend it either — the
       // retry that matters is the search itself, which typing again performs.
+      //
+      // Counted *before* the library matches are dropped, and deliberately.
+      // The question is whether the chain filled the page it was asked for,
+      // not how many rows survived to be drawn: `loadMore` re-asks with a
+      // bigger limit, so counting the drawn rows would stop paging the moment
+      // a page happened to be mostly foods this household already owns —
+      // hiding external results that are really there. A visibly short list
+      // under a "Show more" is the honest reading of "there is probably more
+      // beyond this page", not an off-by-something.
       hasMore: found.length >= _limit && _limit < _maxLimit,
       unreachable: outcome.unreachable,
     );

@@ -31,6 +31,27 @@ abstract final class FoodQuantityFormat {
     );
   }
 
+  /// The same figure, without the conversion's second decimal (review N16).
+  ///
+  /// For a shopping row, where "8.01 oz" of a 227-gram need is precision
+  /// about the arithmetic rather than about the shelf. See
+  /// [QuantityFormat.forShelf] for why a package's own printed weight does
+  /// not go through here.
+  static String forShelf(
+    Quantity quantity, {
+    Food? food,
+    UnitSystem system = UnitSystem.imperial,
+    Iterable<String> rawSources = const <String>[],
+  }) {
+    return QuantityFormat.forShelf(
+      quantity,
+      system: system,
+      massDisplayMode: food?.massDisplayMode ?? MassDisplayMode.automatic,
+      packSize: food?.packSize,
+      packageUnit: _packageUnitFrom(rawSources),
+    );
+  }
+
   /// The mass unit implied by explicit pack-size syntax in [rawSources]
   /// ("2 x 400g cans", "4 (10 oz) bags") — or null when none of them carry
   /// such evidence. When more than one source disagrees, pound beats ounce

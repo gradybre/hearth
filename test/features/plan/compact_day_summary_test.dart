@@ -14,6 +14,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import '../../support/swept_surfaces.dart';
 
 /// The day's summary, compact (spec §5.6, U01).
 ///
@@ -76,7 +77,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     return db;
   }
@@ -197,6 +198,12 @@ void main() {
     await tester.tap(find.text('Less'));
     await pumpFrames(tester, frames: 12);
 
+    // And scrolled back, for the mirror of the same trap: collapsing the
+    // card shortens the list under a scroll position that does not move,
+    // so the control is above the range a ListView has built and
+    // `find.text` sees nothing. It is on the screen; it has to be brought
+    // to the test.
+    await SweepTools(tester).bring(find.text('Nutrition details'));
     expect(find.text('Nutrition details'), findsOneWidget);
   });
 
@@ -273,7 +280,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     await openDayNutrition(tester);
 

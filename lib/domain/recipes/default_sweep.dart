@@ -40,6 +40,11 @@ class DefaultSweepChange {
 ///    which, and a sweep is the worst place to guess;
 ///  * optional lines are included, because a line being excluded from macros
 ///    does not make its food unknowable.
+///
+/// And each recipe is swept against its own kitchen: a meal eaten out is
+/// answered from that restaurant's menu, a recipe you cook from your own
+/// shelf (spec §5.2). [IngredientMatcher.matchable] has always drawn that
+/// line; a caller that forgets to pass `kind` steps around it silently.
 abstract final class DefaultSweep {
   /// Every change marking defaults would make, across the whole library.
   static List<DefaultSweepChange> proposals({
@@ -55,7 +60,15 @@ abstract final class DefaultSweep {
         if (!recipe.isDeleted)
           for (final RecipeIngredient ingredient in recipe.allIngredients)
             if (ingredient.foodId == null)
-              if (IngredientMatcher.defaultsFor(ingredient.name, library)
+              // `kind`, not the default: a sweep that left it out matched a
+              // meal eaten out against the shelf you cook from, which is the
+              // one direction §5.2 says is never automatic. The matcher has
+              // scoped by kind all along; this was the caller going around it.
+              if (IngredientMatcher.defaultsFor(
+                    ingredient.name,
+                    library,
+                    kind: recipe.kind,
+                  )
                   case final List<Food> found when found.length == 1)
                 if (byId[found.single.id] case final Food food)
                   DefaultSweepChange(

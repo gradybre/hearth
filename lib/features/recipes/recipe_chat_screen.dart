@@ -83,7 +83,7 @@ class _RecipeChatScreenState extends ConsumerState<RecipeChatScreen> {
       appBar: AppBar(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
-        title: Text('Write me a recipe', style: context.text.sectionHeader),
+        title: Text('Homemade recipe', style: context.text.sectionHeader),
         actions: <Widget>[
           if (state.messages.isNotEmpty)
             TextButton(
@@ -157,7 +157,12 @@ class _Opening extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('Describe what you want', style: context.text.recipeTitle),
+              Text('Create a recipe', style: context.text.recipeTitle),
+              const SizedBox(height: HearthSpacing.xs),
+              Text(
+                "Describe what you'd like to make.",
+                style: context.text.body.copyWith(color: colors.textSecondary),
+              ),
               const SizedBox(height: HearthSpacing.sm),
               Text(
                 '"A high-protein weeknight pasta for two." Then change your '
@@ -173,19 +178,28 @@ class _Opening extends ConsumerWidget {
                   icon: Icons.person_outline,
                   text:
                       'Your food profile is empty. Fill it in and Hearth '
-                      'will keep to your allergies and dislikes without being '
-                      'asked.',
+                      'will be told your allergies and dislikes without you '
+                      'saying them again.',
                 )
               else ...<Widget>[
+                // Told, not guaranteed. The restrictions go into the
+                // generator's prompt and nothing afterwards checks the
+                // recipe that comes back, so "never uses peanuts" was a
+                // promise this pipeline cannot keep (review N08). Still
+                // shown, because the half that was right is that nobody
+                // should have to wonder whether the allergy was
+                // remembered.
                 if (profile.allergies.isNotEmpty)
                   _Note(
                     icon: Icons.block,
-                    text: 'Never uses ${profile.allergies.join(', ')}.',
+                    text:
+                        'Told to avoid ${profile.allergies.join(', ')}. '
+                        'Check the ingredients.',
                   ),
                 if (profile.dislikes.isNotEmpty)
                   _Note(
                     icon: Icons.thumb_down_outlined,
-                    text: 'Avoids ${profile.dislikes.join(', ')}.',
+                    text: 'Told to avoid ${profile.dislikes.join(', ')}.',
                   ),
               ],
             ],
@@ -263,12 +277,32 @@ class _Bubble extends StatelessWidget {
                     color: colors.textMuted,
                   ),
                 ),
+                const SizedBox(height: HearthSpacing.sm),
+                // The sentence that keeps a written-out calorie figure from
+                // being read as nutrition. What the model says about macros
+                // is prose; the numbers come from matching each ingredient
+                // to a food, which happens in the review (spec §5.4).
+                Text(
+                  'Nutrition is matched to food data during review. '
+                  "Suggested figures aren't confirmed nutrition.",
+                  style: context.text.metadata.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: HearthSpacing.md),
                 SizedBox(
                   height: HearthTouch.minTarget,
                   child: FilledButton(
                     onPressed: onSave,
-                    child: const Text('Read it and save'),
+                    child: const Text('Review recipe draft'),
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                // CLAUDE.md rule 4, where the hand-off actually happens.
+                Text(
+                  'Nothing enters your library until you review and save.',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textMuted,
                   ),
                 ),
               ],

@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/theme/hearth_typography.dart';
 import '../../data/local/collection_store.dart';
 import '../../domain/recipes/recipe_query.dart';
 import 'recipe_filters_sheet.dart';
@@ -88,7 +89,12 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
             textInputAction: TextInputAction.search,
             style: context.text.body,
             decoration: InputDecoration(
-              hintText: 'Search recipes and ingredients',
+              // Says which half it searches, because the field sits under
+              // a scope switch and searching the one you are not in is the
+              // mistake the switch otherwise invites.
+              hintText: filter.scope == RecipeScope.restaurant
+                  ? 'Search restaurant orders'
+                  : 'Search homemade recipes',
               hintStyle: context.text.body.copyWith(color: colors.textMuted),
               prefixIcon: Icon(Icons.search, color: colors.textMuted),
               // A field, not a panel. Material's default padding makes it
@@ -241,7 +247,6 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
   /// tab too, and it is on the screen rather than behind the button, so
   /// counting it would be counting the same narrowing twice.
   static int _countBehindTheButton(RecipeFilter filter) =>
-      (filter.eatenOutOnly ? 1 : 0) +
       filter.tags.length +
       filter.cuisines.length +
       filter.collectionIds.length +
@@ -274,8 +279,6 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
       ),
     if (filter.favoritesOnly)
       _Applied('Only favorites', control.toggleFavoritesOnly),
-    if (filter.eatenOutOnly)
-      _Applied('Only eaten out', control.toggleEatenOutOnly),
     if (filter.maxTotalTime case final Duration limit)
       _Applied(
         RecipeTimeFilter.labelFor(limit),
@@ -438,11 +441,33 @@ class _FilterTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
     final TextStyle style = selected
-        ? context.text.label.copyWith(color: colors.textPrimary)
-        : context.text.label.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w400,
-            fontVariations: const <FontVariation>[FontVariation('wght', 400)],
+        // 700, because the unselected tab had to come up to 600 and the
+        // weight is the third thing that says which tab is chosen, after
+        // the accent underline and the ink. Raising this one keeps that
+        // third cue instead of deleting the test that asserts it.
+        ? HearthTypography.atWeight(
+            context.text.label.copyWith(color: colors.textPrimary),
+            700,
+          )
+        // Up from 400, with the selected tab raised above it so the weight
+        // still says which is chosen.
+        //
+        // It was 400, which failed the WCAG text-contrast guideline in
+        // dark mode on CI's Linux — 2.12 against a floor of 4.5 — while
+        // passing on macOS. The guideline samples rendered pixels, and at
+        // 13.5pt thin ink is almost all antialiased edge: the colour it
+        // reported as the foreground was textSecondary at about a third
+        // coverage. No palette change could have fixed that. It read as
+        // 15pt until Phase A re-derived the sans sizes to hold cap height,
+        // and a weight trick tuned at the larger size did not survive the
+        // smaller one.
+        //
+        // Through `atWeight`, which keeps the optical-size axis. Replacing
+        // `fontVariations` by hand dropped it, and that cost nothing until
+        // the sans became a face that has one.
+        : HearthTypography.atWeight(
+            context.text.label.copyWith(color: colors.textSecondary),
+            600,
           );
 
     final Widget face = pill

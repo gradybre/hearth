@@ -91,6 +91,58 @@ abstract final class QuantityFormat {
     return formatIn(quantity, authored, preservePrecision: true);
   }
 
+  /// What a shopper reads at the shelf (spec §5.7, review N16).
+  ///
+  /// The same number as [format], with the conversion noise taken off. A
+  /// 227-gram need printed itself "8.01 oz" and a 1,600-gram one "3.53 lb":
+  /// both exact, both two decimal places of a figure nobody can weigh out,
+  /// and the hundredths are an artefact of the conversion rather than
+  /// anything a recipe asked for.
+  ///
+  /// [formatAsAuthored] deliberately keeps that precision, because a
+  /// 14.5-ounce can is not a 15-ounce can and a package's printed weight is
+  /// the shop's own word. This is the other case: a derived total, where the
+  /// second decimal is the arithmetic talking to itself.
+  ///
+  /// Rounds to the nearest tenth rather than up. A tenth of a pound is 45
+  /// grams, overstating a need is as wrong at the counter as understating
+  /// it, and the exact figure is kept — this changes what the row says, not
+  /// what the list knows.
+  static String forShelf(
+    Quantity quantity, {
+    UnitSystem system = UnitSystem.imperial,
+    MassDisplayMode massDisplayMode = MassDisplayMode.automatic,
+    Quantity? packSize,
+    Unit? packageUnit,
+  }) {
+    final String exact = format(
+      quantity,
+      system: system,
+      massDisplayMode: massDisplayMode,
+      packSize: packSize,
+      packageUnit: packageUnit,
+    );
+    final Match? match = RegExp(r'^(-?[\d,]+)\.(\d\d)(\s.*)?$')
+        .firstMatch(exact);
+    if (match == null) return exact;
+    final double whole = double.parse(match.group(1)!.replaceAll(',', ''));
+    final int hundredths = int.parse(match.group(2)!);
+    final String rest = match.group(3) ?? '';
+    final double rounded = whole + (hundredths / 10).round() / 10;
+    // A tenth of an ounce of something is still some of it. Rounding 0.01 oz
+    // to "0 oz" would report the opposite of the truth, which is the rule
+    // `_imperialMassDecimal` already keeps below a hundredth; this keeps it
+    // at the next decimal up.
+    if (rounded == 0) return exact;
+    // No thousands separator, because [format] does not use one: a rounded
+    // 1,000.53 lb printing "1,001 lb" beside an exact 1000 printing
+    // "1000 lb" would be two spellings of the same shelf.
+    final String number = rounded == rounded.roundToDouble()
+        ? rounded.round().toString()
+        : rounded.toStringAsFixed(1);
+    return '$number$rest';
+  }
+
   /// Formats [quantity] in a specific [unit].
   static String formatIn(
     Quantity quantity,

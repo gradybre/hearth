@@ -257,7 +257,7 @@ void main() {
             ),
           ],
         );
-        await addRecipeVia(tester, 'Write a recipe');
+        await addRecipeVia(tester, 'Write or paste a recipe');
         await pumpFrames(tester, frames: 20);
         await tester.enterText(
           find.widgetWithText(TextField, 'Braised short ribs'),

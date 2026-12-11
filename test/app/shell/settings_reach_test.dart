@@ -18,7 +18,7 @@ void main() {
     await pumpFrames(tester, frames: 12);
   }
 
-  for (final String tab in <String>['Recipes', 'Plan', 'Shopping', 'Foods']) {
+  for (final String tab in <String>['Diary', 'Recipes', 'Shopping', 'Foods']) {
     testWidgets('$tab can reach Settings without going home first', (
       WidgetTester tester,
     ) async {

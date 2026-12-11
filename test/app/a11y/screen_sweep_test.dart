@@ -83,7 +83,7 @@ void main() {
   );
 
   /// The four tabs, by the label the shell shows.
-  const List<String> tabs = <String>['Recipes', 'Plan', 'Shopping', 'Foods'];
+  const List<String> tabs = <String>['Diary', 'Recipes', 'Shopping', 'Foods'];
 
   /// The tab itself, rather than the word printed on it.
   ///
@@ -637,7 +637,7 @@ void main() {
       await at3x(tester);
       await pumpFrames(tester);
 
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 15);
 
       expect(tester.takeException(), isNull);

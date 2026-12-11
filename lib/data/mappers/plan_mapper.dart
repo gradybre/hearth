@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/models/macros.dart';
+import '../../domain/planning/cooked_batch.dart';
 import '../../domain/planning/day_progress.dart';
 import '../../domain/planning/logged_portion.dart';
 import '../../domain/planning/meal_plan.dart';
@@ -64,6 +65,7 @@ abstract final class PlanMapper {
     'captured_at',
     'label',
     'logged_portion',
+    'cooked_batch',
   };
 
   static Map<String, Object?> snapshotToJson(MacroSnapshot snapshot) =>
@@ -99,6 +101,14 @@ abstract final class PlanMapper {
         'label': snapshot.label,
         if (snapshot.loggedPortion case final LoggedPortion portion)
           'logged_portion': portion.toJson(),
+        // The pot this portion was a share of, when one was weighed
+        // (review N12). Written beside the macros rather than looked up
+        // later: the recipe's yield can be rescaled tomorrow and this batch
+        // still weighed what it weighed. Omitted entirely when nobody
+        // weighed anything, which is the ordinary case and every meal logged
+        // before this existed.
+        if (snapshot.cookedBatch case final CookedBatch batch)
+          'cooked_batch': batch.toJson(),
       };
 
   /// Rebuilds a snapshot from stored JSON.
@@ -112,6 +122,7 @@ abstract final class PlanMapper {
     final LoggedPortion? portion = LoggedPortion.fromJson(
       decoded['logged_portion'],
     );
+    final CookedBatch? batch = CookedBatch.fromJson(decoded['cooked_batch']);
 
     return MacroSnapshot(
       macros: Macros(
@@ -137,10 +148,17 @@ abstract final class PlanMapper {
       usesApproximatePackageNutrition:
           decoded['uses_approximate_package_nutrition'] == true,
       loggedPortion: portion,
+      // Absent or malformed reads as "no pot was weighed", never as an
+      // invented one — the same rule `coverage` follows just above.
+      cookedBatch: batch,
       unreadFields: <String, Object?>{
         for (final MapEntry<String, Object?> field in decoded.entries)
           if (!_snapshotKeys.contains(field.key) ||
-              (field.key == 'logged_portion' && portion == null))
+              (field.key == 'logged_portion' && portion == null) ||
+              // Same treatment: a record this reader could not use stays
+              // opaque rather than being dropped, so a local portion edit
+              // cannot delete a newer client's evidence of the pot.
+              (field.key == 'cooked_batch' && batch == null))
             field.key: field.value,
       },
       servings: _double(decoded['servings']),

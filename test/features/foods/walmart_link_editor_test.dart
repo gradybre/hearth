@@ -3,8 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/walmart_fixtures.dart';
+import 'editor_navigation.dart';
 
 Future<void> _reach(WidgetTester t, Finder finder) async {
+  // The Walmart fields went into the editor's preferences fold with S06, so
+  // reaching one means opening that first. Does nothing when the fold is
+  // already open, or on a screen that has no fold.
+  await revealPreference(t, finder);
   if (finder.evaluate().isEmpty) {
     await t.scrollUntilVisible(
       finder,
@@ -54,6 +59,9 @@ void main() {
         await t.tap(find.text('Enter it by hand'));
         await pumpFrames(t);
         await t.enterText(find.byType(TextField).first, 'Synthetic corn');
+        // Settled before the next field is touched: two `enterText` calls in
+        // one frame leave the second acting on a tree the first has dirtied.
+        await pumpFrames(t);
         final field = find.widgetWithText(
           TextField,
           'walmart.com/ip/…/10450479',

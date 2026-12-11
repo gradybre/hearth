@@ -13,6 +13,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
 /// Reading a nutrition label off a photo (spec §5.5).
 ///
@@ -176,7 +177,10 @@ void main() {
     await takePhoto(tester);
 
     // Both ways the panel states one portion, which is the whole point: the
-    // ounces and the cups together are this food's density.
+    // ounces and the cups together are this food's density. Both rows are on
+    // "Serving & package" since S06 — the editor leads with the one its
+    // figures describe — and reading a label still fills in both.
+    await openServingAndPackage(tester);
     expect(find.text('oz'), findsOneWidget);
     expect(find.text('cup'), findsOneWidget);
     expect(find.widgetWithText(TextField, '110'), findsNWidgets(2));
@@ -226,7 +230,12 @@ void main() {
     await pumpFrames(tester);
     await takePhoto(tester);
 
-    expect(find.textContaining('the fat line is creased'), findsOneWidget);
+    // `findsWidgets`, not `findsOneWidget`. The note appears twice — "fat:
+    // the fat line is creased" against the field and "Worth checking: …" in
+    // the summary above it — and always did. The old assertion held only
+    // because the form was a lazy `ListView` and the second one had not been
+    // built yet; it was asserting the viewport, not the screen.
+    expect(find.textContaining('the fat line is creased'), findsWidgets);
   });
 
   testWidgets('a failure keeps the photo so a retry is one tap', (
@@ -332,16 +341,22 @@ void main() {
     await pumpFrames(tester);
     await takePhoto(tester);
 
-    // Scrolled to, not assumed on screen. The editor is a lazy ListView and
-    // these are three separate serving rows near its foot, so whether all
-    // three are built at once depends on how tall everything above them
-    // happens to be — which has broken this test twice for reasons that had
-    // nothing to do with servings being kept.
+    // On "Serving & package" since S06, which is where the whole list is.
+    // Scrolled to rather than assumed on screen: three serving rows is more
+    // than a phone shows at once, and whether the third is in view depends
+    // on how tall the two above it happen to be — which has broken this test
+    // twice for reasons that had nothing to do with servings being kept.
+    await openServingAndPackage(tester);
     for (final String unit in <String>['g', 'oz', 'cup']) {
       await tester.scrollUntilVisible(
         find.text(unit),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('serving-package-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(find.text(unit), findsOneWidget);
     }

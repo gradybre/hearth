@@ -2708,6 +2708,1793 @@ class RecipeFavoritesCompanion extends UpdateCompanion<RecipeFavoriteRow> {
   }
 }
 
+class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FoodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _householdIdMeta = const VerificationMeta(
+    'householdId',
+  );
+  @override
+  late final GeneratedColumn<String> householdId = GeneratedColumn<String>(
+    'household_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+    'brand',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _storeTagMeta = const VerificationMeta(
+    'storeTag',
+  );
+  @override
+  late final GeneratedColumn<String> storeTag = GeneratedColumn<String>(
+    'store_tag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _walmartItemIdMeta = const VerificationMeta(
+    'walmartItemId',
+  );
+  @override
+  late final GeneratedColumn<String> walmartItemId = GeneratedColumn<String>(
+    'walmart_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _packCanonicalMeta = const VerificationMeta(
+    'packCanonical',
+  );
+  @override
+  late final GeneratedColumn<double> packCanonical = GeneratedColumn<double>(
+    'pack_canonical',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _packKindMeta = const VerificationMeta(
+    'packKind',
+  );
+  @override
+  late final GeneratedColumn<String> packKind = GeneratedColumn<String>(
+    'pack_kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _packUnitMeta = const VerificationMeta(
+    'packUnit',
+  );
+  @override
+  late final GeneratedColumn<String> packUnit = GeneratedColumn<String>(
+    'pack_unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _barcodeMeta = const VerificationMeta(
+    'barcode',
+  );
+  @override
+  late final GeneratedColumn<String> barcode = GeneratedColumn<String>(
+    'barcode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _menuGroupMeta = const VerificationMeta(
+    'menuGroup',
+  );
+  @override
+  late final GeneratedColumn<String> menuGroup = GeneratedColumn<String>(
+    'menu_group',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _menuOrderMeta = const VerificationMeta(
+    'menuOrder',
+  );
+  @override
+  late final GeneratedColumn<int> menuOrder = GeneratedColumn<int>(
+    'menu_order',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gramsPerMillilitreMeta =
+      const VerificationMeta('gramsPerMillilitre');
+  @override
+  late final GeneratedColumn<double> gramsPerMillilitre =
+      GeneratedColumn<double>(
+        'grams_per_millilitre',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('manual'),
+  );
+  static const VerificationMeta _macrosOverriddenMeta = const VerificationMeta(
+    'macrosOverridden',
+  );
+  @override
+  late final GeneratedColumn<bool> macrosOverridden = GeneratedColumn<bool>(
+    'macros_overridden',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("macros_overridden" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _preferredServingIdMeta =
+      const VerificationMeta('preferredServingId');
+  @override
+  late final GeneratedColumn<String> preferredServingId =
+      GeneratedColumn<String>(
+        'preferred_serving_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _isZeroCalorieMeta = const VerificationMeta(
+    'isZeroCalorie',
+  );
+  @override
+  late final GeneratedColumn<bool> isZeroCalorie = GeneratedColumn<bool>(
+    'is_zero_calorie',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_zero_calorie" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isModifierMeta = const VerificationMeta(
+    'isModifier',
+  );
+  @override
+  late final GeneratedColumn<bool> isModifier = GeneratedColumn<bool>(
+    'is_modifier',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_modifier" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _massDisplayModeMeta = const VerificationMeta(
+    'massDisplayMode',
+  );
+  @override
+  late final GeneratedColumn<String> massDisplayMode = GeneratedColumn<String>(
+    'mass_display_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('automatic'),
+  );
+  static const VerificationMeta _packageNutritionMeta = const VerificationMeta(
+    'packageNutrition',
+  );
+  @override
+  late final GeneratedColumn<String> packageNutrition = GeneratedColumn<String>(
+    'package_nutrition',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    householdId,
+    name,
+    brand,
+    storeTag,
+    walmartItemId,
+    packCanonical,
+    packKind,
+    packUnit,
+    barcode,
+    menuGroup,
+    menuOrder,
+    gramsPerMillilitre,
+    source,
+    macrosOverridden,
+    isDefault,
+    preferredServingId,
+    isZeroCalorie,
+    isModifier,
+    isDeleted,
+    massDisplayMode,
+    packageNutrition,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'foods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FoodRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('household_id')) {
+      context.handle(
+        _householdIdMeta,
+        householdId.isAcceptableOrUnknown(
+          data['household_id']!,
+          _householdIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('brand')) {
+      context.handle(
+        _brandMeta,
+        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
+      );
+    }
+    if (data.containsKey('store_tag')) {
+      context.handle(
+        _storeTagMeta,
+        storeTag.isAcceptableOrUnknown(data['store_tag']!, _storeTagMeta),
+      );
+    }
+    if (data.containsKey('walmart_item_id')) {
+      context.handle(
+        _walmartItemIdMeta,
+        walmartItemId.isAcceptableOrUnknown(
+          data['walmart_item_id']!,
+          _walmartItemIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pack_canonical')) {
+      context.handle(
+        _packCanonicalMeta,
+        packCanonical.isAcceptableOrUnknown(
+          data['pack_canonical']!,
+          _packCanonicalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pack_kind')) {
+      context.handle(
+        _packKindMeta,
+        packKind.isAcceptableOrUnknown(data['pack_kind']!, _packKindMeta),
+      );
+    }
+    if (data.containsKey('pack_unit')) {
+      context.handle(
+        _packUnitMeta,
+        packUnit.isAcceptableOrUnknown(data['pack_unit']!, _packUnitMeta),
+      );
+    }
+    if (data.containsKey('barcode')) {
+      context.handle(
+        _barcodeMeta,
+        barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta),
+      );
+    }
+    if (data.containsKey('menu_group')) {
+      context.handle(
+        _menuGroupMeta,
+        menuGroup.isAcceptableOrUnknown(data['menu_group']!, _menuGroupMeta),
+      );
+    }
+    if (data.containsKey('menu_order')) {
+      context.handle(
+        _menuOrderMeta,
+        menuOrder.isAcceptableOrUnknown(data['menu_order']!, _menuOrderMeta),
+      );
+    }
+    if (data.containsKey('grams_per_millilitre')) {
+      context.handle(
+        _gramsPerMillilitreMeta,
+        gramsPerMillilitre.isAcceptableOrUnknown(
+          data['grams_per_millilitre']!,
+          _gramsPerMillilitreMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('macros_overridden')) {
+      context.handle(
+        _macrosOverriddenMeta,
+        macrosOverridden.isAcceptableOrUnknown(
+          data['macros_overridden']!,
+          _macrosOverriddenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('preferred_serving_id')) {
+      context.handle(
+        _preferredServingIdMeta,
+        preferredServingId.isAcceptableOrUnknown(
+          data['preferred_serving_id']!,
+          _preferredServingIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_zero_calorie')) {
+      context.handle(
+        _isZeroCalorieMeta,
+        isZeroCalorie.isAcceptableOrUnknown(
+          data['is_zero_calorie']!,
+          _isZeroCalorieMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_modifier')) {
+      context.handle(
+        _isModifierMeta,
+        isModifier.isAcceptableOrUnknown(data['is_modifier']!, _isModifierMeta),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('mass_display_mode')) {
+      context.handle(
+        _massDisplayModeMeta,
+        massDisplayMode.isAcceptableOrUnknown(
+          data['mass_display_mode']!,
+          _massDisplayModeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('package_nutrition')) {
+      context.handle(
+        _packageNutritionMeta,
+        packageNutrition.isAcceptableOrUnknown(
+          data['package_nutrition']!,
+          _packageNutritionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FoodRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FoodRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      householdId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}household_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      brand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}brand'],
+      ),
+      storeTag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_tag'],
+      ),
+      walmartItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}walmart_item_id'],
+      ),
+      packCanonical: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}pack_canonical'],
+      ),
+      packKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pack_kind'],
+      ),
+      packUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pack_unit'],
+      ),
+      barcode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}barcode'],
+      ),
+      menuGroup: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}menu_group'],
+      ),
+      menuOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}menu_order'],
+      ),
+      gramsPerMillilitre: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}grams_per_millilitre'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      macrosOverridden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}macros_overridden'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      preferredServingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}preferred_serving_id'],
+      ),
+      isZeroCalorie: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_zero_calorie'],
+      )!,
+      isModifier: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_modifier'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      massDisplayMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mass_display_mode'],
+      )!,
+      packageNutrition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}package_nutrition'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $FoodsTable createAlias(String alias) {
+    return $FoodsTable(attachedDatabase, alias);
+  }
+}
+
+class FoodRow extends DataClass implements Insertable<FoodRow> {
+  final String id;
+
+  /// Null means a global food from the shared catalogue.
+  final String? householdId;
+  final String name;
+  final String? brand;
+  final String? storeTag;
+
+  /// The Walmart item id for the product bought, and how much is in one of
+  /// them — what lets the shopping export fill a basket (spec §5.7).
+  final String? walmartItemId;
+  final double? packCanonical;
+  final String? packKind;
+  final String? packUnit;
+  final String? barcode;
+
+  /// Where this sits on a restaurant's menu, and how far down the sheet
+  /// (spec §5.2). Null for anything that is not off a menu.
+  final String? menuGroup;
+  final int? menuOrder;
+  final double? gramsPerMillilitre;
+  final String source;
+  final bool macrosOverridden;
+
+  /// A standing choice, matched to recipe lines naming the same thing (§5.3).
+  final bool isDefault;
+
+  /// Which serving to lead with on screen (spec §4, Phase 2a contract 1).
+  ///
+  /// Deliberately **not** `defaultServing`, which is the first declared row
+  /// and the denominator the plan and repeat maths divide by. Those are two
+  /// jobs one field was doing badly: the only way to change what a food
+  /// offers first was to reorder its servings, which §5.5 pins to pack
+  /// convention and which moves the denominator with it.
+  ///
+  /// Nullable, and that is the whole trick — every row already in prod means
+  /// "no preference expressed", which reads as today's behaviour exactly.
+  /// There is no backfill, so there is nothing to get wrong.
+  final String? preferredServingId;
+
+  /// Confirmed to carry no macros — black coffee, sparkling water (§5.5).
+  final bool isZeroCalorie;
+
+  /// A menu row published as a deduction rather than as something you order
+  /// (spec §5.2). Its servings may hold negative macros; nothing else may.
+  final bool isModifier;
+  final bool isDeleted;
+
+  /// How this food's imperial masses are totalled for display (spec R3-R4).
+  ///
+  /// A presentation choice only: `automatic`, `ounces` or `weight`. Non-null
+  /// with a default, because every food already in this cache has one --
+  /// automatic -- and a nullable column would make `nothing chosen yet` and
+  /// `decide for me` two ways of saying the same thing.
+  final String massDisplayMode;
+
+  /// One reviewed package-to-serving relationship, as version-stamped JSON
+  /// text (spec R9-R13).
+  ///
+  /// Stored whole rather than as three columns, for the same reason the
+  /// server stores one jsonb: the count, the serving it counts, and the two
+  /// amounts it was reviewed against are a single claim. Split up, a write
+  /// carrying only some of them would leave a count pointing at a serving it
+  /// never saw, and the result is a wrong cup weight rather than a missing
+  /// one. Nullable, because having none is the ordinary state.
+  ///
+  /// Only ever read through `FoodMapper`, which keeps an unrecognised version
+  /// verbatim so an older build round-trips it untouched.
+  final String? packageNutrition;
+  final DateTime updatedAt;
+  const FoodRow({
+    required this.id,
+    this.householdId,
+    required this.name,
+    this.brand,
+    this.storeTag,
+    this.walmartItemId,
+    this.packCanonical,
+    this.packKind,
+    this.packUnit,
+    this.barcode,
+    this.menuGroup,
+    this.menuOrder,
+    this.gramsPerMillilitre,
+    required this.source,
+    required this.macrosOverridden,
+    required this.isDefault,
+    this.preferredServingId,
+    required this.isZeroCalorie,
+    required this.isModifier,
+    required this.isDeleted,
+    required this.massDisplayMode,
+    this.packageNutrition,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || householdId != null) {
+      map['household_id'] = Variable<String>(householdId);
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || brand != null) {
+      map['brand'] = Variable<String>(brand);
+    }
+    if (!nullToAbsent || storeTag != null) {
+      map['store_tag'] = Variable<String>(storeTag);
+    }
+    if (!nullToAbsent || walmartItemId != null) {
+      map['walmart_item_id'] = Variable<String>(walmartItemId);
+    }
+    if (!nullToAbsent || packCanonical != null) {
+      map['pack_canonical'] = Variable<double>(packCanonical);
+    }
+    if (!nullToAbsent || packKind != null) {
+      map['pack_kind'] = Variable<String>(packKind);
+    }
+    if (!nullToAbsent || packUnit != null) {
+      map['pack_unit'] = Variable<String>(packUnit);
+    }
+    if (!nullToAbsent || barcode != null) {
+      map['barcode'] = Variable<String>(barcode);
+    }
+    if (!nullToAbsent || menuGroup != null) {
+      map['menu_group'] = Variable<String>(menuGroup);
+    }
+    if (!nullToAbsent || menuOrder != null) {
+      map['menu_order'] = Variable<int>(menuOrder);
+    }
+    if (!nullToAbsent || gramsPerMillilitre != null) {
+      map['grams_per_millilitre'] = Variable<double>(gramsPerMillilitre);
+    }
+    map['source'] = Variable<String>(source);
+    map['macros_overridden'] = Variable<bool>(macrosOverridden);
+    map['is_default'] = Variable<bool>(isDefault);
+    if (!nullToAbsent || preferredServingId != null) {
+      map['preferred_serving_id'] = Variable<String>(preferredServingId);
+    }
+    map['is_zero_calorie'] = Variable<bool>(isZeroCalorie);
+    map['is_modifier'] = Variable<bool>(isModifier);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['mass_display_mode'] = Variable<String>(massDisplayMode);
+    if (!nullToAbsent || packageNutrition != null) {
+      map['package_nutrition'] = Variable<String>(packageNutrition);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  FoodsCompanion toCompanion(bool nullToAbsent) {
+    return FoodsCompanion(
+      id: Value(id),
+      householdId: householdId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(householdId),
+      name: Value(name),
+      brand: brand == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brand),
+      storeTag: storeTag == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storeTag),
+      walmartItemId: walmartItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walmartItemId),
+      packCanonical: packCanonical == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packCanonical),
+      packKind: packKind == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packKind),
+      packUnit: packUnit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packUnit),
+      barcode: barcode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(barcode),
+      menuGroup: menuGroup == null && nullToAbsent
+          ? const Value.absent()
+          : Value(menuGroup),
+      menuOrder: menuOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(menuOrder),
+      gramsPerMillilitre: gramsPerMillilitre == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gramsPerMillilitre),
+      source: Value(source),
+      macrosOverridden: Value(macrosOverridden),
+      isDefault: Value(isDefault),
+      preferredServingId: preferredServingId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(preferredServingId),
+      isZeroCalorie: Value(isZeroCalorie),
+      isModifier: Value(isModifier),
+      isDeleted: Value(isDeleted),
+      massDisplayMode: Value(massDisplayMode),
+      packageNutrition: packageNutrition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(packageNutrition),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory FoodRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FoodRow(
+      id: serializer.fromJson<String>(json['id']),
+      householdId: serializer.fromJson<String?>(json['householdId']),
+      name: serializer.fromJson<String>(json['name']),
+      brand: serializer.fromJson<String?>(json['brand']),
+      storeTag: serializer.fromJson<String?>(json['storeTag']),
+      walmartItemId: serializer.fromJson<String?>(json['walmartItemId']),
+      packCanonical: serializer.fromJson<double?>(json['packCanonical']),
+      packKind: serializer.fromJson<String?>(json['packKind']),
+      packUnit: serializer.fromJson<String?>(json['packUnit']),
+      barcode: serializer.fromJson<String?>(json['barcode']),
+      menuGroup: serializer.fromJson<String?>(json['menuGroup']),
+      menuOrder: serializer.fromJson<int?>(json['menuOrder']),
+      gramsPerMillilitre: serializer.fromJson<double?>(
+        json['gramsPerMillilitre'],
+      ),
+      source: serializer.fromJson<String>(json['source']),
+      macrosOverridden: serializer.fromJson<bool>(json['macrosOverridden']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      preferredServingId: serializer.fromJson<String?>(
+        json['preferredServingId'],
+      ),
+      isZeroCalorie: serializer.fromJson<bool>(json['isZeroCalorie']),
+      isModifier: serializer.fromJson<bool>(json['isModifier']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      massDisplayMode: serializer.fromJson<String>(json['massDisplayMode']),
+      packageNutrition: serializer.fromJson<String?>(json['packageNutrition']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'householdId': serializer.toJson<String?>(householdId),
+      'name': serializer.toJson<String>(name),
+      'brand': serializer.toJson<String?>(brand),
+      'storeTag': serializer.toJson<String?>(storeTag),
+      'walmartItemId': serializer.toJson<String?>(walmartItemId),
+      'packCanonical': serializer.toJson<double?>(packCanonical),
+      'packKind': serializer.toJson<String?>(packKind),
+      'packUnit': serializer.toJson<String?>(packUnit),
+      'barcode': serializer.toJson<String?>(barcode),
+      'menuGroup': serializer.toJson<String?>(menuGroup),
+      'menuOrder': serializer.toJson<int?>(menuOrder),
+      'gramsPerMillilitre': serializer.toJson<double?>(gramsPerMillilitre),
+      'source': serializer.toJson<String>(source),
+      'macrosOverridden': serializer.toJson<bool>(macrosOverridden),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'preferredServingId': serializer.toJson<String?>(preferredServingId),
+      'isZeroCalorie': serializer.toJson<bool>(isZeroCalorie),
+      'isModifier': serializer.toJson<bool>(isModifier),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'massDisplayMode': serializer.toJson<String>(massDisplayMode),
+      'packageNutrition': serializer.toJson<String?>(packageNutrition),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  FoodRow copyWith({
+    String? id,
+    Value<String?> householdId = const Value.absent(),
+    String? name,
+    Value<String?> brand = const Value.absent(),
+    Value<String?> storeTag = const Value.absent(),
+    Value<String?> walmartItemId = const Value.absent(),
+    Value<double?> packCanonical = const Value.absent(),
+    Value<String?> packKind = const Value.absent(),
+    Value<String?> packUnit = const Value.absent(),
+    Value<String?> barcode = const Value.absent(),
+    Value<String?> menuGroup = const Value.absent(),
+    Value<int?> menuOrder = const Value.absent(),
+    Value<double?> gramsPerMillilitre = const Value.absent(),
+    String? source,
+    bool? macrosOverridden,
+    bool? isDefault,
+    Value<String?> preferredServingId = const Value.absent(),
+    bool? isZeroCalorie,
+    bool? isModifier,
+    bool? isDeleted,
+    String? massDisplayMode,
+    Value<String?> packageNutrition = const Value.absent(),
+    DateTime? updatedAt,
+  }) => FoodRow(
+    id: id ?? this.id,
+    householdId: householdId.present ? householdId.value : this.householdId,
+    name: name ?? this.name,
+    brand: brand.present ? brand.value : this.brand,
+    storeTag: storeTag.present ? storeTag.value : this.storeTag,
+    walmartItemId: walmartItemId.present
+        ? walmartItemId.value
+        : this.walmartItemId,
+    packCanonical: packCanonical.present
+        ? packCanonical.value
+        : this.packCanonical,
+    packKind: packKind.present ? packKind.value : this.packKind,
+    packUnit: packUnit.present ? packUnit.value : this.packUnit,
+    barcode: barcode.present ? barcode.value : this.barcode,
+    menuGroup: menuGroup.present ? menuGroup.value : this.menuGroup,
+    menuOrder: menuOrder.present ? menuOrder.value : this.menuOrder,
+    gramsPerMillilitre: gramsPerMillilitre.present
+        ? gramsPerMillilitre.value
+        : this.gramsPerMillilitre,
+    source: source ?? this.source,
+    macrosOverridden: macrosOverridden ?? this.macrosOverridden,
+    isDefault: isDefault ?? this.isDefault,
+    preferredServingId: preferredServingId.present
+        ? preferredServingId.value
+        : this.preferredServingId,
+    isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
+    isModifier: isModifier ?? this.isModifier,
+    isDeleted: isDeleted ?? this.isDeleted,
+    massDisplayMode: massDisplayMode ?? this.massDisplayMode,
+    packageNutrition: packageNutrition.present
+        ? packageNutrition.value
+        : this.packageNutrition,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  FoodRow copyWithCompanion(FoodsCompanion data) {
+    return FoodRow(
+      id: data.id.present ? data.id.value : this.id,
+      householdId: data.householdId.present
+          ? data.householdId.value
+          : this.householdId,
+      name: data.name.present ? data.name.value : this.name,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      storeTag: data.storeTag.present ? data.storeTag.value : this.storeTag,
+      walmartItemId: data.walmartItemId.present
+          ? data.walmartItemId.value
+          : this.walmartItemId,
+      packCanonical: data.packCanonical.present
+          ? data.packCanonical.value
+          : this.packCanonical,
+      packKind: data.packKind.present ? data.packKind.value : this.packKind,
+      packUnit: data.packUnit.present ? data.packUnit.value : this.packUnit,
+      barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      menuGroup: data.menuGroup.present ? data.menuGroup.value : this.menuGroup,
+      menuOrder: data.menuOrder.present ? data.menuOrder.value : this.menuOrder,
+      gramsPerMillilitre: data.gramsPerMillilitre.present
+          ? data.gramsPerMillilitre.value
+          : this.gramsPerMillilitre,
+      source: data.source.present ? data.source.value : this.source,
+      macrosOverridden: data.macrosOverridden.present
+          ? data.macrosOverridden.value
+          : this.macrosOverridden,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      preferredServingId: data.preferredServingId.present
+          ? data.preferredServingId.value
+          : this.preferredServingId,
+      isZeroCalorie: data.isZeroCalorie.present
+          ? data.isZeroCalorie.value
+          : this.isZeroCalorie,
+      isModifier: data.isModifier.present
+          ? data.isModifier.value
+          : this.isModifier,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      massDisplayMode: data.massDisplayMode.present
+          ? data.massDisplayMode.value
+          : this.massDisplayMode,
+      packageNutrition: data.packageNutrition.present
+          ? data.packageNutrition.value
+          : this.packageNutrition,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FoodRow(')
+          ..write('id: $id, ')
+          ..write('householdId: $householdId, ')
+          ..write('name: $name, ')
+          ..write('brand: $brand, ')
+          ..write('storeTag: $storeTag, ')
+          ..write('walmartItemId: $walmartItemId, ')
+          ..write('packCanonical: $packCanonical, ')
+          ..write('packKind: $packKind, ')
+          ..write('packUnit: $packUnit, ')
+          ..write('barcode: $barcode, ')
+          ..write('menuGroup: $menuGroup, ')
+          ..write('menuOrder: $menuOrder, ')
+          ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
+          ..write('source: $source, ')
+          ..write('macrosOverridden: $macrosOverridden, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('preferredServingId: $preferredServingId, ')
+          ..write('isZeroCalorie: $isZeroCalorie, ')
+          ..write('isModifier: $isModifier, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('massDisplayMode: $massDisplayMode, ')
+          ..write('packageNutrition: $packageNutrition, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    householdId,
+    name,
+    brand,
+    storeTag,
+    walmartItemId,
+    packCanonical,
+    packKind,
+    packUnit,
+    barcode,
+    menuGroup,
+    menuOrder,
+    gramsPerMillilitre,
+    source,
+    macrosOverridden,
+    isDefault,
+    preferredServingId,
+    isZeroCalorie,
+    isModifier,
+    isDeleted,
+    massDisplayMode,
+    packageNutrition,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FoodRow &&
+          other.id == this.id &&
+          other.householdId == this.householdId &&
+          other.name == this.name &&
+          other.brand == this.brand &&
+          other.storeTag == this.storeTag &&
+          other.walmartItemId == this.walmartItemId &&
+          other.packCanonical == this.packCanonical &&
+          other.packKind == this.packKind &&
+          other.packUnit == this.packUnit &&
+          other.barcode == this.barcode &&
+          other.menuGroup == this.menuGroup &&
+          other.menuOrder == this.menuOrder &&
+          other.gramsPerMillilitre == this.gramsPerMillilitre &&
+          other.source == this.source &&
+          other.macrosOverridden == this.macrosOverridden &&
+          other.isDefault == this.isDefault &&
+          other.preferredServingId == this.preferredServingId &&
+          other.isZeroCalorie == this.isZeroCalorie &&
+          other.isModifier == this.isModifier &&
+          other.isDeleted == this.isDeleted &&
+          other.massDisplayMode == this.massDisplayMode &&
+          other.packageNutrition == this.packageNutrition &&
+          other.updatedAt == this.updatedAt);
+}
+
+class FoodsCompanion extends UpdateCompanion<FoodRow> {
+  final Value<String> id;
+  final Value<String?> householdId;
+  final Value<String> name;
+  final Value<String?> brand;
+  final Value<String?> storeTag;
+  final Value<String?> walmartItemId;
+  final Value<double?> packCanonical;
+  final Value<String?> packKind;
+  final Value<String?> packUnit;
+  final Value<String?> barcode;
+  final Value<String?> menuGroup;
+  final Value<int?> menuOrder;
+  final Value<double?> gramsPerMillilitre;
+  final Value<String> source;
+  final Value<bool> macrosOverridden;
+  final Value<bool> isDefault;
+  final Value<String?> preferredServingId;
+  final Value<bool> isZeroCalorie;
+  final Value<bool> isModifier;
+  final Value<bool> isDeleted;
+  final Value<String> massDisplayMode;
+  final Value<String?> packageNutrition;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const FoodsCompanion({
+    this.id = const Value.absent(),
+    this.householdId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.storeTag = const Value.absent(),
+    this.walmartItemId = const Value.absent(),
+    this.packCanonical = const Value.absent(),
+    this.packKind = const Value.absent(),
+    this.packUnit = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.menuGroup = const Value.absent(),
+    this.menuOrder = const Value.absent(),
+    this.gramsPerMillilitre = const Value.absent(),
+    this.source = const Value.absent(),
+    this.macrosOverridden = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.preferredServingId = const Value.absent(),
+    this.isZeroCalorie = const Value.absent(),
+    this.isModifier = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.massDisplayMode = const Value.absent(),
+    this.packageNutrition = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FoodsCompanion.insert({
+    required String id,
+    this.householdId = const Value.absent(),
+    required String name,
+    this.brand = const Value.absent(),
+    this.storeTag = const Value.absent(),
+    this.walmartItemId = const Value.absent(),
+    this.packCanonical = const Value.absent(),
+    this.packKind = const Value.absent(),
+    this.packUnit = const Value.absent(),
+    this.barcode = const Value.absent(),
+    this.menuGroup = const Value.absent(),
+    this.menuOrder = const Value.absent(),
+    this.gramsPerMillilitre = const Value.absent(),
+    this.source = const Value.absent(),
+    this.macrosOverridden = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.preferredServingId = const Value.absent(),
+    this.isZeroCalorie = const Value.absent(),
+    this.isModifier = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.massDisplayMode = const Value.absent(),
+    this.packageNutrition = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       updatedAt = Value(updatedAt);
+  static Insertable<FoodRow> custom({
+    Expression<String>? id,
+    Expression<String>? householdId,
+    Expression<String>? name,
+    Expression<String>? brand,
+    Expression<String>? storeTag,
+    Expression<String>? walmartItemId,
+    Expression<double>? packCanonical,
+    Expression<String>? packKind,
+    Expression<String>? packUnit,
+    Expression<String>? barcode,
+    Expression<String>? menuGroup,
+    Expression<int>? menuOrder,
+    Expression<double>? gramsPerMillilitre,
+    Expression<String>? source,
+    Expression<bool>? macrosOverridden,
+    Expression<bool>? isDefault,
+    Expression<String>? preferredServingId,
+    Expression<bool>? isZeroCalorie,
+    Expression<bool>? isModifier,
+    Expression<bool>? isDeleted,
+    Expression<String>? massDisplayMode,
+    Expression<String>? packageNutrition,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (householdId != null) 'household_id': householdId,
+      if (name != null) 'name': name,
+      if (brand != null) 'brand': brand,
+      if (storeTag != null) 'store_tag': storeTag,
+      if (walmartItemId != null) 'walmart_item_id': walmartItemId,
+      if (packCanonical != null) 'pack_canonical': packCanonical,
+      if (packKind != null) 'pack_kind': packKind,
+      if (packUnit != null) 'pack_unit': packUnit,
+      if (barcode != null) 'barcode': barcode,
+      if (menuGroup != null) 'menu_group': menuGroup,
+      if (menuOrder != null) 'menu_order': menuOrder,
+      if (gramsPerMillilitre != null)
+        'grams_per_millilitre': gramsPerMillilitre,
+      if (source != null) 'source': source,
+      if (macrosOverridden != null) 'macros_overridden': macrosOverridden,
+      if (isDefault != null) 'is_default': isDefault,
+      if (preferredServingId != null)
+        'preferred_serving_id': preferredServingId,
+      if (isZeroCalorie != null) 'is_zero_calorie': isZeroCalorie,
+      if (isModifier != null) 'is_modifier': isModifier,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (massDisplayMode != null) 'mass_display_mode': massDisplayMode,
+      if (packageNutrition != null) 'package_nutrition': packageNutrition,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FoodsCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? householdId,
+    Value<String>? name,
+    Value<String?>? brand,
+    Value<String?>? storeTag,
+    Value<String?>? walmartItemId,
+    Value<double?>? packCanonical,
+    Value<String?>? packKind,
+    Value<String?>? packUnit,
+    Value<String?>? barcode,
+    Value<String?>? menuGroup,
+    Value<int?>? menuOrder,
+    Value<double?>? gramsPerMillilitre,
+    Value<String>? source,
+    Value<bool>? macrosOverridden,
+    Value<bool>? isDefault,
+    Value<String?>? preferredServingId,
+    Value<bool>? isZeroCalorie,
+    Value<bool>? isModifier,
+    Value<bool>? isDeleted,
+    Value<String>? massDisplayMode,
+    Value<String?>? packageNutrition,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return FoodsCompanion(
+      id: id ?? this.id,
+      householdId: householdId ?? this.householdId,
+      name: name ?? this.name,
+      brand: brand ?? this.brand,
+      storeTag: storeTag ?? this.storeTag,
+      walmartItemId: walmartItemId ?? this.walmartItemId,
+      packCanonical: packCanonical ?? this.packCanonical,
+      packKind: packKind ?? this.packKind,
+      packUnit: packUnit ?? this.packUnit,
+      barcode: barcode ?? this.barcode,
+      menuGroup: menuGroup ?? this.menuGroup,
+      menuOrder: menuOrder ?? this.menuOrder,
+      gramsPerMillilitre: gramsPerMillilitre ?? this.gramsPerMillilitre,
+      source: source ?? this.source,
+      macrosOverridden: macrosOverridden ?? this.macrosOverridden,
+      isDefault: isDefault ?? this.isDefault,
+      preferredServingId: preferredServingId ?? this.preferredServingId,
+      isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
+      isModifier: isModifier ?? this.isModifier,
+      isDeleted: isDeleted ?? this.isDeleted,
+      massDisplayMode: massDisplayMode ?? this.massDisplayMode,
+      packageNutrition: packageNutrition ?? this.packageNutrition,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (householdId.present) {
+      map['household_id'] = Variable<String>(householdId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (storeTag.present) {
+      map['store_tag'] = Variable<String>(storeTag.value);
+    }
+    if (walmartItemId.present) {
+      map['walmart_item_id'] = Variable<String>(walmartItemId.value);
+    }
+    if (packCanonical.present) {
+      map['pack_canonical'] = Variable<double>(packCanonical.value);
+    }
+    if (packKind.present) {
+      map['pack_kind'] = Variable<String>(packKind.value);
+    }
+    if (packUnit.present) {
+      map['pack_unit'] = Variable<String>(packUnit.value);
+    }
+    if (barcode.present) {
+      map['barcode'] = Variable<String>(barcode.value);
+    }
+    if (menuGroup.present) {
+      map['menu_group'] = Variable<String>(menuGroup.value);
+    }
+    if (menuOrder.present) {
+      map['menu_order'] = Variable<int>(menuOrder.value);
+    }
+    if (gramsPerMillilitre.present) {
+      map['grams_per_millilitre'] = Variable<double>(gramsPerMillilitre.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (macrosOverridden.present) {
+      map['macros_overridden'] = Variable<bool>(macrosOverridden.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (preferredServingId.present) {
+      map['preferred_serving_id'] = Variable<String>(preferredServingId.value);
+    }
+    if (isZeroCalorie.present) {
+      map['is_zero_calorie'] = Variable<bool>(isZeroCalorie.value);
+    }
+    if (isModifier.present) {
+      map['is_modifier'] = Variable<bool>(isModifier.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (massDisplayMode.present) {
+      map['mass_display_mode'] = Variable<String>(massDisplayMode.value);
+    }
+    if (packageNutrition.present) {
+      map['package_nutrition'] = Variable<String>(packageNutrition.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FoodsCompanion(')
+          ..write('id: $id, ')
+          ..write('householdId: $householdId, ')
+          ..write('name: $name, ')
+          ..write('brand: $brand, ')
+          ..write('storeTag: $storeTag, ')
+          ..write('walmartItemId: $walmartItemId, ')
+          ..write('packCanonical: $packCanonical, ')
+          ..write('packKind: $packKind, ')
+          ..write('packUnit: $packUnit, ')
+          ..write('barcode: $barcode, ')
+          ..write('menuGroup: $menuGroup, ')
+          ..write('menuOrder: $menuOrder, ')
+          ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
+          ..write('source: $source, ')
+          ..write('macrosOverridden: $macrosOverridden, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('preferredServingId: $preferredServingId, ')
+          ..write('isZeroCalorie: $isZeroCalorie, ')
+          ..write('isModifier: $isModifier, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('massDisplayMode: $massDisplayMode, ')
+          ..write('packageNutrition: $packageNutrition, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PinnedFoodsTable extends PinnedFoods
+    with TableInfo<$PinnedFoodsTable, PinnedFoodRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PinnedFoodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _foodIdMeta = const VerificationMeta('foodId');
+  @override
+  late final GeneratedColumn<String> foodId = GeneratedColumn<String>(
+    'food_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES foods (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _servingOptionIdMeta = const VerificationMeta(
+    'servingOptionId',
+  );
+  @override
+  late final GeneratedColumn<String> servingOptionId = GeneratedColumn<String>(
+    'serving_option_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    foodId,
+    servingOptionId,
+    amount,
+    sortOrder,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pinned_foods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PinnedFoodRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('food_id')) {
+      context.handle(
+        _foodIdMeta,
+        foodId.isAcceptableOrUnknown(data['food_id']!, _foodIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_foodIdMeta);
+    }
+    if (data.containsKey('serving_option_id')) {
+      context.handle(
+        _servingOptionIdMeta,
+        servingOptionId.isAcceptableOrUnknown(
+          data['serving_option_id']!,
+          _servingOptionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, foodId};
+  @override
+  PinnedFoodRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PinnedFoodRow(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      foodId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}food_id'],
+      )!,
+      servingOptionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}serving_option_id'],
+      ),
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      ),
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PinnedFoodsTable createAlias(String alias) {
+    return $PinnedFoodsTable(attachedDatabase, alias);
+  }
+}
+
+class PinnedFoodRow extends DataClass implements Insertable<PinnedFoodRow> {
+  final String userId;
+  final String foodId;
+
+  /// Which serving to log this as. Null means the food's own preference,
+  /// which is what the picker would offer anyway.
+  ///
+  /// No reference to [FoodServingOptions], for the reason
+  /// `foods.preferredServingId` records: a food's serving rows are deleted
+  /// and reinserted on every write, so a key would have to hold against rows
+  /// that momentarily do not exist. A named serving that has since gone
+  /// falls back, rather than stranding the pin.
+  final String? servingOptionId;
+
+  /// How many of that serving. Null means one.
+  final double? amount;
+
+  /// Where it sits in the pinned list, so the order is the user's.
+  final int sortOrder;
+  final DateTime updatedAt;
+  const PinnedFoodRow({
+    required this.userId,
+    required this.foodId,
+    this.servingOptionId,
+    this.amount,
+    required this.sortOrder,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['food_id'] = Variable<String>(foodId);
+    if (!nullToAbsent || servingOptionId != null) {
+      map['serving_option_id'] = Variable<String>(servingOptionId);
+    }
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<double>(amount);
+    }
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PinnedFoodsCompanion toCompanion(bool nullToAbsent) {
+    return PinnedFoodsCompanion(
+      userId: Value(userId),
+      foodId: Value(foodId),
+      servingOptionId: servingOptionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(servingOptionId),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+      sortOrder: Value(sortOrder),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PinnedFoodRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PinnedFoodRow(
+      userId: serializer.fromJson<String>(json['userId']),
+      foodId: serializer.fromJson<String>(json['foodId']),
+      servingOptionId: serializer.fromJson<String?>(json['servingOptionId']),
+      amount: serializer.fromJson<double?>(json['amount']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'foodId': serializer.toJson<String>(foodId),
+      'servingOptionId': serializer.toJson<String?>(servingOptionId),
+      'amount': serializer.toJson<double?>(amount),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PinnedFoodRow copyWith({
+    String? userId,
+    String? foodId,
+    Value<String?> servingOptionId = const Value.absent(),
+    Value<double?> amount = const Value.absent(),
+    int? sortOrder,
+    DateTime? updatedAt,
+  }) => PinnedFoodRow(
+    userId: userId ?? this.userId,
+    foodId: foodId ?? this.foodId,
+    servingOptionId: servingOptionId.present
+        ? servingOptionId.value
+        : this.servingOptionId,
+    amount: amount.present ? amount.value : this.amount,
+    sortOrder: sortOrder ?? this.sortOrder,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PinnedFoodRow copyWithCompanion(PinnedFoodsCompanion data) {
+    return PinnedFoodRow(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      foodId: data.foodId.present ? data.foodId.value : this.foodId,
+      servingOptionId: data.servingOptionId.present
+          ? data.servingOptionId.value
+          : this.servingOptionId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PinnedFoodRow(')
+          ..write('userId: $userId, ')
+          ..write('foodId: $foodId, ')
+          ..write('servingOptionId: $servingOptionId, ')
+          ..write('amount: $amount, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    userId,
+    foodId,
+    servingOptionId,
+    amount,
+    sortOrder,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PinnedFoodRow &&
+          other.userId == this.userId &&
+          other.foodId == this.foodId &&
+          other.servingOptionId == this.servingOptionId &&
+          other.amount == this.amount &&
+          other.sortOrder == this.sortOrder &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PinnedFoodsCompanion extends UpdateCompanion<PinnedFoodRow> {
+  final Value<String> userId;
+  final Value<String> foodId;
+  final Value<String?> servingOptionId;
+  final Value<double?> amount;
+  final Value<int> sortOrder;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PinnedFoodsCompanion({
+    this.userId = const Value.absent(),
+    this.foodId = const Value.absent(),
+    this.servingOptionId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PinnedFoodsCompanion.insert({
+    required String userId,
+    required String foodId,
+    this.servingOptionId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       foodId = Value(foodId),
+       updatedAt = Value(updatedAt);
+  static Insertable<PinnedFoodRow> custom({
+    Expression<String>? userId,
+    Expression<String>? foodId,
+    Expression<String>? servingOptionId,
+    Expression<double>? amount,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (foodId != null) 'food_id': foodId,
+      if (servingOptionId != null) 'serving_option_id': servingOptionId,
+      if (amount != null) 'amount': amount,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PinnedFoodsCompanion copyWith({
+    Value<String>? userId,
+    Value<String>? foodId,
+    Value<String?>? servingOptionId,
+    Value<double?>? amount,
+    Value<int>? sortOrder,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PinnedFoodsCompanion(
+      userId: userId ?? this.userId,
+      foodId: foodId ?? this.foodId,
+      servingOptionId: servingOptionId ?? this.servingOptionId,
+      amount: amount ?? this.amount,
+      sortOrder: sortOrder ?? this.sortOrder,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (foodId.present) {
+      map['food_id'] = Variable<String>(foodId.value);
+    }
+    if (servingOptionId.present) {
+      map['serving_option_id'] = Variable<String>(servingOptionId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PinnedFoodsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('foodId: $foodId, ')
+          ..write('servingOptionId: $servingOptionId, ')
+          ..write('amount: $amount, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CollectionsTable extends Collections
     with TableInfo<$CollectionsTable, CollectionRow> {
   @override
@@ -3352,1284 +5139,6 @@ class RecipeCollectionsCompanion extends UpdateCompanion<RecipeCollectionRow> {
   }
 }
 
-class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $FoodsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _householdIdMeta = const VerificationMeta(
-    'householdId',
-  );
-  @override
-  late final GeneratedColumn<String> householdId = GeneratedColumn<String>(
-    'household_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
-  @override
-  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
-    'brand',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _storeTagMeta = const VerificationMeta(
-    'storeTag',
-  );
-  @override
-  late final GeneratedColumn<String> storeTag = GeneratedColumn<String>(
-    'store_tag',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _walmartItemIdMeta = const VerificationMeta(
-    'walmartItemId',
-  );
-  @override
-  late final GeneratedColumn<String> walmartItemId = GeneratedColumn<String>(
-    'walmart_item_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _packCanonicalMeta = const VerificationMeta(
-    'packCanonical',
-  );
-  @override
-  late final GeneratedColumn<double> packCanonical = GeneratedColumn<double>(
-    'pack_canonical',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _packKindMeta = const VerificationMeta(
-    'packKind',
-  );
-  @override
-  late final GeneratedColumn<String> packKind = GeneratedColumn<String>(
-    'pack_kind',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _packUnitMeta = const VerificationMeta(
-    'packUnit',
-  );
-  @override
-  late final GeneratedColumn<String> packUnit = GeneratedColumn<String>(
-    'pack_unit',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _barcodeMeta = const VerificationMeta(
-    'barcode',
-  );
-  @override
-  late final GeneratedColumn<String> barcode = GeneratedColumn<String>(
-    'barcode',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _menuGroupMeta = const VerificationMeta(
-    'menuGroup',
-  );
-  @override
-  late final GeneratedColumn<String> menuGroup = GeneratedColumn<String>(
-    'menu_group',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _menuOrderMeta = const VerificationMeta(
-    'menuOrder',
-  );
-  @override
-  late final GeneratedColumn<int> menuOrder = GeneratedColumn<int>(
-    'menu_order',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _gramsPerMillilitreMeta =
-      const VerificationMeta('gramsPerMillilitre');
-  @override
-  late final GeneratedColumn<double> gramsPerMillilitre =
-      GeneratedColumn<double>(
-        'grams_per_millilitre',
-        aliasedName,
-        true,
-        type: DriftSqlType.double,
-        requiredDuringInsert: false,
-      );
-  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
-  @override
-  late final GeneratedColumn<String> source = GeneratedColumn<String>(
-    'source',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('manual'),
-  );
-  static const VerificationMeta _macrosOverriddenMeta = const VerificationMeta(
-    'macrosOverridden',
-  );
-  @override
-  late final GeneratedColumn<bool> macrosOverridden = GeneratedColumn<bool>(
-    'macros_overridden',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("macros_overridden" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
-    'isDefault',
-  );
-  @override
-  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
-    'is_default',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_default" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _isZeroCalorieMeta = const VerificationMeta(
-    'isZeroCalorie',
-  );
-  @override
-  late final GeneratedColumn<bool> isZeroCalorie = GeneratedColumn<bool>(
-    'is_zero_calorie',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_zero_calorie" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _isModifierMeta = const VerificationMeta(
-    'isModifier',
-  );
-  @override
-  late final GeneratedColumn<bool> isModifier = GeneratedColumn<bool>(
-    'is_modifier',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_modifier" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
-    'isDeleted',
-  );
-  @override
-  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
-    'is_deleted',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_deleted" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _massDisplayModeMeta = const VerificationMeta(
-    'massDisplayMode',
-  );
-  @override
-  late final GeneratedColumn<String> massDisplayMode = GeneratedColumn<String>(
-    'mass_display_mode',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('automatic'),
-  );
-  static const VerificationMeta _packageNutritionMeta = const VerificationMeta(
-    'packageNutrition',
-  );
-  @override
-  late final GeneratedColumn<String> packageNutrition = GeneratedColumn<String>(
-    'package_nutrition',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    householdId,
-    name,
-    brand,
-    storeTag,
-    walmartItemId,
-    packCanonical,
-    packKind,
-    packUnit,
-    barcode,
-    menuGroup,
-    menuOrder,
-    gramsPerMillilitre,
-    source,
-    macrosOverridden,
-    isDefault,
-    isZeroCalorie,
-    isModifier,
-    isDeleted,
-    massDisplayMode,
-    packageNutrition,
-    updatedAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'foods';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<FoodRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('household_id')) {
-      context.handle(
-        _householdIdMeta,
-        householdId.isAcceptableOrUnknown(
-          data['household_id']!,
-          _householdIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('brand')) {
-      context.handle(
-        _brandMeta,
-        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
-      );
-    }
-    if (data.containsKey('store_tag')) {
-      context.handle(
-        _storeTagMeta,
-        storeTag.isAcceptableOrUnknown(data['store_tag']!, _storeTagMeta),
-      );
-    }
-    if (data.containsKey('walmart_item_id')) {
-      context.handle(
-        _walmartItemIdMeta,
-        walmartItemId.isAcceptableOrUnknown(
-          data['walmart_item_id']!,
-          _walmartItemIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('pack_canonical')) {
-      context.handle(
-        _packCanonicalMeta,
-        packCanonical.isAcceptableOrUnknown(
-          data['pack_canonical']!,
-          _packCanonicalMeta,
-        ),
-      );
-    }
-    if (data.containsKey('pack_kind')) {
-      context.handle(
-        _packKindMeta,
-        packKind.isAcceptableOrUnknown(data['pack_kind']!, _packKindMeta),
-      );
-    }
-    if (data.containsKey('pack_unit')) {
-      context.handle(
-        _packUnitMeta,
-        packUnit.isAcceptableOrUnknown(data['pack_unit']!, _packUnitMeta),
-      );
-    }
-    if (data.containsKey('barcode')) {
-      context.handle(
-        _barcodeMeta,
-        barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta),
-      );
-    }
-    if (data.containsKey('menu_group')) {
-      context.handle(
-        _menuGroupMeta,
-        menuGroup.isAcceptableOrUnknown(data['menu_group']!, _menuGroupMeta),
-      );
-    }
-    if (data.containsKey('menu_order')) {
-      context.handle(
-        _menuOrderMeta,
-        menuOrder.isAcceptableOrUnknown(data['menu_order']!, _menuOrderMeta),
-      );
-    }
-    if (data.containsKey('grams_per_millilitre')) {
-      context.handle(
-        _gramsPerMillilitreMeta,
-        gramsPerMillilitre.isAcceptableOrUnknown(
-          data['grams_per_millilitre']!,
-          _gramsPerMillilitreMeta,
-        ),
-      );
-    }
-    if (data.containsKey('source')) {
-      context.handle(
-        _sourceMeta,
-        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
-      );
-    }
-    if (data.containsKey('macros_overridden')) {
-      context.handle(
-        _macrosOverriddenMeta,
-        macrosOverridden.isAcceptableOrUnknown(
-          data['macros_overridden']!,
-          _macrosOverriddenMeta,
-        ),
-      );
-    }
-    if (data.containsKey('is_default')) {
-      context.handle(
-        _isDefaultMeta,
-        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
-      );
-    }
-    if (data.containsKey('is_zero_calorie')) {
-      context.handle(
-        _isZeroCalorieMeta,
-        isZeroCalorie.isAcceptableOrUnknown(
-          data['is_zero_calorie']!,
-          _isZeroCalorieMeta,
-        ),
-      );
-    }
-    if (data.containsKey('is_modifier')) {
-      context.handle(
-        _isModifierMeta,
-        isModifier.isAcceptableOrUnknown(data['is_modifier']!, _isModifierMeta),
-      );
-    }
-    if (data.containsKey('is_deleted')) {
-      context.handle(
-        _isDeletedMeta,
-        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
-      );
-    }
-    if (data.containsKey('mass_display_mode')) {
-      context.handle(
-        _massDisplayModeMeta,
-        massDisplayMode.isAcceptableOrUnknown(
-          data['mass_display_mode']!,
-          _massDisplayModeMeta,
-        ),
-      );
-    }
-    if (data.containsKey('package_nutrition')) {
-      context.handle(
-        _packageNutritionMeta,
-        packageNutrition.isAcceptableOrUnknown(
-          data['package_nutrition']!,
-          _packageNutritionMeta,
-        ),
-      );
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  FoodRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return FoodRow(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      householdId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}household_id'],
-      ),
-      name: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}name'],
-      )!,
-      brand: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}brand'],
-      ),
-      storeTag: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}store_tag'],
-      ),
-      walmartItemId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}walmart_item_id'],
-      ),
-      packCanonical: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}pack_canonical'],
-      ),
-      packKind: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}pack_kind'],
-      ),
-      packUnit: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}pack_unit'],
-      ),
-      barcode: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}barcode'],
-      ),
-      menuGroup: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}menu_group'],
-      ),
-      menuOrder: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}menu_order'],
-      ),
-      gramsPerMillilitre: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}grams_per_millilitre'],
-      ),
-      source: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}source'],
-      )!,
-      macrosOverridden: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}macros_overridden'],
-      )!,
-      isDefault: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_default'],
-      )!,
-      isZeroCalorie: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_zero_calorie'],
-      )!,
-      isModifier: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_modifier'],
-      )!,
-      isDeleted: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_deleted'],
-      )!,
-      massDisplayMode: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}mass_display_mode'],
-      )!,
-      packageNutrition: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}package_nutrition'],
-      ),
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}updated_at'],
-      )!,
-    );
-  }
-
-  @override
-  $FoodsTable createAlias(String alias) {
-    return $FoodsTable(attachedDatabase, alias);
-  }
-}
-
-class FoodRow extends DataClass implements Insertable<FoodRow> {
-  final String id;
-
-  /// Null means a global food from the shared catalogue.
-  final String? householdId;
-  final String name;
-  final String? brand;
-  final String? storeTag;
-
-  /// The Walmart item id for the product bought, and how much is in one of
-  /// them — what lets the shopping export fill a basket (spec §5.7).
-  final String? walmartItemId;
-  final double? packCanonical;
-  final String? packKind;
-  final String? packUnit;
-  final String? barcode;
-
-  /// Where this sits on a restaurant's menu, and how far down the sheet
-  /// (spec §5.2). Null for anything that is not off a menu.
-  final String? menuGroup;
-  final int? menuOrder;
-  final double? gramsPerMillilitre;
-  final String source;
-  final bool macrosOverridden;
-
-  /// A standing choice, matched to recipe lines naming the same thing (§5.3).
-  final bool isDefault;
-
-  /// Confirmed to carry no macros — black coffee, sparkling water (§5.5).
-  final bool isZeroCalorie;
-
-  /// A menu row published as a deduction rather than as something you order
-  /// (spec §5.2). Its servings may hold negative macros; nothing else may.
-  final bool isModifier;
-  final bool isDeleted;
-
-  /// How this food's imperial masses are totalled for display (spec R3-R4).
-  ///
-  /// A presentation choice only: `automatic`, `ounces` or `weight`. Non-null
-  /// with a default, because every food already in this cache has one --
-  /// automatic -- and a nullable column would make `nothing chosen yet` and
-  /// `decide for me` two ways of saying the same thing.
-  final String massDisplayMode;
-
-  /// One reviewed package-to-serving relationship, as version-stamped JSON
-  /// text (spec R9-R13).
-  ///
-  /// Stored whole rather than as three columns, for the same reason the
-  /// server stores one jsonb: the count, the serving it counts, and the two
-  /// amounts it was reviewed against are a single claim. Split up, a write
-  /// carrying only some of them would leave a count pointing at a serving it
-  /// never saw, and the result is a wrong cup weight rather than a missing
-  /// one. Nullable, because having none is the ordinary state.
-  ///
-  /// Only ever read through `FoodMapper`, which keeps an unrecognised version
-  /// verbatim so an older build round-trips it untouched.
-  final String? packageNutrition;
-  final DateTime updatedAt;
-  const FoodRow({
-    required this.id,
-    this.householdId,
-    required this.name,
-    this.brand,
-    this.storeTag,
-    this.walmartItemId,
-    this.packCanonical,
-    this.packKind,
-    this.packUnit,
-    this.barcode,
-    this.menuGroup,
-    this.menuOrder,
-    this.gramsPerMillilitre,
-    required this.source,
-    required this.macrosOverridden,
-    required this.isDefault,
-    required this.isZeroCalorie,
-    required this.isModifier,
-    required this.isDeleted,
-    required this.massDisplayMode,
-    this.packageNutrition,
-    required this.updatedAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    if (!nullToAbsent || householdId != null) {
-      map['household_id'] = Variable<String>(householdId);
-    }
-    map['name'] = Variable<String>(name);
-    if (!nullToAbsent || brand != null) {
-      map['brand'] = Variable<String>(brand);
-    }
-    if (!nullToAbsent || storeTag != null) {
-      map['store_tag'] = Variable<String>(storeTag);
-    }
-    if (!nullToAbsent || walmartItemId != null) {
-      map['walmart_item_id'] = Variable<String>(walmartItemId);
-    }
-    if (!nullToAbsent || packCanonical != null) {
-      map['pack_canonical'] = Variable<double>(packCanonical);
-    }
-    if (!nullToAbsent || packKind != null) {
-      map['pack_kind'] = Variable<String>(packKind);
-    }
-    if (!nullToAbsent || packUnit != null) {
-      map['pack_unit'] = Variable<String>(packUnit);
-    }
-    if (!nullToAbsent || barcode != null) {
-      map['barcode'] = Variable<String>(barcode);
-    }
-    if (!nullToAbsent || menuGroup != null) {
-      map['menu_group'] = Variable<String>(menuGroup);
-    }
-    if (!nullToAbsent || menuOrder != null) {
-      map['menu_order'] = Variable<int>(menuOrder);
-    }
-    if (!nullToAbsent || gramsPerMillilitre != null) {
-      map['grams_per_millilitre'] = Variable<double>(gramsPerMillilitre);
-    }
-    map['source'] = Variable<String>(source);
-    map['macros_overridden'] = Variable<bool>(macrosOverridden);
-    map['is_default'] = Variable<bool>(isDefault);
-    map['is_zero_calorie'] = Variable<bool>(isZeroCalorie);
-    map['is_modifier'] = Variable<bool>(isModifier);
-    map['is_deleted'] = Variable<bool>(isDeleted);
-    map['mass_display_mode'] = Variable<String>(massDisplayMode);
-    if (!nullToAbsent || packageNutrition != null) {
-      map['package_nutrition'] = Variable<String>(packageNutrition);
-    }
-    map['updated_at'] = Variable<DateTime>(updatedAt);
-    return map;
-  }
-
-  FoodsCompanion toCompanion(bool nullToAbsent) {
-    return FoodsCompanion(
-      id: Value(id),
-      householdId: householdId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(householdId),
-      name: Value(name),
-      brand: brand == null && nullToAbsent
-          ? const Value.absent()
-          : Value(brand),
-      storeTag: storeTag == null && nullToAbsent
-          ? const Value.absent()
-          : Value(storeTag),
-      walmartItemId: walmartItemId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(walmartItemId),
-      packCanonical: packCanonical == null && nullToAbsent
-          ? const Value.absent()
-          : Value(packCanonical),
-      packKind: packKind == null && nullToAbsent
-          ? const Value.absent()
-          : Value(packKind),
-      packUnit: packUnit == null && nullToAbsent
-          ? const Value.absent()
-          : Value(packUnit),
-      barcode: barcode == null && nullToAbsent
-          ? const Value.absent()
-          : Value(barcode),
-      menuGroup: menuGroup == null && nullToAbsent
-          ? const Value.absent()
-          : Value(menuGroup),
-      menuOrder: menuOrder == null && nullToAbsent
-          ? const Value.absent()
-          : Value(menuOrder),
-      gramsPerMillilitre: gramsPerMillilitre == null && nullToAbsent
-          ? const Value.absent()
-          : Value(gramsPerMillilitre),
-      source: Value(source),
-      macrosOverridden: Value(macrosOverridden),
-      isDefault: Value(isDefault),
-      isZeroCalorie: Value(isZeroCalorie),
-      isModifier: Value(isModifier),
-      isDeleted: Value(isDeleted),
-      massDisplayMode: Value(massDisplayMode),
-      packageNutrition: packageNutrition == null && nullToAbsent
-          ? const Value.absent()
-          : Value(packageNutrition),
-      updatedAt: Value(updatedAt),
-    );
-  }
-
-  factory FoodRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return FoodRow(
-      id: serializer.fromJson<String>(json['id']),
-      householdId: serializer.fromJson<String?>(json['householdId']),
-      name: serializer.fromJson<String>(json['name']),
-      brand: serializer.fromJson<String?>(json['brand']),
-      storeTag: serializer.fromJson<String?>(json['storeTag']),
-      walmartItemId: serializer.fromJson<String?>(json['walmartItemId']),
-      packCanonical: serializer.fromJson<double?>(json['packCanonical']),
-      packKind: serializer.fromJson<String?>(json['packKind']),
-      packUnit: serializer.fromJson<String?>(json['packUnit']),
-      barcode: serializer.fromJson<String?>(json['barcode']),
-      menuGroup: serializer.fromJson<String?>(json['menuGroup']),
-      menuOrder: serializer.fromJson<int?>(json['menuOrder']),
-      gramsPerMillilitre: serializer.fromJson<double?>(
-        json['gramsPerMillilitre'],
-      ),
-      source: serializer.fromJson<String>(json['source']),
-      macrosOverridden: serializer.fromJson<bool>(json['macrosOverridden']),
-      isDefault: serializer.fromJson<bool>(json['isDefault']),
-      isZeroCalorie: serializer.fromJson<bool>(json['isZeroCalorie']),
-      isModifier: serializer.fromJson<bool>(json['isModifier']),
-      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
-      massDisplayMode: serializer.fromJson<String>(json['massDisplayMode']),
-      packageNutrition: serializer.fromJson<String?>(json['packageNutrition']),
-      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'householdId': serializer.toJson<String?>(householdId),
-      'name': serializer.toJson<String>(name),
-      'brand': serializer.toJson<String?>(brand),
-      'storeTag': serializer.toJson<String?>(storeTag),
-      'walmartItemId': serializer.toJson<String?>(walmartItemId),
-      'packCanonical': serializer.toJson<double?>(packCanonical),
-      'packKind': serializer.toJson<String?>(packKind),
-      'packUnit': serializer.toJson<String?>(packUnit),
-      'barcode': serializer.toJson<String?>(barcode),
-      'menuGroup': serializer.toJson<String?>(menuGroup),
-      'menuOrder': serializer.toJson<int?>(menuOrder),
-      'gramsPerMillilitre': serializer.toJson<double?>(gramsPerMillilitre),
-      'source': serializer.toJson<String>(source),
-      'macrosOverridden': serializer.toJson<bool>(macrosOverridden),
-      'isDefault': serializer.toJson<bool>(isDefault),
-      'isZeroCalorie': serializer.toJson<bool>(isZeroCalorie),
-      'isModifier': serializer.toJson<bool>(isModifier),
-      'isDeleted': serializer.toJson<bool>(isDeleted),
-      'massDisplayMode': serializer.toJson<String>(massDisplayMode),
-      'packageNutrition': serializer.toJson<String?>(packageNutrition),
-      'updatedAt': serializer.toJson<DateTime>(updatedAt),
-    };
-  }
-
-  FoodRow copyWith({
-    String? id,
-    Value<String?> householdId = const Value.absent(),
-    String? name,
-    Value<String?> brand = const Value.absent(),
-    Value<String?> storeTag = const Value.absent(),
-    Value<String?> walmartItemId = const Value.absent(),
-    Value<double?> packCanonical = const Value.absent(),
-    Value<String?> packKind = const Value.absent(),
-    Value<String?> packUnit = const Value.absent(),
-    Value<String?> barcode = const Value.absent(),
-    Value<String?> menuGroup = const Value.absent(),
-    Value<int?> menuOrder = const Value.absent(),
-    Value<double?> gramsPerMillilitre = const Value.absent(),
-    String? source,
-    bool? macrosOverridden,
-    bool? isDefault,
-    bool? isZeroCalorie,
-    bool? isModifier,
-    bool? isDeleted,
-    String? massDisplayMode,
-    Value<String?> packageNutrition = const Value.absent(),
-    DateTime? updatedAt,
-  }) => FoodRow(
-    id: id ?? this.id,
-    householdId: householdId.present ? householdId.value : this.householdId,
-    name: name ?? this.name,
-    brand: brand.present ? brand.value : this.brand,
-    storeTag: storeTag.present ? storeTag.value : this.storeTag,
-    walmartItemId: walmartItemId.present
-        ? walmartItemId.value
-        : this.walmartItemId,
-    packCanonical: packCanonical.present
-        ? packCanonical.value
-        : this.packCanonical,
-    packKind: packKind.present ? packKind.value : this.packKind,
-    packUnit: packUnit.present ? packUnit.value : this.packUnit,
-    barcode: barcode.present ? barcode.value : this.barcode,
-    menuGroup: menuGroup.present ? menuGroup.value : this.menuGroup,
-    menuOrder: menuOrder.present ? menuOrder.value : this.menuOrder,
-    gramsPerMillilitre: gramsPerMillilitre.present
-        ? gramsPerMillilitre.value
-        : this.gramsPerMillilitre,
-    source: source ?? this.source,
-    macrosOverridden: macrosOverridden ?? this.macrosOverridden,
-    isDefault: isDefault ?? this.isDefault,
-    isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
-    isModifier: isModifier ?? this.isModifier,
-    isDeleted: isDeleted ?? this.isDeleted,
-    massDisplayMode: massDisplayMode ?? this.massDisplayMode,
-    packageNutrition: packageNutrition.present
-        ? packageNutrition.value
-        : this.packageNutrition,
-    updatedAt: updatedAt ?? this.updatedAt,
-  );
-  FoodRow copyWithCompanion(FoodsCompanion data) {
-    return FoodRow(
-      id: data.id.present ? data.id.value : this.id,
-      householdId: data.householdId.present
-          ? data.householdId.value
-          : this.householdId,
-      name: data.name.present ? data.name.value : this.name,
-      brand: data.brand.present ? data.brand.value : this.brand,
-      storeTag: data.storeTag.present ? data.storeTag.value : this.storeTag,
-      walmartItemId: data.walmartItemId.present
-          ? data.walmartItemId.value
-          : this.walmartItemId,
-      packCanonical: data.packCanonical.present
-          ? data.packCanonical.value
-          : this.packCanonical,
-      packKind: data.packKind.present ? data.packKind.value : this.packKind,
-      packUnit: data.packUnit.present ? data.packUnit.value : this.packUnit,
-      barcode: data.barcode.present ? data.barcode.value : this.barcode,
-      menuGroup: data.menuGroup.present ? data.menuGroup.value : this.menuGroup,
-      menuOrder: data.menuOrder.present ? data.menuOrder.value : this.menuOrder,
-      gramsPerMillilitre: data.gramsPerMillilitre.present
-          ? data.gramsPerMillilitre.value
-          : this.gramsPerMillilitre,
-      source: data.source.present ? data.source.value : this.source,
-      macrosOverridden: data.macrosOverridden.present
-          ? data.macrosOverridden.value
-          : this.macrosOverridden,
-      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
-      isZeroCalorie: data.isZeroCalorie.present
-          ? data.isZeroCalorie.value
-          : this.isZeroCalorie,
-      isModifier: data.isModifier.present
-          ? data.isModifier.value
-          : this.isModifier,
-      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
-      massDisplayMode: data.massDisplayMode.present
-          ? data.massDisplayMode.value
-          : this.massDisplayMode,
-      packageNutrition: data.packageNutrition.present
-          ? data.packageNutrition.value
-          : this.packageNutrition,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('FoodRow(')
-          ..write('id: $id, ')
-          ..write('householdId: $householdId, ')
-          ..write('name: $name, ')
-          ..write('brand: $brand, ')
-          ..write('storeTag: $storeTag, ')
-          ..write('walmartItemId: $walmartItemId, ')
-          ..write('packCanonical: $packCanonical, ')
-          ..write('packKind: $packKind, ')
-          ..write('packUnit: $packUnit, ')
-          ..write('barcode: $barcode, ')
-          ..write('menuGroup: $menuGroup, ')
-          ..write('menuOrder: $menuOrder, ')
-          ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
-          ..write('source: $source, ')
-          ..write('macrosOverridden: $macrosOverridden, ')
-          ..write('isDefault: $isDefault, ')
-          ..write('isZeroCalorie: $isZeroCalorie, ')
-          ..write('isModifier: $isModifier, ')
-          ..write('isDeleted: $isDeleted, ')
-          ..write('massDisplayMode: $massDisplayMode, ')
-          ..write('packageNutrition: $packageNutrition, ')
-          ..write('updatedAt: $updatedAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hashAll([
-    id,
-    householdId,
-    name,
-    brand,
-    storeTag,
-    walmartItemId,
-    packCanonical,
-    packKind,
-    packUnit,
-    barcode,
-    menuGroup,
-    menuOrder,
-    gramsPerMillilitre,
-    source,
-    macrosOverridden,
-    isDefault,
-    isZeroCalorie,
-    isModifier,
-    isDeleted,
-    massDisplayMode,
-    packageNutrition,
-    updatedAt,
-  ]);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is FoodRow &&
-          other.id == this.id &&
-          other.householdId == this.householdId &&
-          other.name == this.name &&
-          other.brand == this.brand &&
-          other.storeTag == this.storeTag &&
-          other.walmartItemId == this.walmartItemId &&
-          other.packCanonical == this.packCanonical &&
-          other.packKind == this.packKind &&
-          other.packUnit == this.packUnit &&
-          other.barcode == this.barcode &&
-          other.menuGroup == this.menuGroup &&
-          other.menuOrder == this.menuOrder &&
-          other.gramsPerMillilitre == this.gramsPerMillilitre &&
-          other.source == this.source &&
-          other.macrosOverridden == this.macrosOverridden &&
-          other.isDefault == this.isDefault &&
-          other.isZeroCalorie == this.isZeroCalorie &&
-          other.isModifier == this.isModifier &&
-          other.isDeleted == this.isDeleted &&
-          other.massDisplayMode == this.massDisplayMode &&
-          other.packageNutrition == this.packageNutrition &&
-          other.updatedAt == this.updatedAt);
-}
-
-class FoodsCompanion extends UpdateCompanion<FoodRow> {
-  final Value<String> id;
-  final Value<String?> householdId;
-  final Value<String> name;
-  final Value<String?> brand;
-  final Value<String?> storeTag;
-  final Value<String?> walmartItemId;
-  final Value<double?> packCanonical;
-  final Value<String?> packKind;
-  final Value<String?> packUnit;
-  final Value<String?> barcode;
-  final Value<String?> menuGroup;
-  final Value<int?> menuOrder;
-  final Value<double?> gramsPerMillilitre;
-  final Value<String> source;
-  final Value<bool> macrosOverridden;
-  final Value<bool> isDefault;
-  final Value<bool> isZeroCalorie;
-  final Value<bool> isModifier;
-  final Value<bool> isDeleted;
-  final Value<String> massDisplayMode;
-  final Value<String?> packageNutrition;
-  final Value<DateTime> updatedAt;
-  final Value<int> rowid;
-  const FoodsCompanion({
-    this.id = const Value.absent(),
-    this.householdId = const Value.absent(),
-    this.name = const Value.absent(),
-    this.brand = const Value.absent(),
-    this.storeTag = const Value.absent(),
-    this.walmartItemId = const Value.absent(),
-    this.packCanonical = const Value.absent(),
-    this.packKind = const Value.absent(),
-    this.packUnit = const Value.absent(),
-    this.barcode = const Value.absent(),
-    this.menuGroup = const Value.absent(),
-    this.menuOrder = const Value.absent(),
-    this.gramsPerMillilitre = const Value.absent(),
-    this.source = const Value.absent(),
-    this.macrosOverridden = const Value.absent(),
-    this.isDefault = const Value.absent(),
-    this.isZeroCalorie = const Value.absent(),
-    this.isModifier = const Value.absent(),
-    this.isDeleted = const Value.absent(),
-    this.massDisplayMode = const Value.absent(),
-    this.packageNutrition = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  FoodsCompanion.insert({
-    required String id,
-    this.householdId = const Value.absent(),
-    required String name,
-    this.brand = const Value.absent(),
-    this.storeTag = const Value.absent(),
-    this.walmartItemId = const Value.absent(),
-    this.packCanonical = const Value.absent(),
-    this.packKind = const Value.absent(),
-    this.packUnit = const Value.absent(),
-    this.barcode = const Value.absent(),
-    this.menuGroup = const Value.absent(),
-    this.menuOrder = const Value.absent(),
-    this.gramsPerMillilitre = const Value.absent(),
-    this.source = const Value.absent(),
-    this.macrosOverridden = const Value.absent(),
-    this.isDefault = const Value.absent(),
-    this.isZeroCalorie = const Value.absent(),
-    this.isModifier = const Value.absent(),
-    this.isDeleted = const Value.absent(),
-    this.massDisplayMode = const Value.absent(),
-    this.packageNutrition = const Value.absent(),
-    required DateTime updatedAt,
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       name = Value(name),
-       updatedAt = Value(updatedAt);
-  static Insertable<FoodRow> custom({
-    Expression<String>? id,
-    Expression<String>? householdId,
-    Expression<String>? name,
-    Expression<String>? brand,
-    Expression<String>? storeTag,
-    Expression<String>? walmartItemId,
-    Expression<double>? packCanonical,
-    Expression<String>? packKind,
-    Expression<String>? packUnit,
-    Expression<String>? barcode,
-    Expression<String>? menuGroup,
-    Expression<int>? menuOrder,
-    Expression<double>? gramsPerMillilitre,
-    Expression<String>? source,
-    Expression<bool>? macrosOverridden,
-    Expression<bool>? isDefault,
-    Expression<bool>? isZeroCalorie,
-    Expression<bool>? isModifier,
-    Expression<bool>? isDeleted,
-    Expression<String>? massDisplayMode,
-    Expression<String>? packageNutrition,
-    Expression<DateTime>? updatedAt,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (householdId != null) 'household_id': householdId,
-      if (name != null) 'name': name,
-      if (brand != null) 'brand': brand,
-      if (storeTag != null) 'store_tag': storeTag,
-      if (walmartItemId != null) 'walmart_item_id': walmartItemId,
-      if (packCanonical != null) 'pack_canonical': packCanonical,
-      if (packKind != null) 'pack_kind': packKind,
-      if (packUnit != null) 'pack_unit': packUnit,
-      if (barcode != null) 'barcode': barcode,
-      if (menuGroup != null) 'menu_group': menuGroup,
-      if (menuOrder != null) 'menu_order': menuOrder,
-      if (gramsPerMillilitre != null)
-        'grams_per_millilitre': gramsPerMillilitre,
-      if (source != null) 'source': source,
-      if (macrosOverridden != null) 'macros_overridden': macrosOverridden,
-      if (isDefault != null) 'is_default': isDefault,
-      if (isZeroCalorie != null) 'is_zero_calorie': isZeroCalorie,
-      if (isModifier != null) 'is_modifier': isModifier,
-      if (isDeleted != null) 'is_deleted': isDeleted,
-      if (massDisplayMode != null) 'mass_display_mode': massDisplayMode,
-      if (packageNutrition != null) 'package_nutrition': packageNutrition,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  FoodsCompanion copyWith({
-    Value<String>? id,
-    Value<String?>? householdId,
-    Value<String>? name,
-    Value<String?>? brand,
-    Value<String?>? storeTag,
-    Value<String?>? walmartItemId,
-    Value<double?>? packCanonical,
-    Value<String?>? packKind,
-    Value<String?>? packUnit,
-    Value<String?>? barcode,
-    Value<String?>? menuGroup,
-    Value<int?>? menuOrder,
-    Value<double?>? gramsPerMillilitre,
-    Value<String>? source,
-    Value<bool>? macrosOverridden,
-    Value<bool>? isDefault,
-    Value<bool>? isZeroCalorie,
-    Value<bool>? isModifier,
-    Value<bool>? isDeleted,
-    Value<String>? massDisplayMode,
-    Value<String?>? packageNutrition,
-    Value<DateTime>? updatedAt,
-    Value<int>? rowid,
-  }) {
-    return FoodsCompanion(
-      id: id ?? this.id,
-      householdId: householdId ?? this.householdId,
-      name: name ?? this.name,
-      brand: brand ?? this.brand,
-      storeTag: storeTag ?? this.storeTag,
-      walmartItemId: walmartItemId ?? this.walmartItemId,
-      packCanonical: packCanonical ?? this.packCanonical,
-      packKind: packKind ?? this.packKind,
-      packUnit: packUnit ?? this.packUnit,
-      barcode: barcode ?? this.barcode,
-      menuGroup: menuGroup ?? this.menuGroup,
-      menuOrder: menuOrder ?? this.menuOrder,
-      gramsPerMillilitre: gramsPerMillilitre ?? this.gramsPerMillilitre,
-      source: source ?? this.source,
-      macrosOverridden: macrosOverridden ?? this.macrosOverridden,
-      isDefault: isDefault ?? this.isDefault,
-      isZeroCalorie: isZeroCalorie ?? this.isZeroCalorie,
-      isModifier: isModifier ?? this.isModifier,
-      isDeleted: isDeleted ?? this.isDeleted,
-      massDisplayMode: massDisplayMode ?? this.massDisplayMode,
-      packageNutrition: packageNutrition ?? this.packageNutrition,
-      updatedAt: updatedAt ?? this.updatedAt,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (householdId.present) {
-      map['household_id'] = Variable<String>(householdId.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (brand.present) {
-      map['brand'] = Variable<String>(brand.value);
-    }
-    if (storeTag.present) {
-      map['store_tag'] = Variable<String>(storeTag.value);
-    }
-    if (walmartItemId.present) {
-      map['walmart_item_id'] = Variable<String>(walmartItemId.value);
-    }
-    if (packCanonical.present) {
-      map['pack_canonical'] = Variable<double>(packCanonical.value);
-    }
-    if (packKind.present) {
-      map['pack_kind'] = Variable<String>(packKind.value);
-    }
-    if (packUnit.present) {
-      map['pack_unit'] = Variable<String>(packUnit.value);
-    }
-    if (barcode.present) {
-      map['barcode'] = Variable<String>(barcode.value);
-    }
-    if (menuGroup.present) {
-      map['menu_group'] = Variable<String>(menuGroup.value);
-    }
-    if (menuOrder.present) {
-      map['menu_order'] = Variable<int>(menuOrder.value);
-    }
-    if (gramsPerMillilitre.present) {
-      map['grams_per_millilitre'] = Variable<double>(gramsPerMillilitre.value);
-    }
-    if (source.present) {
-      map['source'] = Variable<String>(source.value);
-    }
-    if (macrosOverridden.present) {
-      map['macros_overridden'] = Variable<bool>(macrosOverridden.value);
-    }
-    if (isDefault.present) {
-      map['is_default'] = Variable<bool>(isDefault.value);
-    }
-    if (isZeroCalorie.present) {
-      map['is_zero_calorie'] = Variable<bool>(isZeroCalorie.value);
-    }
-    if (isModifier.present) {
-      map['is_modifier'] = Variable<bool>(isModifier.value);
-    }
-    if (isDeleted.present) {
-      map['is_deleted'] = Variable<bool>(isDeleted.value);
-    }
-    if (massDisplayMode.present) {
-      map['mass_display_mode'] = Variable<String>(massDisplayMode.value);
-    }
-    if (packageNutrition.present) {
-      map['package_nutrition'] = Variable<String>(packageNutrition.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('FoodsCompanion(')
-          ..write('id: $id, ')
-          ..write('householdId: $householdId, ')
-          ..write('name: $name, ')
-          ..write('brand: $brand, ')
-          ..write('storeTag: $storeTag, ')
-          ..write('walmartItemId: $walmartItemId, ')
-          ..write('packCanonical: $packCanonical, ')
-          ..write('packKind: $packKind, ')
-          ..write('packUnit: $packUnit, ')
-          ..write('barcode: $barcode, ')
-          ..write('menuGroup: $menuGroup, ')
-          ..write('menuOrder: $menuOrder, ')
-          ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
-          ..write('source: $source, ')
-          ..write('macrosOverridden: $macrosOverridden, ')
-          ..write('isDefault: $isDefault, ')
-          ..write('isZeroCalorie: $isZeroCalorie, ')
-          ..write('isModifier: $isModifier, ')
-          ..write('isDeleted: $isDeleted, ')
-          ..write('massDisplayMode: $massDisplayMode, ')
-          ..write('packageNutrition: $packageNutrition, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class $FoodServingOptionsTable extends FoodServingOptions
     with TableInfo<$FoodServingOptionsTable, FoodServingOptionRow> {
   @override
@@ -4784,6 +5293,17 @@ class $FoodServingOptionsTable extends FoodServingOptions
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _statedNutrientsMeta = const VerificationMeta(
+    'statedNutrients',
+  );
+  @override
+  late final GeneratedColumn<String> statedNutrients = GeneratedColumn<String>(
+    'stated_nutrients',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isModifierMeta = const VerificationMeta(
     'isModifier',
   );
@@ -4815,6 +5335,7 @@ class $FoodServingOptionsTable extends FoodServingOptions
     sodiumMg,
     cholesterolMg,
     sortOrder,
+    statedNutrients,
     isModifier,
   ];
   @override
@@ -4926,6 +5447,15 @@ class $FoodServingOptionsTable extends FoodServingOptions
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('stated_nutrients')) {
+      context.handle(
+        _statedNutrientsMeta,
+        statedNutrients.isAcceptableOrUnknown(
+          data['stated_nutrients']!,
+          _statedNutrientsMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_modifier')) {
       context.handle(
         _isModifierMeta,
@@ -4997,6 +5527,10 @@ class $FoodServingOptionsTable extends FoodServingOptions
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      statedNutrients: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stated_nutrients'],
+      ),
       isModifier: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_modifier'],
@@ -5031,6 +5565,26 @@ class FoodServingOptionRow extends DataClass
   final double? cholesterolMg;
   final int sortOrder;
 
+  /// Which of the four major nutrients somebody actually stated (spec §5.6,
+  /// Phase 2a contract 3).
+  ///
+  /// The four above carry `withDefault(0)`, so "I did not enter this" and
+  /// "this food has none of it" are the same stored value — for the four
+  /// nutrients that matter most. The minor three got this right by being
+  /// nullable with no default.
+  ///
+  /// Nullable here means **no record was kept**, which is read exactly as
+  /// today: all four stated. Nothing historical is reinterpreted — a zero
+  /// entered in March stays a declared zero, and a frozen `macro_snapshot`
+  /// is never touched by any of this.
+  ///
+  /// Recorded beside the values rather than by making them nullable, because
+  /// that would be a `TableMigration` rebuild of this table, and the note on
+  /// [isModifier] records what a rebuild here can do: apply a new constraint
+  /// to every row it copies and leave a device unable to open its own
+  /// database. Presence alongside cannot do that.
+  final String? statedNutrients;
+
   /// Carried from the food this belongs to and never authored on its own.
   ///
   /// It exists so the hosted `check (kcal >= 0 or is_modifier)` can see the
@@ -5055,6 +5609,7 @@ class FoodServingOptionRow extends DataClass
     this.sodiumMg,
     this.cholesterolMg,
     required this.sortOrder,
+    this.statedNutrients,
     required this.isModifier,
   });
   @override
@@ -5082,6 +5637,9 @@ class FoodServingOptionRow extends DataClass
       map['cholesterol_mg'] = Variable<double>(cholesterolMg);
     }
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || statedNutrients != null) {
+      map['stated_nutrients'] = Variable<String>(statedNutrients);
+    }
     map['is_modifier'] = Variable<bool>(isModifier);
     return map;
   }
@@ -5110,6 +5668,9 @@ class FoodServingOptionRow extends DataClass
           ? const Value.absent()
           : Value(cholesterolMg),
       sortOrder: Value(sortOrder),
+      statedNutrients: statedNutrients == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statedNutrients),
       isModifier: Value(isModifier),
     );
   }
@@ -5134,6 +5695,7 @@ class FoodServingOptionRow extends DataClass
       sodiumMg: serializer.fromJson<double?>(json['sodiumMg']),
       cholesterolMg: serializer.fromJson<double?>(json['cholesterolMg']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      statedNutrients: serializer.fromJson<String?>(json['statedNutrients']),
       isModifier: serializer.fromJson<bool>(json['isModifier']),
     );
   }
@@ -5155,6 +5717,7 @@ class FoodServingOptionRow extends DataClass
       'sodiumMg': serializer.toJson<double?>(sodiumMg),
       'cholesterolMg': serializer.toJson<double?>(cholesterolMg),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'statedNutrients': serializer.toJson<String?>(statedNutrients),
       'isModifier': serializer.toJson<bool>(isModifier),
     };
   }
@@ -5174,6 +5737,7 @@ class FoodServingOptionRow extends DataClass
     Value<double?> sodiumMg = const Value.absent(),
     Value<double?> cholesterolMg = const Value.absent(),
     int? sortOrder,
+    Value<String?> statedNutrients = const Value.absent(),
     bool? isModifier,
   }) => FoodServingOptionRow(
     id: id ?? this.id,
@@ -5192,6 +5756,9 @@ class FoodServingOptionRow extends DataClass
         ? cholesterolMg.value
         : this.cholesterolMg,
     sortOrder: sortOrder ?? this.sortOrder,
+    statedNutrients: statedNutrients.present
+        ? statedNutrients.value
+        : this.statedNutrients,
     isModifier: isModifier ?? this.isModifier,
   );
   FoodServingOptionRow copyWithCompanion(FoodServingOptionsCompanion data) {
@@ -5218,6 +5785,9 @@ class FoodServingOptionRow extends DataClass
           ? data.cholesterolMg.value
           : this.cholesterolMg,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      statedNutrients: data.statedNutrients.present
+          ? data.statedNutrients.value
+          : this.statedNutrients,
       isModifier: data.isModifier.present
           ? data.isModifier.value
           : this.isModifier,
@@ -5241,6 +5811,7 @@ class FoodServingOptionRow extends DataClass
           ..write('sodiumMg: $sodiumMg, ')
           ..write('cholesterolMg: $cholesterolMg, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('statedNutrients: $statedNutrients, ')
           ..write('isModifier: $isModifier')
           ..write(')'))
         .toString();
@@ -5262,6 +5833,7 @@ class FoodServingOptionRow extends DataClass
     sodiumMg,
     cholesterolMg,
     sortOrder,
+    statedNutrients,
     isModifier,
   );
   @override
@@ -5282,6 +5854,7 @@ class FoodServingOptionRow extends DataClass
           other.sodiumMg == this.sodiumMg &&
           other.cholesterolMg == this.cholesterolMg &&
           other.sortOrder == this.sortOrder &&
+          other.statedNutrients == this.statedNutrients &&
           other.isModifier == this.isModifier);
 }
 
@@ -5301,6 +5874,7 @@ class FoodServingOptionsCompanion
   final Value<double?> sodiumMg;
   final Value<double?> cholesterolMg;
   final Value<int> sortOrder;
+  final Value<String?> statedNutrients;
   final Value<bool> isModifier;
   final Value<int> rowid;
   const FoodServingOptionsCompanion({
@@ -5318,6 +5892,7 @@ class FoodServingOptionsCompanion
     this.sodiumMg = const Value.absent(),
     this.cholesterolMg = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.statedNutrients = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5336,6 +5911,7 @@ class FoodServingOptionsCompanion
     this.sodiumMg = const Value.absent(),
     this.cholesterolMg = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.statedNutrients = const Value.absent(),
     this.isModifier = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5358,6 +5934,7 @@ class FoodServingOptionsCompanion
     Expression<double>? sodiumMg,
     Expression<double>? cholesterolMg,
     Expression<int>? sortOrder,
+    Expression<String>? statedNutrients,
     Expression<bool>? isModifier,
     Expression<int>? rowid,
   }) {
@@ -5376,6 +5953,7 @@ class FoodServingOptionsCompanion
       if (sodiumMg != null) 'sodium_mg': sodiumMg,
       if (cholesterolMg != null) 'cholesterol_mg': cholesterolMg,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (statedNutrients != null) 'stated_nutrients': statedNutrients,
       if (isModifier != null) 'is_modifier': isModifier,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5396,6 +5974,7 @@ class FoodServingOptionsCompanion
     Value<double?>? sodiumMg,
     Value<double?>? cholesterolMg,
     Value<int>? sortOrder,
+    Value<String?>? statedNutrients,
     Value<bool>? isModifier,
     Value<int>? rowid,
   }) {
@@ -5414,6 +5993,7 @@ class FoodServingOptionsCompanion
       sodiumMg: sodiumMg ?? this.sodiumMg,
       cholesterolMg: cholesterolMg ?? this.cholesterolMg,
       sortOrder: sortOrder ?? this.sortOrder,
+      statedNutrients: statedNutrients ?? this.statedNutrients,
       isModifier: isModifier ?? this.isModifier,
       rowid: rowid ?? this.rowid,
     );
@@ -5464,6 +6044,9 @@ class FoodServingOptionsCompanion
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (statedNutrients.present) {
+      map['stated_nutrients'] = Variable<String>(statedNutrients.value);
+    }
     if (isModifier.present) {
       map['is_modifier'] = Variable<bool>(isModifier.value);
     }
@@ -5490,6 +6073,7 @@ class FoodServingOptionsCompanion
           ..write('sodiumMg: $sodiumMg, ')
           ..write('cholesterolMg: $cholesterolMg, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('statedNutrients: $statedNutrients, ')
           ..write('isModifier: $isModifier, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -14383,10 +14967,11 @@ abstract class _$HearthDatabase extends GeneratedDatabase {
   late final $RecipeFavoritesTable recipeFavorites = $RecipeFavoritesTable(
     this,
   );
+  late final $FoodsTable foods = $FoodsTable(this);
+  late final $PinnedFoodsTable pinnedFoods = $PinnedFoodsTable(this);
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final $RecipeCollectionsTable recipeCollections =
       $RecipeCollectionsTable(this);
-  late final $FoodsTable foods = $FoodsTable(this);
   late final $FoodServingOptionsTable foodServingOptions =
       $FoodServingOptionsTable(this);
   late final $MealPlanDaysTable mealPlanDays = $MealPlanDaysTable(this);
@@ -14420,9 +15005,10 @@ abstract class _$HearthDatabase extends GeneratedDatabase {
     recipeIngredients,
     recipeSteps,
     recipeFavorites,
+    foods,
+    pinnedFoods,
     collections,
     recipeCollections,
-    foods,
     foodServingOptions,
     mealPlanDays,
     mealPlanEntries,
@@ -14470,6 +15056,13 @@ abstract class _$HearthDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('recipe_favorites', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'foods',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pinned_foods', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -16943,6 +17536,1209 @@ typedef $$RecipeFavoritesTableProcessedTableManager =
       RecipeFavoriteRow,
       PrefetchHooks Function({bool recipeId})
     >;
+typedef $$FoodsTableCreateCompanionBuilder = FoodsCompanion Function({
+  required String id,
+  Value<String?> householdId,
+  required String name,
+  Value<String?> brand,
+  Value<String?> storeTag,
+  Value<String?> walmartItemId,
+  Value<double?> packCanonical,
+  Value<String?> packKind,
+  Value<String?> packUnit,
+  Value<String?> barcode,
+  Value<String?> menuGroup,
+  Value<int?> menuOrder,
+  Value<double?> gramsPerMillilitre,
+  Value<String> source,
+  Value<bool> macrosOverridden,
+  Value<bool> isDefault,
+  Value<String?> preferredServingId,
+  Value<bool> isZeroCalorie,
+  Value<bool> isModifier,
+  Value<bool> isDeleted,
+  Value<String> massDisplayMode,
+  Value<String?> packageNutrition,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$FoodsTableUpdateCompanionBuilder = FoodsCompanion Function({
+  Value<String> id,
+  Value<String?> householdId,
+  Value<String> name,
+  Value<String?> brand,
+  Value<String?> storeTag,
+  Value<String?> walmartItemId,
+  Value<double?> packCanonical,
+  Value<String?> packKind,
+  Value<String?> packUnit,
+  Value<String?> barcode,
+  Value<String?> menuGroup,
+  Value<int?> menuOrder,
+  Value<double?> gramsPerMillilitre,
+  Value<String> source,
+  Value<bool> macrosOverridden,
+  Value<bool> isDefault,
+  Value<String?> preferredServingId,
+  Value<bool> isZeroCalorie,
+  Value<bool> isModifier,
+  Value<bool> isDeleted,
+  Value<String> massDisplayMode,
+  Value<String?> packageNutrition,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$FoodsTableReferences
+    extends BaseReferences<_$HearthDatabase, $FoodsTable, FoodRow> {
+  $$FoodsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$PinnedFoodsTable, List<PinnedFoodRow>>
+  _pinnedFoodsRefsTable(_$HearthDatabase db) => MultiTypedResultKey.fromTable(
+    db.pinnedFoods,
+    aliasName: 'foods__id__pinned_foods__food_id',
+  );
+
+  $$PinnedFoodsTableProcessedTableManager get pinnedFoodsRefs {
+    final manager = $$PinnedFoodsTableTableManager(
+      $_db,
+      $_db.pinnedFoods,
+    ).filter((f) => f.foodId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pinnedFoodsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $FoodServingOptionsTable,
+    List<FoodServingOptionRow>
+  >
+  _foodServingOptionsRefsTable(_$HearthDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.foodServingOptions,
+        aliasName: 'foods__id__food_serving_options__food_id',
+      );
+
+  $$FoodServingOptionsTableProcessedTableManager get foodServingOptionsRefs {
+    final manager = $$FoodServingOptionsTableTableManager(
+      $_db,
+      $_db.foodServingOptions,
+    ).filter((f) => f.foodId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _foodServingOptionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$IngredientMatchesTable, List<IngredientMatchRow>>
+  _ingredientMatchesRefsTable(_$HearthDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.ingredientMatches,
+        aliasName: 'foods__id__ingredient_matches__food_id',
+      );
+
+  $$IngredientMatchesTableProcessedTableManager get ingredientMatchesRefs {
+    final manager = $$IngredientMatchesTableTableManager(
+      $_db,
+      $_db.ingredientMatches,
+    ).filter((f) => f.foodId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _ingredientMatchesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$FoodsTableFilterComposer
+    extends Composer<_$HearthDatabase, $FoodsTable> {
+  $$FoodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get householdId => $composableBuilder(
+    column: $table.householdId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get storeTag => $composableBuilder(
+    column: $table.storeTag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get walmartItemId => $composableBuilder(
+    column: $table.walmartItemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get packCanonical => $composableBuilder(
+    column: $table.packCanonical,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get packKind => $composableBuilder(
+    column: $table.packKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get packUnit => $composableBuilder(
+    column: $table.packUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get barcode => $composableBuilder(
+    column: $table.barcode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get menuGroup => $composableBuilder(
+    column: $table.menuGroup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get menuOrder => $composableBuilder(
+    column: $table.menuOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get gramsPerMillilitre => $composableBuilder(
+    column: $table.gramsPerMillilitre,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get macrosOverridden => $composableBuilder(
+    column: $table.macrosOverridden,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isZeroCalorie => $composableBuilder(
+    column: $table.isZeroCalorie,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isModifier => $composableBuilder(
+    column: $table.isModifier,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get massDisplayMode => $composableBuilder(
+    column: $table.massDisplayMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get packageNutrition => $composableBuilder(
+    column: $table.packageNutrition,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> pinnedFoodsRefs(
+    Expression<bool> Function($$PinnedFoodsTableFilterComposer f) f,
+  ) {
+    final $$PinnedFoodsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pinnedFoods,
+      getReferencedColumn: (t) => t.foodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PinnedFoodsTableFilterComposer(
+            $db: $db,
+            $table: $db.pinnedFoods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> foodServingOptionsRefs(
+    Expression<bool> Function($$FoodServingOptionsTableFilterComposer f) f,
+  ) {
+    final $$FoodServingOptionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.foodServingOptions,
+      getReferencedColumn: (t) => t.foodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoodServingOptionsTableFilterComposer(
+            $db: $db,
+            $table: $db.foodServingOptions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> ingredientMatchesRefs(
+    Expression<bool> Function($$IngredientMatchesTableFilterComposer f) f,
+  ) {
+    final $$IngredientMatchesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.ingredientMatches,
+      getReferencedColumn: (t) => t.foodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$IngredientMatchesTableFilterComposer(
+            $db: $db,
+            $table: $db.ingredientMatches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$FoodsTableOrderingComposer
+    extends Composer<_$HearthDatabase, $FoodsTable> {
+  $$FoodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get householdId => $composableBuilder(
+    column: $table.householdId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get storeTag => $composableBuilder(
+    column: $table.storeTag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get walmartItemId => $composableBuilder(
+    column: $table.walmartItemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get packCanonical => $composableBuilder(
+    column: $table.packCanonical,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packKind => $composableBuilder(
+    column: $table.packKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packUnit => $composableBuilder(
+    column: $table.packUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get barcode => $composableBuilder(
+    column: $table.barcode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get menuGroup => $composableBuilder(
+    column: $table.menuGroup,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get menuOrder => $composableBuilder(
+    column: $table.menuOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get gramsPerMillilitre => $composableBuilder(
+    column: $table.gramsPerMillilitre,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get macrosOverridden => $composableBuilder(
+    column: $table.macrosOverridden,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isZeroCalorie => $composableBuilder(
+    column: $table.isZeroCalorie,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isModifier => $composableBuilder(
+    column: $table.isModifier,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get massDisplayMode => $composableBuilder(
+    column: $table.massDisplayMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packageNutrition => $composableBuilder(
+    column: $table.packageNutrition,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FoodsTableAnnotationComposer
+    extends Composer<_$HearthDatabase, $FoodsTable> {
+  $$FoodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get householdId => $composableBuilder(
+    column: $table.householdId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get storeTag =>
+      $composableBuilder(column: $table.storeTag, builder: (column) => column);
+
+  GeneratedColumn<String> get walmartItemId => $composableBuilder(
+    column: $table.walmartItemId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get packCanonical => $composableBuilder(
+    column: $table.packCanonical,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get packKind =>
+      $composableBuilder(column: $table.packKind, builder: (column) => column);
+
+  GeneratedColumn<String> get packUnit =>
+      $composableBuilder(column: $table.packUnit, builder: (column) => column);
+
+  GeneratedColumn<String> get barcode =>
+      $composableBuilder(column: $table.barcode, builder: (column) => column);
+
+  GeneratedColumn<String> get menuGroup =>
+      $composableBuilder(column: $table.menuGroup, builder: (column) => column);
+
+  GeneratedColumn<int> get menuOrder =>
+      $composableBuilder(column: $table.menuOrder, builder: (column) => column);
+
+  GeneratedColumn<double> get gramsPerMillilitre => $composableBuilder(
+    column: $table.gramsPerMillilitre,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<bool> get macrosOverridden => $composableBuilder(
+    column: $table.macrosOverridden,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<String> get preferredServingId => $composableBuilder(
+    column: $table.preferredServingId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isZeroCalorie => $composableBuilder(
+    column: $table.isZeroCalorie,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isModifier => $composableBuilder(
+    column: $table.isModifier,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<String> get massDisplayMode => $composableBuilder(
+    column: $table.massDisplayMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get packageNutrition => $composableBuilder(
+    column: $table.packageNutrition,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  Expression<T> pinnedFoodsRefs<T extends Object>(
+    Expression<T> Function($$PinnedFoodsTableAnnotationComposer a) f,
+  ) {
+    final $$PinnedFoodsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pinnedFoods,
+      getReferencedColumn: (t) => t.foodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PinnedFoodsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pinnedFoods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> foodServingOptionsRefs<T extends Object>(
+    Expression<T> Function($$FoodServingOptionsTableAnnotationComposer a) f,
+  ) {
+    final $$FoodServingOptionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.foodServingOptions,
+          getReferencedColumn: (t) => t.foodId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$FoodServingOptionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.foodServingOptions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> ingredientMatchesRefs<T extends Object>(
+    Expression<T> Function($$IngredientMatchesTableAnnotationComposer a) f,
+  ) {
+    final $$IngredientMatchesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.ingredientMatches,
+          getReferencedColumn: (t) => t.foodId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$IngredientMatchesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.ingredientMatches,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$FoodsTableTableManager
+    extends
+        RootTableManager<
+          _$HearthDatabase,
+          $FoodsTable,
+          FoodRow,
+          $$FoodsTableFilterComposer,
+          $$FoodsTableOrderingComposer,
+          $$FoodsTableAnnotationComposer,
+          $$FoodsTableCreateCompanionBuilder,
+          $$FoodsTableUpdateCompanionBuilder,
+          (FoodRow, $$FoodsTableReferences),
+          FoodRow,
+          PrefetchHooks Function({
+            bool pinnedFoodsRefs,
+            bool foodServingOptionsRefs,
+            bool ingredientMatchesRefs,
+          })
+        > {
+  $$FoodsTableTableManager(_$HearthDatabase db, $FoodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FoodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FoodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FoodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> householdId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> brand = const Value.absent(),
+                Value<String?> storeTag = const Value.absent(),
+                Value<String?> walmartItemId = const Value.absent(),
+                Value<double?> packCanonical = const Value.absent(),
+                Value<String?> packKind = const Value.absent(),
+                Value<String?> packUnit = const Value.absent(),
+                Value<String?> barcode = const Value.absent(),
+                Value<String?> menuGroup = const Value.absent(),
+                Value<int?> menuOrder = const Value.absent(),
+                Value<double?> gramsPerMillilitre = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<bool> macrosOverridden = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<String?> preferredServingId = const Value.absent(),
+                Value<bool> isZeroCalorie = const Value.absent(),
+                Value<bool> isModifier = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<String> massDisplayMode = const Value.absent(),
+                Value<String?> packageNutrition = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FoodsCompanion(
+                id: id,
+                householdId: householdId,
+                name: name,
+                brand: brand,
+                storeTag: storeTag,
+                walmartItemId: walmartItemId,
+                packCanonical: packCanonical,
+                packKind: packKind,
+                packUnit: packUnit,
+                barcode: barcode,
+                menuGroup: menuGroup,
+                menuOrder: menuOrder,
+                gramsPerMillilitre: gramsPerMillilitre,
+                source: source,
+                macrosOverridden: macrosOverridden,
+                isDefault: isDefault,
+                preferredServingId: preferredServingId,
+                isZeroCalorie: isZeroCalorie,
+                isModifier: isModifier,
+                isDeleted: isDeleted,
+                massDisplayMode: massDisplayMode,
+                packageNutrition: packageNutrition,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> householdId = const Value.absent(),
+                required String name,
+                Value<String?> brand = const Value.absent(),
+                Value<String?> storeTag = const Value.absent(),
+                Value<String?> walmartItemId = const Value.absent(),
+                Value<double?> packCanonical = const Value.absent(),
+                Value<String?> packKind = const Value.absent(),
+                Value<String?> packUnit = const Value.absent(),
+                Value<String?> barcode = const Value.absent(),
+                Value<String?> menuGroup = const Value.absent(),
+                Value<int?> menuOrder = const Value.absent(),
+                Value<double?> gramsPerMillilitre = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<bool> macrosOverridden = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<String?> preferredServingId = const Value.absent(),
+                Value<bool> isZeroCalorie = const Value.absent(),
+                Value<bool> isModifier = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<String> massDisplayMode = const Value.absent(),
+                Value<String?> packageNutrition = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => FoodsCompanion.insert(
+                id: id,
+                householdId: householdId,
+                name: name,
+                brand: brand,
+                storeTag: storeTag,
+                walmartItemId: walmartItemId,
+                packCanonical: packCanonical,
+                packKind: packKind,
+                packUnit: packUnit,
+                barcode: barcode,
+                menuGroup: menuGroup,
+                menuOrder: menuOrder,
+                gramsPerMillilitre: gramsPerMillilitre,
+                source: source,
+                macrosOverridden: macrosOverridden,
+                isDefault: isDefault,
+                preferredServingId: preferredServingId,
+                isZeroCalorie: isZeroCalorie,
+                isModifier: isModifier,
+                isDeleted: isDeleted,
+                massDisplayMode: massDisplayMode,
+                packageNutrition: packageNutrition,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) =>
+                    (e.readTable(table), $$FoodsTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                pinnedFoodsRefs = false,
+                foodServingOptionsRefs = false,
+                ingredientMatchesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (pinnedFoodsRefs) db.pinnedFoods,
+                    if (foodServingOptionsRefs) db.foodServingOptions,
+                    if (ingredientMatchesRefs) db.ingredientMatches,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (pinnedFoodsRefs)
+                        await $_getPrefetchedData<
+                          FoodRow,
+                          $FoodsTable,
+                          PinnedFoodRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FoodsTableReferences
+                              ._pinnedFoodsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FoodsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pinnedFoodsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.foodId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (foodServingOptionsRefs)
+                        await $_getPrefetchedData<
+                          FoodRow,
+                          $FoodsTable,
+                          FoodServingOptionRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FoodsTableReferences
+                              ._foodServingOptionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FoodsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).foodServingOptionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.foodId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (ingredientMatchesRefs)
+                        await $_getPrefetchedData<
+                          FoodRow,
+                          $FoodsTable,
+                          IngredientMatchRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FoodsTableReferences
+                              ._ingredientMatchesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FoodsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).ingredientMatchesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.foodId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$FoodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$HearthDatabase,
+      $FoodsTable,
+      FoodRow,
+      $$FoodsTableFilterComposer,
+      $$FoodsTableOrderingComposer,
+      $$FoodsTableAnnotationComposer,
+      $$FoodsTableCreateCompanionBuilder,
+      $$FoodsTableUpdateCompanionBuilder,
+      (FoodRow, $$FoodsTableReferences),
+      FoodRow,
+      PrefetchHooks Function({
+        bool pinnedFoodsRefs,
+        bool foodServingOptionsRefs,
+        bool ingredientMatchesRefs,
+      })
+    >;
+typedef $$PinnedFoodsTableCreateCompanionBuilder =
+    PinnedFoodsCompanion Function({
+      required String userId,
+      required String foodId,
+      Value<String?> servingOptionId,
+      Value<double?> amount,
+      Value<int> sortOrder,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PinnedFoodsTableUpdateCompanionBuilder =
+    PinnedFoodsCompanion Function({
+      Value<String> userId,
+      Value<String> foodId,
+      Value<String?> servingOptionId,
+      Value<double?> amount,
+      Value<int> sortOrder,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$PinnedFoodsTableReferences
+    extends BaseReferences<_$HearthDatabase, $PinnedFoodsTable, PinnedFoodRow> {
+  $$PinnedFoodsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FoodsTable _foodIdTable(_$HearthDatabase db) =>
+      db.foods.createAlias('pinned_foods__food_id__foods__id');
+
+  $$FoodsTableProcessedTableManager get foodId {
+    final $_column = $_itemColumn<String>('food_id')!;
+
+    final manager = $$FoodsTableTableManager(
+      $_db,
+      $_db.foods,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_foodIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PinnedFoodsTableFilterComposer
+    extends Composer<_$HearthDatabase, $PinnedFoodsTable> {
+  $$PinnedFoodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get servingOptionId => $composableBuilder(
+    column: $table.servingOptionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$FoodsTableFilterComposer get foodId {
+    final $$FoodsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.foodId,
+      referencedTable: $db.foods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoodsTableFilterComposer(
+            $db: $db,
+            $table: $db.foods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PinnedFoodsTableOrderingComposer
+    extends Composer<_$HearthDatabase, $PinnedFoodsTable> {
+  $$PinnedFoodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get servingOptionId => $composableBuilder(
+    column: $table.servingOptionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$FoodsTableOrderingComposer get foodId {
+    final $$FoodsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.foodId,
+      referencedTable: $db.foods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoodsTableOrderingComposer(
+            $db: $db,
+            $table: $db.foods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PinnedFoodsTableAnnotationComposer
+    extends Composer<_$HearthDatabase, $PinnedFoodsTable> {
+  $$PinnedFoodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get servingOptionId => $composableBuilder(
+    column: $table.servingOptionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$FoodsTableAnnotationComposer get foodId {
+    final $$FoodsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.foodId,
+      referencedTable: $db.foods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoodsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.foods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PinnedFoodsTableTableManager
+    extends
+        RootTableManager<
+          _$HearthDatabase,
+          $PinnedFoodsTable,
+          PinnedFoodRow,
+          $$PinnedFoodsTableFilterComposer,
+          $$PinnedFoodsTableOrderingComposer,
+          $$PinnedFoodsTableAnnotationComposer,
+          $$PinnedFoodsTableCreateCompanionBuilder,
+          $$PinnedFoodsTableUpdateCompanionBuilder,
+          (PinnedFoodRow, $$PinnedFoodsTableReferences),
+          PinnedFoodRow,
+          PrefetchHooks Function({bool foodId})
+        > {
+  $$PinnedFoodsTableTableManager(_$HearthDatabase db, $PinnedFoodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PinnedFoodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PinnedFoodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PinnedFoodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<String> foodId = const Value.absent(),
+                Value<String?> servingOptionId = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PinnedFoodsCompanion(
+                userId: userId,
+                foodId: foodId,
+                servingOptionId: servingOptionId,
+                amount: amount,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required String foodId,
+                Value<String?> servingOptionId = const Value.absent(),
+                Value<double?> amount = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PinnedFoodsCompanion.insert(
+                userId: userId,
+                foodId: foodId,
+                servingOptionId: servingOptionId,
+                amount: amount,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PinnedFoodsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({foodId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (foodId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.foodId,
+                        referencedTable: $$PinnedFoodsTableReferences
+                            ._foodIdTable(db),
+                        referencedColumn: $$PinnedFoodsTableReferences
+                            ._foodIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PinnedFoodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$HearthDatabase,
+      $PinnedFoodsTable,
+      PinnedFoodRow,
+      $$PinnedFoodsTableFilterComposer,
+      $$PinnedFoodsTableOrderingComposer,
+      $$PinnedFoodsTableAnnotationComposer,
+      $$PinnedFoodsTableCreateCompanionBuilder,
+      $$PinnedFoodsTableUpdateCompanionBuilder,
+      (PinnedFoodRow, $$PinnedFoodsTableReferences),
+      PinnedFoodRow,
+      PrefetchHooks Function({bool foodId})
+    >;
 typedef $$CollectionsTableCreateCompanionBuilder =
     CollectionsCompanion Function({
       required String id,
@@ -17630,759 +19426,6 @@ typedef $$RecipeCollectionsTableProcessedTableManager =
       RecipeCollectionRow,
       PrefetchHooks Function({bool collectionId, bool recipeId})
     >;
-typedef $$FoodsTableCreateCompanionBuilder = FoodsCompanion Function({
-  required String id,
-  Value<String?> householdId,
-  required String name,
-  Value<String?> brand,
-  Value<String?> storeTag,
-  Value<String?> walmartItemId,
-  Value<double?> packCanonical,
-  Value<String?> packKind,
-  Value<String?> packUnit,
-  Value<String?> barcode,
-  Value<String?> menuGroup,
-  Value<int?> menuOrder,
-  Value<double?> gramsPerMillilitre,
-  Value<String> source,
-  Value<bool> macrosOverridden,
-  Value<bool> isDefault,
-  Value<bool> isZeroCalorie,
-  Value<bool> isModifier,
-  Value<bool> isDeleted,
-  Value<String> massDisplayMode,
-  Value<String?> packageNutrition,
-  required DateTime updatedAt,
-  Value<int> rowid,
-});
-typedef $$FoodsTableUpdateCompanionBuilder = FoodsCompanion Function({
-  Value<String> id,
-  Value<String?> householdId,
-  Value<String> name,
-  Value<String?> brand,
-  Value<String?> storeTag,
-  Value<String?> walmartItemId,
-  Value<double?> packCanonical,
-  Value<String?> packKind,
-  Value<String?> packUnit,
-  Value<String?> barcode,
-  Value<String?> menuGroup,
-  Value<int?> menuOrder,
-  Value<double?> gramsPerMillilitre,
-  Value<String> source,
-  Value<bool> macrosOverridden,
-  Value<bool> isDefault,
-  Value<bool> isZeroCalorie,
-  Value<bool> isModifier,
-  Value<bool> isDeleted,
-  Value<String> massDisplayMode,
-  Value<String?> packageNutrition,
-  Value<DateTime> updatedAt,
-  Value<int> rowid,
-});
-
-final class $$FoodsTableReferences
-    extends BaseReferences<_$HearthDatabase, $FoodsTable, FoodRow> {
-  $$FoodsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<
-    $FoodServingOptionsTable,
-    List<FoodServingOptionRow>
-  >
-  _foodServingOptionsRefsTable(_$HearthDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.foodServingOptions,
-        aliasName: 'foods__id__food_serving_options__food_id',
-      );
-
-  $$FoodServingOptionsTableProcessedTableManager get foodServingOptionsRefs {
-    final manager = $$FoodServingOptionsTableTableManager(
-      $_db,
-      $_db.foodServingOptions,
-    ).filter((f) => f.foodId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _foodServingOptionsRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$IngredientMatchesTable, List<IngredientMatchRow>>
-  _ingredientMatchesRefsTable(_$HearthDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.ingredientMatches,
-        aliasName: 'foods__id__ingredient_matches__food_id',
-      );
-
-  $$IngredientMatchesTableProcessedTableManager get ingredientMatchesRefs {
-    final manager = $$IngredientMatchesTableTableManager(
-      $_db,
-      $_db.ingredientMatches,
-    ).filter((f) => f.foodId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _ingredientMatchesRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$FoodsTableFilterComposer
-    extends Composer<_$HearthDatabase, $FoodsTable> {
-  $$FoodsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get householdId => $composableBuilder(
-    column: $table.householdId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get brand => $composableBuilder(
-    column: $table.brand,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get storeTag => $composableBuilder(
-    column: $table.storeTag,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get walmartItemId => $composableBuilder(
-    column: $table.walmartItemId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get packCanonical => $composableBuilder(
-    column: $table.packCanonical,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get packKind => $composableBuilder(
-    column: $table.packKind,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get packUnit => $composableBuilder(
-    column: $table.packUnit,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get barcode => $composableBuilder(
-    column: $table.barcode,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get menuGroup => $composableBuilder(
-    column: $table.menuGroup,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get menuOrder => $composableBuilder(
-    column: $table.menuOrder,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get gramsPerMillilitre => $composableBuilder(
-    column: $table.gramsPerMillilitre,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get source => $composableBuilder(
-    column: $table.source,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get macrosOverridden => $composableBuilder(
-    column: $table.macrosOverridden,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get isDefault => $composableBuilder(
-    column: $table.isDefault,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get isZeroCalorie => $composableBuilder(
-    column: $table.isZeroCalorie,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get isModifier => $composableBuilder(
-    column: $table.isModifier,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get isDeleted => $composableBuilder(
-    column: $table.isDeleted,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get massDisplayMode => $composableBuilder(
-    column: $table.massDisplayMode,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get packageNutrition => $composableBuilder(
-    column: $table.packageNutrition,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  Expression<bool> foodServingOptionsRefs(
-    Expression<bool> Function($$FoodServingOptionsTableFilterComposer f) f,
-  ) {
-    final $$FoodServingOptionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.foodServingOptions,
-      getReferencedColumn: (t) => t.foodId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$FoodServingOptionsTableFilterComposer(
-            $db: $db,
-            $table: $db.foodServingOptions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> ingredientMatchesRefs(
-    Expression<bool> Function($$IngredientMatchesTableFilterComposer f) f,
-  ) {
-    final $$IngredientMatchesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.ingredientMatches,
-      getReferencedColumn: (t) => t.foodId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$IngredientMatchesTableFilterComposer(
-            $db: $db,
-            $table: $db.ingredientMatches,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$FoodsTableOrderingComposer
-    extends Composer<_$HearthDatabase, $FoodsTable> {
-  $$FoodsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get householdId => $composableBuilder(
-    column: $table.householdId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get brand => $composableBuilder(
-    column: $table.brand,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get storeTag => $composableBuilder(
-    column: $table.storeTag,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get walmartItemId => $composableBuilder(
-    column: $table.walmartItemId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get packCanonical => $composableBuilder(
-    column: $table.packCanonical,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get packKind => $composableBuilder(
-    column: $table.packKind,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get packUnit => $composableBuilder(
-    column: $table.packUnit,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get barcode => $composableBuilder(
-    column: $table.barcode,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get menuGroup => $composableBuilder(
-    column: $table.menuGroup,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get menuOrder => $composableBuilder(
-    column: $table.menuOrder,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get gramsPerMillilitre => $composableBuilder(
-    column: $table.gramsPerMillilitre,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get source => $composableBuilder(
-    column: $table.source,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get macrosOverridden => $composableBuilder(
-    column: $table.macrosOverridden,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get isDefault => $composableBuilder(
-    column: $table.isDefault,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get isZeroCalorie => $composableBuilder(
-    column: $table.isZeroCalorie,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get isModifier => $composableBuilder(
-    column: $table.isModifier,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get isDeleted => $composableBuilder(
-    column: $table.isDeleted,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get massDisplayMode => $composableBuilder(
-    column: $table.massDisplayMode,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get packageNutrition => $composableBuilder(
-    column: $table.packageNutrition,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $$FoodsTableAnnotationComposer
-    extends Composer<_$HearthDatabase, $FoodsTable> {
-  $$FoodsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get householdId => $composableBuilder(
-    column: $table.householdId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<String> get brand =>
-      $composableBuilder(column: $table.brand, builder: (column) => column);
-
-  GeneratedColumn<String> get storeTag =>
-      $composableBuilder(column: $table.storeTag, builder: (column) => column);
-
-  GeneratedColumn<String> get walmartItemId => $composableBuilder(
-    column: $table.walmartItemId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<double> get packCanonical => $composableBuilder(
-    column: $table.packCanonical,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get packKind =>
-      $composableBuilder(column: $table.packKind, builder: (column) => column);
-
-  GeneratedColumn<String> get packUnit =>
-      $composableBuilder(column: $table.packUnit, builder: (column) => column);
-
-  GeneratedColumn<String> get barcode =>
-      $composableBuilder(column: $table.barcode, builder: (column) => column);
-
-  GeneratedColumn<String> get menuGroup =>
-      $composableBuilder(column: $table.menuGroup, builder: (column) => column);
-
-  GeneratedColumn<int> get menuOrder =>
-      $composableBuilder(column: $table.menuOrder, builder: (column) => column);
-
-  GeneratedColumn<double> get gramsPerMillilitre => $composableBuilder(
-    column: $table.gramsPerMillilitre,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get source =>
-      $composableBuilder(column: $table.source, builder: (column) => column);
-
-  GeneratedColumn<bool> get macrosOverridden => $composableBuilder(
-    column: $table.macrosOverridden,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get isDefault =>
-      $composableBuilder(column: $table.isDefault, builder: (column) => column);
-
-  GeneratedColumn<bool> get isZeroCalorie => $composableBuilder(
-    column: $table.isZeroCalorie,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get isModifier => $composableBuilder(
-    column: $table.isModifier,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get isDeleted =>
-      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
-
-  GeneratedColumn<String> get massDisplayMode => $composableBuilder(
-    column: $table.massDisplayMode,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get packageNutrition => $composableBuilder(
-    column: $table.packageNutrition,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<DateTime> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  Expression<T> foodServingOptionsRefs<T extends Object>(
-    Expression<T> Function($$FoodServingOptionsTableAnnotationComposer a) f,
-  ) {
-    final $$FoodServingOptionsTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.id,
-          referencedTable: $db.foodServingOptions,
-          getReferencedColumn: (t) => t.foodId,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$FoodServingOptionsTableAnnotationComposer(
-                $db: $db,
-                $table: $db.foodServingOptions,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return f(composer);
-  }
-
-  Expression<T> ingredientMatchesRefs<T extends Object>(
-    Expression<T> Function($$IngredientMatchesTableAnnotationComposer a) f,
-  ) {
-    final $$IngredientMatchesTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.id,
-          referencedTable: $db.ingredientMatches,
-          getReferencedColumn: (t) => t.foodId,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$IngredientMatchesTableAnnotationComposer(
-                $db: $db,
-                $table: $db.ingredientMatches,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return f(composer);
-  }
-}
-
-class $$FoodsTableTableManager
-    extends
-        RootTableManager<
-          _$HearthDatabase,
-          $FoodsTable,
-          FoodRow,
-          $$FoodsTableFilterComposer,
-          $$FoodsTableOrderingComposer,
-          $$FoodsTableAnnotationComposer,
-          $$FoodsTableCreateCompanionBuilder,
-          $$FoodsTableUpdateCompanionBuilder,
-          (FoodRow, $$FoodsTableReferences),
-          FoodRow,
-          PrefetchHooks Function({
-            bool foodServingOptionsRefs,
-            bool ingredientMatchesRefs,
-          })
-        > {
-  $$FoodsTableTableManager(_$HearthDatabase db, $FoodsTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$FoodsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$FoodsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$FoodsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<String?> householdId = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<String?> brand = const Value.absent(),
-                Value<String?> storeTag = const Value.absent(),
-                Value<String?> walmartItemId = const Value.absent(),
-                Value<double?> packCanonical = const Value.absent(),
-                Value<String?> packKind = const Value.absent(),
-                Value<String?> packUnit = const Value.absent(),
-                Value<String?> barcode = const Value.absent(),
-                Value<String?> menuGroup = const Value.absent(),
-                Value<int?> menuOrder = const Value.absent(),
-                Value<double?> gramsPerMillilitre = const Value.absent(),
-                Value<String> source = const Value.absent(),
-                Value<bool> macrosOverridden = const Value.absent(),
-                Value<bool> isDefault = const Value.absent(),
-                Value<bool> isZeroCalorie = const Value.absent(),
-                Value<bool> isModifier = const Value.absent(),
-                Value<bool> isDeleted = const Value.absent(),
-                Value<String> massDisplayMode = const Value.absent(),
-                Value<String?> packageNutrition = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => FoodsCompanion(
-                id: id,
-                householdId: householdId,
-                name: name,
-                brand: brand,
-                storeTag: storeTag,
-                walmartItemId: walmartItemId,
-                packCanonical: packCanonical,
-                packKind: packKind,
-                packUnit: packUnit,
-                barcode: barcode,
-                menuGroup: menuGroup,
-                menuOrder: menuOrder,
-                gramsPerMillilitre: gramsPerMillilitre,
-                source: source,
-                macrosOverridden: macrosOverridden,
-                isDefault: isDefault,
-                isZeroCalorie: isZeroCalorie,
-                isModifier: isModifier,
-                isDeleted: isDeleted,
-                massDisplayMode: massDisplayMode,
-                packageNutrition: packageNutrition,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                Value<String?> householdId = const Value.absent(),
-                required String name,
-                Value<String?> brand = const Value.absent(),
-                Value<String?> storeTag = const Value.absent(),
-                Value<String?> walmartItemId = const Value.absent(),
-                Value<double?> packCanonical = const Value.absent(),
-                Value<String?> packKind = const Value.absent(),
-                Value<String?> packUnit = const Value.absent(),
-                Value<String?> barcode = const Value.absent(),
-                Value<String?> menuGroup = const Value.absent(),
-                Value<int?> menuOrder = const Value.absent(),
-                Value<double?> gramsPerMillilitre = const Value.absent(),
-                Value<String> source = const Value.absent(),
-                Value<bool> macrosOverridden = const Value.absent(),
-                Value<bool> isDefault = const Value.absent(),
-                Value<bool> isZeroCalorie = const Value.absent(),
-                Value<bool> isModifier = const Value.absent(),
-                Value<bool> isDeleted = const Value.absent(),
-                Value<String> massDisplayMode = const Value.absent(),
-                Value<String?> packageNutrition = const Value.absent(),
-                required DateTime updatedAt,
-                Value<int> rowid = const Value.absent(),
-              }) => FoodsCompanion.insert(
-                id: id,
-                householdId: householdId,
-                name: name,
-                brand: brand,
-                storeTag: storeTag,
-                walmartItemId: walmartItemId,
-                packCanonical: packCanonical,
-                packKind: packKind,
-                packUnit: packUnit,
-                barcode: barcode,
-                menuGroup: menuGroup,
-                menuOrder: menuOrder,
-                gramsPerMillilitre: gramsPerMillilitre,
-                source: source,
-                macrosOverridden: macrosOverridden,
-                isDefault: isDefault,
-                isZeroCalorie: isZeroCalorie,
-                isModifier: isModifier,
-                isDeleted: isDeleted,
-                massDisplayMode: massDisplayMode,
-                packageNutrition: packageNutrition,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) =>
-                    (e.readTable(table), $$FoodsTableReferences(db, table, e)),
-              )
-              .toList(),
-          prefetchHooksCallback:
-              ({
-                foodServingOptionsRefs = false,
-                ingredientMatchesRefs = false,
-              }) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (foodServingOptionsRefs) db.foodServingOptions,
-                    if (ingredientMatchesRefs) db.ingredientMatches,
-                  ],
-                  addJoins: null,
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (foodServingOptionsRefs)
-                        await $_getPrefetchedData<
-                          FoodRow,
-                          $FoodsTable,
-                          FoodServingOptionRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$FoodsTableReferences
-                              ._foodServingOptionsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$FoodsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).foodServingOptionsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.foodId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (ingredientMatchesRefs)
-                        await $_getPrefetchedData<
-                          FoodRow,
-                          $FoodsTable,
-                          IngredientMatchRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$FoodsTableReferences
-                              ._ingredientMatchesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$FoodsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).ingredientMatchesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.foodId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
-              },
-        ),
-      );
-}
-
-typedef $$FoodsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$HearthDatabase,
-      $FoodsTable,
-      FoodRow,
-      $$FoodsTableFilterComposer,
-      $$FoodsTableOrderingComposer,
-      $$FoodsTableAnnotationComposer,
-      $$FoodsTableCreateCompanionBuilder,
-      $$FoodsTableUpdateCompanionBuilder,
-      (FoodRow, $$FoodsTableReferences),
-      FoodRow,
-      PrefetchHooks Function({
-        bool foodServingOptionsRefs,
-        bool ingredientMatchesRefs,
-      })
-    >;
 typedef $$FoodServingOptionsTableCreateCompanionBuilder =
     FoodServingOptionsCompanion Function({
       required String id,
@@ -18399,6 +19442,7 @@ typedef $$FoodServingOptionsTableCreateCompanionBuilder =
       Value<double?> sodiumMg,
       Value<double?> cholesterolMg,
       Value<int> sortOrder,
+      Value<String?> statedNutrients,
       Value<bool> isModifier,
       Value<int> rowid,
     });
@@ -18418,6 +19462,7 @@ typedef $$FoodServingOptionsTableUpdateCompanionBuilder =
       Value<double?> sodiumMg,
       Value<double?> cholesterolMg,
       Value<int> sortOrder,
+      Value<String?> statedNutrients,
       Value<bool> isModifier,
       Value<int> rowid,
     });
@@ -18527,6 +19572,11 @@ class $$FoodServingOptionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => ColumnFilters(column),
@@ -18630,6 +19680,11 @@ class $$FoodServingOptionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => ColumnOrderings(column),
@@ -18715,6 +19770,11 @@ class $$FoodServingOptionsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<String> get statedNutrients => $composableBuilder(
+    column: $table.statedNutrients,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isModifier => $composableBuilder(
     column: $table.isModifier,
     builder: (column) => column,
@@ -18791,6 +19851,7 @@ class $$FoodServingOptionsTableTableManager
                 Value<double?> sodiumMg = const Value.absent(),
                 Value<double?> cholesterolMg = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> statedNutrients = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodServingOptionsCompanion(
@@ -18808,6 +19869,7 @@ class $$FoodServingOptionsTableTableManager
                 sodiumMg: sodiumMg,
                 cholesterolMg: cholesterolMg,
                 sortOrder: sortOrder,
+                statedNutrients: statedNutrients,
                 isModifier: isModifier,
                 rowid: rowid,
               ),
@@ -18827,6 +19889,7 @@ class $$FoodServingOptionsTableTableManager
                 Value<double?> sodiumMg = const Value.absent(),
                 Value<double?> cholesterolMg = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> statedNutrients = const Value.absent(),
                 Value<bool> isModifier = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodServingOptionsCompanion.insert(
@@ -18844,6 +19907,7 @@ class $$FoodServingOptionsTableTableManager
                 sodiumMg: sodiumMg,
                 cholesterolMg: cholesterolMg,
                 sortOrder: sortOrder,
+                statedNutrients: statedNutrients,
                 isModifier: isModifier,
                 rowid: rowid,
               ),
@@ -23789,12 +24853,14 @@ class $HearthDatabaseManager {
       $$RecipeStepsTableTableManager(_db, _db.recipeSteps);
   $$RecipeFavoritesTableTableManager get recipeFavorites =>
       $$RecipeFavoritesTableTableManager(_db, _db.recipeFavorites);
+  $$FoodsTableTableManager get foods =>
+      $$FoodsTableTableManager(_db, _db.foods);
+  $$PinnedFoodsTableTableManager get pinnedFoods =>
+      $$PinnedFoodsTableTableManager(_db, _db.pinnedFoods);
   $$CollectionsTableTableManager get collections =>
       $$CollectionsTableTableManager(_db, _db.collections);
   $$RecipeCollectionsTableTableManager get recipeCollections =>
       $$RecipeCollectionsTableTableManager(_db, _db.recipeCollections);
-  $$FoodsTableTableManager get foods =>
-      $$FoodsTableTableManager(_db, _db.foods);
   $$FoodServingOptionsTableTableManager get foodServingOptions =>
       $$FoodServingOptionsTableTableManager(_db, _db.foodServingOptions);
   $$MealPlanDaysTableTableManager get mealPlanDays =>

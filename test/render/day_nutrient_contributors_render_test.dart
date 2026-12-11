@@ -278,7 +278,7 @@ void main() {
             expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
             await writeScene(tester, Scene(name: '$prefix-$key'));
           }
-          await _bring(tester, find.text('This week’s targets · Change'));
+          await _bring(tester, find.text('Change this week’s targets'));
           await writeScene(tester, Scene(name: '$prefix-targets'));
           await _bring(
             tester,

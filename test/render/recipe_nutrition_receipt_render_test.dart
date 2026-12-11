@@ -49,10 +49,7 @@ void main() {
       await pressReceiptTarget(tester, find.byKey(_entry));
       await _capture(tester, '${scene.name}-top');
 
-      await reachReceiptTarget(
-        tester,
-        inIngredient(0, 'Serving basis: 1 can · 400 kcal'),
-      );
+      await reachReceiptTarget(tester, inIngredient(0, 'Serving basis: 1 can'));
       await _capture(tester, '${scene.name}-serving-basis');
       await reachReceiptTarget(
         tester,

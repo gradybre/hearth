@@ -1,0 +1,58 @@
+// Temporary review probes: assert the observed baseline, not desired behavior.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hearth/domain/models/food.dart';
+import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/units/unit.dart';
+import 'package:hearth/features/foods/food_draft.dart';
+import 'features/recipes/ingredient_capture_test.dart' show openIngredientPicker;
+import 'render/gallery.dart' show loadIconFont, writeScene, Scene;
+import 'support/app_harness.dart';
+import 'support/fixtures.dart';
+
+void main() {
+  setUpAll(loadIconFont);
+
+  test('a nonblank invalid extra serving is silently omitted', () {
+    final draft = FoodDraft.blank().copyWith(
+      name: 'Review fixture',
+      servings: const [
+        ServingDraft(id: 'good', amount: '100', kcal: '110'),
+        ServingDraft(id: 'invalid', amount: '-1', unitId: 'cup', kcal: '220'),
+      ],
+    );
+    expect(draft.isValid, isTrue);
+    expect(draft.toFood().servingOptions.map((s) => s.id), ['good']);
+  });
+
+  testWidgets('cooked ingredient picker includes a restaurant food', (tester) async {
+    await openIngredientPicker(tester, foods: [
+      aFood('Olive oil', id: 'home-oil', brand: 'Home brand', servingOptions: [aServing(amount: 1, unit: Units.tbsp, macros: const Macros(kcal: 120))]),
+      aFood('Olive oil', id: 'menu-oil', brand: 'Restaurant fixture', source: FoodSource.restaurant, servingOptions: [aServing(amount: 1, unit: Units.tbsp, macros: const Macros(kcal: 120))]),
+    ]);
+    expect(find.text('Olive oil  ·  Restaurant fixture'), findsOneWidget);
+    await writeScene(tester, const Scene(name: 'probe-mixed-ingredient-picker'));
+  });
+
+  testWidgets('unconfirmed package save leaves its explanation off-screen', (tester) async {
+    await pumpHearthApp(tester);
+    final draft = FoodDraft.blank().copyWith(
+      name: 'Review beans',
+      servings: const [ServingDraft(id: 'cup-serving', amount: '0.5', unitId: 'cup', kcal: '110')],
+      packSize: '14.5 oz',
+      servingsPerPackage: '3.5',
+      packageServingId: 'cup-serving',
+    );
+    expect(draft.packageNutritionNeedsConfirmation, isTrue);
+    final context = tester.element(find.byType(Scaffold).first);
+    GoRouter.of(context).push('/food/new', extra: draft);
+    await pumpFrames(tester, frames: 20);
+    await tester.tap(find.text('Save'));
+    await pumpFrames(tester, frames: 10);
+    expect(find.text('New food'), findsOneWidget);
+    expect(find.text('Use package servings').hitTestable(), findsNothing);
+    expect(find.textContaining('before saving.').hitTestable(), findsNothing);
+    await writeScene(tester, const Scene(name: 'probe-save-no-visible-explanation'));
+  });
+}

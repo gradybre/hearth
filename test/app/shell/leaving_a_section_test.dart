@@ -54,7 +54,7 @@ void main() {
     await pumpHearthApp(tester, size: phone);
     await pumpFrames(tester);
 
-    for (final String tab in <String>['Plan', 'Shopping', 'Foods']) {
+    for (final String tab in <String>['Recipes', 'Shopping', 'Foods']) {
       await tester.tap(find.text(tab).last);
       await pumpFrames(tester);
       expect(
@@ -127,6 +127,9 @@ void main() {
         );
         await pumpFrames(tester);
 
+        // Nutrition lands on the diary now, so the library is a tab away.
+        await tester.tap(find.text('Recipes').last);
+        await pumpFrames(tester);
         await tester.tap(find.text('Braised short ribs').first);
         await pumpFrames(tester, frames: 10);
         expect(find.text('Braised short ribs'), findsWidgets);

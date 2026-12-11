@@ -45,7 +45,7 @@ void main() {
       entries: entries,
       foods: foods,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
 
     // The rings are the expanded view now; the day opens compact (U01). This
@@ -193,7 +193,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
 
     expect(find.text('Nothing logged yet'), findsOneWidget);

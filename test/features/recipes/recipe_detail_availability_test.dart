@@ -36,6 +36,7 @@ Future<ProviderContainer> _openRecipe(
 }) async {
   await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: const Size(320, 568),
     textScale: textScale,
     brightness: brightness,

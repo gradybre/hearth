@@ -124,6 +124,7 @@ Future<void> openLibrary(
 }) async {
   await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: size,
     textScale: textScale,
     recipes: library(),
@@ -205,10 +206,6 @@ void main() {
         'Under 30 min',
         'Protein 30 g+',
         'Under 600 kcal',
-        // Behind Filters since the November 2026 templates, with the other
-        // narrowings. The row above the list is a scope, and this is not
-        // one: it combines with Favourites rather than replacing it.
-        'Eaten out',
       ]) {
         expect(
           find.descendant(of: bar, matching: find.text(buried)),
@@ -334,6 +331,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         foods: <Food>[chicken()],
         collections: cookbooks(),
@@ -369,8 +367,8 @@ void main() {
       await pickInSheet(tester, 'Under 30 min');
       expect(find.text('Filters (2)'), findsOneWidget);
 
-      // And Eaten out does live behind it, so it counts.
-      await pickInSheet(tester, 'Eaten out');
+      // And a third narrowing of a different kind counts too.
+      await pickInSheet(tester, 'Under 600 kcal');
       expect(find.text('Filters (3)'), findsOneWidget);
     });
 
@@ -483,7 +481,7 @@ void main() {
       await openLibrary(tester, size: const Size(320, 568), textScale: 3.0);
 
       await reach(tester, find.text('Favorites'));
-      await pickInSheet(tester, 'Eaten out');
+      await pickInSheet(tester, 'Under 30 min');
 
       expect(tester.takeException(), isNull);
     });
@@ -542,5 +540,54 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).first).controller?.text,
       'chilli',
     );
+  });
+
+  group('the unselected tab is still readable ink', () {
+    // CI caught this and the local suite did not: "Filters" failed the
+    // WCAG text-contrast guideline in dark mode on Linux, 2.12 against a
+    // floor of 4.5, while passing on macOS. The cause was not colour —
+    // no colour could have fixed it. Phase A re-derived the sans sizes to
+    // hold cap height, so `label` went from 15pt to 13.5pt, and this one
+    // call site draws the unselected tab a weight lighter. Thin ink at
+    // 13.5 averages close enough to the ground that the guideline, which
+    // samples rendered pixels, measures almost no contrast at all.
+    //
+    // Asserted on the resolved style rather than through the guideline,
+    // because the guideline is what could not be reproduced here.
+    //
+    // 600 rather than a step down from it: the measured ratio had to more
+    // than double, and a single weight step was not worth a CI cycle to
+    // find out. The selected tab went to 700 with it, so the weight still
+    // says which tab is chosen — `recipe_library_tabs_test` asserts that
+    // as the third cue after the underline and the ink, and it is a design
+    // assertion rather than an obstacle.
+    testWidgets('is not drawn thinner than the smaller size can carry', (
+      WidgetTester tester,
+    ) async {
+      await openLibrary(tester);
+
+      final TextStyle? style = tester.widget<Text>(find.text('Filters')).style;
+      expect(
+        style?.fontWeight?.value,
+        greaterThanOrEqualTo(600),
+        reason: 'w400 at 13.5pt is below the contrast guideline on Linux',
+      );
+    });
+
+    testWidgets('and keeps the optical size its size asked for', (
+      WidgetTester tester,
+    ) async {
+      await openLibrary(tester);
+
+      // Replacing `fontVariations` wholesale drops every axis the token
+      // set, not just the one being changed. It cost nothing while the
+      // sans was Source Sans 3, which has no optical-size axis; Inter has
+      // one, and this was the only call site in `lib/` doing it.
+      final TextStyle? style = tester.widget<Text>(find.text('Filters')).style;
+      expect(
+        style?.fontVariations?.map((FontVariation v) => v.axis),
+        containsAll(<String>['wght', 'opsz']),
+      );
+    });
   });
 }

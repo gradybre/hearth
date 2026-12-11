@@ -6,6 +6,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/planning/week.dart';
 
@@ -27,12 +28,19 @@ Future<List<DateTime>?> showDayPicker(
   BuildContext context, {
   required String title,
   required String actionLabel,
-  DateTime? excluding,
+  required DayPickerIntent intent,
+
+  /// The day being copied. Required by [DayPickerIntent.copyDay], whose
+  /// range begins the day after it, and which excludes it (review N21).
+  DateTime? source,
+  String? note,
 }) async => await _show(
   context,
   title: title,
   actionLabel: actionLabel,
-  excluding: excluding,
+  intent: intent,
+  source: source,
+  note: note,
 ) as List<DateTime>?;
 
 /// Asks for a single day *and* a slot, for moving or repeating one meal.
@@ -48,16 +56,22 @@ Future<MealDestination?> showMealDestination(
   required String title,
   required String actionLabel,
   required MealSlot slot,
-}) async =>
-    await _show(context, title: title, actionLabel: actionLabel, slot: slot)
-        as MealDestination?;
+}) async => await _show(
+  context,
+  title: title,
+  actionLabel: actionLabel,
+  intent: DayPickerIntent.oneMeal,
+  slot: slot,
+) as MealDestination?;
 
 Future<Object?> _show(
   BuildContext context, {
   required String title,
   required String actionLabel,
-  DateTime? excluding,
+  required DayPickerIntent intent,
+  DateTime? source,
   MealSlot? slot,
+  String? note,
 }) => showModalBottomSheet<Object>(
   context: context,
   isScrollControlled: true,
@@ -65,8 +79,10 @@ Future<Object?> _show(
   builder: (BuildContext context) => _DayPickerSheet(
     title: title,
     actionLabel: actionLabel,
-    excluding: excluding,
+    intent: intent,
+    source: source,
     slot: slot,
+    note: note,
   ),
 );
 
@@ -74,15 +90,26 @@ class _DayPickerSheet extends ConsumerStatefulWidget {
   const _DayPickerSheet({
     required this.title,
     required this.actionLabel,
-    this.excluding,
+    required this.intent,
+    this.source,
     this.slot,
+    this.note,
   });
 
   final String title;
   final String actionLabel;
 
-  /// A day that cannot be chosen — the source day, when copying.
-  final DateTime? excluding;
+  /// What the sheet is being asked for, which decides which days it offers
+  /// (review N21).
+  final DayPickerIntent intent;
+
+  /// The day being acted on, for the intent that has one. Captured when the
+  /// sheet opens: midnight passing, or the week view moving the selection,
+  /// must not redirect a copy that is already being chosen.
+  final DateTime? source;
+
+  /// One sentence under the title saying what choosing these days will do.
+  final String? note;
 
   /// The slot to open on, when one meal is being moved or repeated. Null for
   /// the several-days assignment, which has no slot of its own to change.
@@ -99,27 +126,51 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
   final Set<DateTime> _selected = <DateTime>{};
   late MealSlot _slot = widget.slot ?? MealSlot.breakfast;
 
+  /// Whether the action has been taken once already (review N05).
+  ///
+  /// The button pops the sheet, and a second press landing in the same frame
+  /// pops the screen underneath it. Four surfaces share this sheet — copy
+  /// day, meal prep, move meal, plan again — so the guard belongs here
+  /// rather than four times over in their callers.
+  bool _submitted = false;
+
+  /// The day on screen when the sheet opened.
+  ///
+  /// Read once rather than watched. The range must not move under somebody
+  /// who is half way through choosing — midnight passing, or a week view
+  /// behind the sheet changing the selection, would otherwise redirect the
+  /// write (review N21).
+  late final DateTime _anchor = ref.read(selectedDateProvider);
+
+  /// Days chosen through the calendar, outside the offered range.
+  final Set<DateTime> _alsoOffered = <DateTime>{};
+
+  void _confirm(Object result) {
+    if (_submitted) return;
+    setState(() => _submitted = true);
+    Navigator.of(context).pop(result);
+  }
+
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
-    final DateTime anchor = ref.watch(selectedDateProvider);
     final bool scrollMealSlots =
         MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
-    // Meal prep and copy-day are about the near future, so they offer this
-    // week and the next; a full calendar would be a heavier control than
-    // either job needs.
-    //
-    // Moving one meal is the other direction. The correction it exists for is
-    // noticing a mis-filed meal a day or two *later*, and "this week and the
-    // next" cannot express that at all across a week boundary: open the app
-    // on a Monday and yesterday is in the week before, so the commonest
-    // correction there is could not be made.
+    // Which days, and why those: [dayPickerRange] owns the answer, and
+    // [DayPickerIntent] is how the caller says which question it is asking
+    // (review N21). Copying reads nothing from the day on screen.
     final List<DateTime> days = <DateTime>[
-      if (widget.single) ...weekOf(addDays(anchor, -7)),
-      ...weekOf(anchor),
-      ...weekOf(addDays(anchor, 7)),
-    ];
+      ...dayPickerRange(
+        intent: widget.intent,
+        anchor: _anchor,
+        source: widget.source,
+      ),
+      // Days chosen through the calendar, which may be outside the range
+      // and may be earlier than it. Kept in calendar order with the rest so
+      // the list reads as one list.
+      ..._alsoOffered,
+    ]..sort((DateTime a, DateTime b) => a.compareTo(b));
 
     return ConstrainedBox(
       // Without a cap the sheet grows past the top of the screen and its
@@ -157,21 +208,31 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           Text(widget.title, style: context.text.sectionHeader),
-                          if (!widget.single)
-                            Text(
-                              _selected.isEmpty
-                                  ? 'none chosen'
-                                  : '${_selected.length} chosen',
-                              style: context.text.metadata.copyWith(
-                                color: colors.textMuted,
-                              ),
-                            ),
                         ],
                       ),
                     ),
+                    // What choosing these days will do, said before it is
+                    // done rather than in the confirmation afterwards
+                    // (review N21).
+                    if (widget.note case final String note)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          HearthSpacing.lg,
+                          0,
+                          HearthSpacing.lg,
+                          HearthSpacing.md,
+                        ),
+                        child: Text(
+                          note,
+                          style: context.text.metadata.copyWith(
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ),
                     for (final DateTime day in days)
-                      if (widget.excluding == null ||
-                          !isSameDay(day, widget.excluding!))
+                      // A day is never one of its own destinations.
+                      if (widget.source == null ||
+                          !isSameDay(day, widget.source!))
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: HearthSpacing.lg,
@@ -201,6 +262,25 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
                             }),
                           ),
                         ),
+                    // Anything outside the offered run, earlier days
+                    // included when that is deliberately what is wanted
+                    // (review N21). At the end of the list, where somebody
+                    // arrives having not found their date among them.
+                    if (!widget.single)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: HearthSpacing.lg,
+                          vertical: HearthSpacing.sm,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _chooseOtherDate,
+                            icon: const Icon(Icons.calendar_month, size: 20),
+                            label: const Text('Choose other dates'),
+                          ),
+                        ),
+                      ),
                     if (widget.single && scrollMealSlots) _mealSlots(),
                   ],
                 ),
@@ -212,15 +292,33 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
                   alignment: WrapAlignment.end,
                   spacing: HearthSpacing.sm,
                   runSpacing: HearthSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
+                    // The count sits beside the action, in the footer that
+                    // does not scroll. It used to be in the title, which
+                    // scrolls away the moment you reach the days you are
+                    // counting — so the number was gone exactly when it was
+                    // being changed (review N21). It wraps onto its own line
+                    // at large text rather than shrinking.
+                    if (!widget.single)
+                      Text(
+                        _selected.isEmpty
+                            ? 'Choose a date to continue'
+                            : '${_selected.length} '
+                                  '${_selected.length == 1 ? 'day' : 'days'} '
+                                  'selected',
+                        style: context.text.metadata.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Cancel'),
                     ),
                     FilledButton(
-                      onPressed: _selected.isEmpty
+                      onPressed: _selected.isEmpty || _submitted
                           ? null
-                          : () => Navigator.of(context).pop(
+                          : () => _confirm(
                               widget.single
                                   ? MealDestination(
                                       date: _selected.single,
@@ -264,13 +362,42 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
     ),
   );
 
+  /// Opens the system calendar for a date outside the offered run.
+  ///
+  /// Earlier days included: the run is what is likely, not what is allowed.
+  Future<void> _chooseOtherDate() async {
+    final DateTime start = _anchor;
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: widget.source == null
+          ? start
+          : addDays(dayKey(widget.source!), 1),
+      firstDate: addDays(start, -365),
+      lastDate: addDays(start, 365),
+      helpText: 'Choose a date',
+    );
+    if (picked == null || !mounted) return;
+
+    final DateTime day = dayKey(picked);
+    // The source day is not a destination, whichever route reaches it.
+    if (widget.source != null && isSameDay(day, widget.source!)) return;
+    setState(() {
+      _alsoOffered.add(day);
+      _selected.add(day);
+    });
+  }
+
   String _label(DateTime day) {
     // `relativeDay` counts calendar days rather than elapsed hours. This
     // sheet picks the days a meal is moved or copied onto, so "today" naming
     // the wrong one is the same defect as F05 with more consequences.
     final String dated = '${weekdayName(day)} ${shortDate(day)}';
     final String? near = relativeDay(day);
-    return near == null ? dated : '$dated · ${near.toLowerCase()}';
+    // The relative word in parentheses rather than after a centred dot
+    // (review N10). It is a gloss on the date beside it — "Friday 12/12
+    // (tomorrow)" — and parentheses say subordinate in a way a dot, which
+    // reads as "and also", does not.
+    return near == null ? dated : '$dated (${near.toLowerCase()})';
   }
 }
 

@@ -248,7 +248,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     expect(find.byType(SegmentedButton<PlanView>), findsOneWidget);
@@ -268,7 +268,7 @@ void main() {
     // date stepper, which has always scrolled, moving out from under a
     // control that did not. The header is one block now.
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     expect(find.byType(SegmentedButton<PlanView>), findsOneWidget);
 

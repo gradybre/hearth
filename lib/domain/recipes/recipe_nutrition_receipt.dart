@@ -57,6 +57,14 @@ class RecipeNutritionReceipt {
       .where((IngredientMacros row) => row.isResolved || row.isDataGap)
       .length;
 
+  /// How many counting ingredients have no nutrition yet.
+  ///
+  /// The number review N14 wants said first: "2 ingredients need matching"
+  /// is the answer to why a total is lower than expected, and it is also
+  /// the thing the reader can act on. Derived rather than stored, so it
+  /// cannot drift from the two counts either side of it.
+  int get missingCount => requiredCount - resolvedCount;
+
   /// An unresolved recipe has no available total, rather than a known zero.
   Macros? get shown => resolvedCount == 0 || (!wholeDish && !hasValidYield)
       ? null

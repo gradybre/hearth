@@ -90,8 +90,13 @@ void main() {
 
     final List<String> stale = <String>[
       for (final SweptSurface surface in sweptSurfaces)
+        // A screen the router owns opens nothing itself — `context.push` is
+        // a route name, and the GoRoute that answers it lives in the router.
+        // Such a screen is still a surface worth walking, so writing one
+        // down must not read as a stale entry.
         if (!File(surface.opensFrom).existsSync() ||
             (!surface.isInline &&
+                !surface.isRoutedScreen &&
                 !stillOpensSomething(
                   File(surface.opensFrom).readAsStringSync(),
                 )))

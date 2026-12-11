@@ -3,6 +3,7 @@ import 'dart:ui' show CheckedState;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
@@ -74,10 +75,54 @@ Future<FakeTimerAlerts> pumpChecklist(
   return alerts;
 }
 
+/// Opens the checklist the way the bar in play offers it (review N18).
+///
+/// Ingredients is a labelled button on a wide bar and a menu entry on a
+/// narrow one — and never reached through the menu when the button is
+/// there, because an open menu's barrier covers the bar and swallows the
+/// tap.
 Future<void> openIngredients(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Ingredients'));
+  final Finder button = find.byKey(const ValueKey<String>('cook-ingredients'));
+  if (button.evaluate().isNotEmpty) {
+    await tester.tap(button);
+  } else {
+    await openCookActions(tester);
+    await tester.tap(find.text('Ingredients'));
+  }
   await tester.pumpAndSettle();
 }
+
+/// Opens the labelled actions menu (review N18).
+Future<void> openCookActions(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('cook-more')));
+  await tester.pumpAndSettle();
+}
+
+/// The Start over entry, whose enabled state the screen varies.
+///
+/// `find.byType` cannot name a `PopupMenuItem<_CookAction>`, the value type
+/// being private to the screen, so this reads it by its words.
+PopupMenuItem<Object?> startOverEntry() =>
+    find
+            .byWidgetPredicate(
+              (Widget widget) =>
+                  widget is PopupMenuItem &&
+                  widget.child is Text &&
+                  (widget.child! as Text).data == 'Start over',
+            )
+            .evaluate()
+            .single
+            .widget
+        as PopupMenuItem<Object?>;
+
+/// Whether Ingredients is offered at all — as a button or as an entry.
+///
+/// Asserting the button alone would read a fold-in as a disappearance.
+Finder findIngredientsAction() => find.byWidgetPredicate(
+  (Widget widget) =>
+      (widget.key == const ValueKey<String>('cook-ingredients')) ||
+      (widget.key == const ValueKey<String>('cook-more')),
+);
 
 Finder ingredientRow(String id) =>
     find.byKey(ValueKey<String>('cook-ingredient-$id'));
@@ -292,7 +337,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Mark done'));
     await tester.pump();
-    expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    expect(find.text('1 done'), findsOneWidget);
     await openIngredients(tester);
     await tester.tap(find.text('olive oil'));
     await tester.pump();
@@ -310,7 +356,8 @@ void main() {
     await tester.ensureVisible(find.text('Back to cooking'));
     await tester.tap(find.text('Back to cooking'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    expect(find.text('1 done'), findsOneWidget);
     expect(find.byTooltip('Pause timer'), findsOneWidget);
   });
 
@@ -338,14 +385,13 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpChecklist(tester);
-    expect(
-      tester
-          .widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.restart_alt),
-          )
-          .onPressed,
-      isNull,
-    );
+    // Start over is a labelled menu entry now (review N18), and it is
+    // disabled with nothing to undo: an entry that pops a confirmation and
+    // then does nothing is a trap.
+    await openCookActions(tester);
+    expect(startOverEntry().enabled, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     await openIngredients(tester);
     await tester.tap(find.text('olive oil'));
     await tester.pump();
@@ -353,7 +399,8 @@ void main() {
     await tester.tap(find.text('Back to cooking'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Start over'));
+    await openCookActions(tester);
+    await tester.tap(find.text('Start over'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Start over'));
     await tester.pumpAndSettle();
@@ -371,7 +418,7 @@ void main() {
     expect(find.text('Reset ingredients'), findsNothing);
     await tester.tap(find.text('Back to cooking'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Ingredients'), findsOneWidget);
+    expect(findIngredientsAction(), findsOneWidget);
   });
 
   group('saved checklist', () {
@@ -483,7 +530,8 @@ void main() {
       sessions.restored.complete(savedWithStep);
       await tester.pump();
       await closeIngredients(tester);
-      expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
       await openIngredients(tester);
       expect(find.text('0 of 2 checked'), findsOneWidget);
       expect(
@@ -533,7 +581,8 @@ void main() {
 
       sessions.restored.complete(saved);
       await tester.pumpAndSettle();
-      expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 2'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
       await openIngredients(tester);
       expect(find.text('1 of 2 checked'), findsOneWidget);
       final StoredCookProgress restored = (await sessions.read(
@@ -615,7 +664,8 @@ void main() {
       await pumpChecklist(tester, sessions: sessions);
       await tester.tap(find.text('Mark done'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Start over'));
+      await openCookActions(tester);
+      await tester.tap(find.text('Start over'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Start over'));
       await tester.pumpAndSettle();
@@ -762,7 +812,8 @@ void main() {
           expect(sessions.saveCalls, 1);
 
           await closeIngredients(tester);
-          await tester.tap(find.byTooltip('Start over'));
+          await openCookActions(tester);
+          await tester.tap(find.text('Start over'));
           await tester.pumpAndSettle();
           await tester.tap(find.widgetWithText(FilledButton, 'Start over'));
           await tester.pumpAndSettle();
@@ -852,7 +903,8 @@ void main() {
       final FailingClearCookSessionStore sessions =
           FailingClearCookSessionStore(saved);
       await pumpChecklist(tester, sessions: sessions);
-      await tester.tap(find.byTooltip('Start over'));
+      await openCookActions(tester);
+      await tester.tap(find.text('Start over'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Start over'));
       await tester.pumpAndSettle();
@@ -1094,9 +1146,11 @@ void main() {
         await tester.ensureVisible(find.text('Mark done'));
         await tester.tap(find.text('Mark done'));
         await tester.pump();
-        expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(find.text('1 done'), findsOneWidget);
 
-        await tester.tap(find.byTooltip('All steps'));
+        await openCookActions(tester);
+        await tester.tap(find.text('All steps'));
         await tester.pump();
         await tester.ensureVisible(find.text('Retry saved progress'));
         expect(tester.takeException(), isNull);
@@ -1112,7 +1166,8 @@ void main() {
         expect(tester.takeException(), isNull);
         await closeIngredients(tester);
         expect(find.text('Retry saved progress'), findsNothing);
-        expect(find.text('Step 2 of 2  ·  1 done'), findsOneWidget);
+        expect(find.text('Step 2 of 2'), findsOneWidget);
+        expect(find.text('1 done'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -1122,7 +1177,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpChecklist(tester, size: const Size(320, 568), textScale: 3);
-    await tester.tap(find.byTooltip('All steps'));
+    // The view toggle is a labelled menu entry now (review N18).
+    await openCookActions(tester);
+    await tester.tap(find.text('All steps'));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
@@ -1168,7 +1225,7 @@ void main() {
       await tester.ensureVisible(find.text('Back to cooking'));
       await tester.tap(find.text('Back to cooking'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Ingredients'), findsOneWidget);
+      expect(findIngredientsAction(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

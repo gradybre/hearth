@@ -98,6 +98,7 @@ void main() {
         '$scale', (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         size: shortWindow,
         textScale: scale,
         recipes: <Recipe>[chilli()],
@@ -176,6 +177,7 @@ void main() {
       // nobody else's to draw on.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         size: shortWindow,
         textScale: scale,
         recipes: <Recipe>[chilli()],
@@ -206,6 +208,7 @@ void main() {
     // Same words, same four ways in — only where it sits has changed (U05).
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: shortWindow,
       textScale: 3.0,
       recipes: <Recipe>[chilli()],
@@ -215,7 +218,7 @@ void main() {
     expect(find.text('Add'), findsOneWidget);
     await tester.tap(find.text('Add'));
     await pumpFrames(tester, frames: 12);
-    expect(find.text('Write a recipe'), findsOneWidget);
+    expect(find.text('Write or paste a recipe'), findsOneWidget);
   });
 
   testWidgets('the way in says what it is at the largest text', (
@@ -226,6 +229,7 @@ void main() {
     // show are clipped top and bottom.
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: shortWindow,
       textScale: 3.0,
       recipes: <Recipe>[chilli()],

@@ -691,6 +691,11 @@ class RecipeDraft {
     RecipeKind? kind,
     List<String>? tags,
     String? notes,
+
+    /// Only ever set, never cleared: a draft that has been saved once stays
+    /// saved, and a retry has to write the same record rather than a second
+    /// one (spec §8.3).
+    String? existingId,
   }) => RecipeDraft(
     title: title ?? this.title,
     servings: servings ?? this.servings,
@@ -701,7 +706,38 @@ class RecipeDraft {
     kind: kind ?? this.kind,
     tags: tags ?? this.tags,
     notes: notes ?? this.notes,
-    existingId: existingId,
+    existingId: existingId ?? this.existingId,
+    iconSvg: iconSvg,
+    matches: matches,
+    noMatch: noMatch,
+  );
+
+  /// This draft as a new recipe rather than an edit of the one it came from.
+  ///
+  /// A variation starts as a copy of a saved order, and a copy carries the
+  /// original's id on the draft and on each of its sections. Saved as-is it
+  /// would overwrite the order it was copied from — the household's saved
+  /// usual, gone, replaced by one evening's version of it. Clearing both
+  /// identities makes the save a write of something new, which is what a
+  /// variation is. Nothing else about the draft changes: the matches, the
+  /// artwork and the text all belong to the copy.
+  RecipeDraft asNewRecipe() => RecipeDraft(
+    title: title,
+    servings: servings,
+    sections: <DraftSection>[
+      for (final DraftSection section in sections)
+        DraftSection(
+          name: section.name,
+          ingredientsText: section.ingredientsText,
+          directionsText: section.directionsText,
+        ),
+    ],
+    prepMinutes: prepMinutes,
+    cookMinutes: cookMinutes,
+    cuisine: cuisine,
+    kind: kind,
+    tags: tags,
+    notes: notes,
     iconSvg: iconSvg,
     matches: matches,
     noMatch: noMatch,

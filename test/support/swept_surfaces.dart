@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +9,20 @@ import 'package:hearth/app/shell/sections.dart';
 import 'package:hearth/data/local/cook_session_store.dart';
 import 'package:hearth/domain/cooking/cook_session.dart';
 import 'package:hearth/domain/models/food.dart';
+import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/models/package_nutrition.dart';
 import 'package:hearth/domain/models/recipe.dart';
+import 'package:hearth/domain/units/quantity.dart';
+import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/foods/food_detail_screen.dart';
+import 'package:hearth/features/foods/food_draft.dart';
 import 'package:hearth/features/recipes/cook_along_screen.dart';
 import 'package:hearth/features/recipes/recipe_detail_screen.dart';
 
 import '../features/recipes/restaurant_usual_fixtures.dart';
 import 'app_harness.dart';
 import 'fake_kitchen.dart';
+import 'fixtures.dart';
 
 /// Everything the app can put in front of you that a sweep has to visit.
 ///
@@ -57,6 +65,7 @@ class SweptSurface {
     this.farEnd,
     this.waypoints = const <Finder>[],
     this.isInline = false,
+    this.isRoutedScreen = false,
     this.withOngoingTargets = false,
     this.withLoggedMeal = false,
     this.withLabelReader = false,
@@ -74,6 +83,18 @@ class SweptSurface {
   /// A view toggled within a page, rather than a sheet or dialog. Its source
   /// must exist, but it cannot account for an unswept overlay in that file.
   final bool isInline;
+
+  /// A whole screen the router owns, which opens nothing itself.
+  ///
+  /// The staleness guard asks whether a declared source still opens a sheet,
+  /// a dialog or a `MaterialPageRoute`, because an entry left behind after
+  /// its sheet is gone reads as coverage that does not exist. A screen
+  /// reached by `context.push('/some/route')` has no opener of its own — the
+  /// router has it — so without this flag, walking one and writing it down
+  /// is reported as a stale entry. It is not [isInline]: an inline view also
+  /// stops accounting for overlays in its file, and these screens should
+  /// still have to account for theirs.
+  final bool isRoutedScreen;
 
   /// Exercises the ongoing editor's distinct scope and stop controls.
   final bool withOngoingTargets;
@@ -143,6 +164,25 @@ class SweepTools {
   /// Returns the finder narrowed to the *last* match, not the first: with a
   /// sheet open the row behind the modal matches too and comes first, so
   /// acting on `.first` acts on the page underneath.
+  /// How many 120px drags it takes to cross the list that is on screen.
+  ///
+  /// `dragUntilVisible` defaults to 50, which is 6,000 logical pixels, and
+  /// that number is a trap: it is not a property of anything, so a list that
+  /// grows past it stops being searchable without anything saying so. The
+  /// archive export review at 3× measures 6,144 — it tipped over the default
+  /// when the app changed typeface, and the failure arrived as
+  /// `Bad state: No element` from inside Flutter, naming neither the screen
+  /// nor the budget. Ask the list how long it is instead.
+  int _dragsToCross() {
+    final double extent = _tester
+        .state<ScrollableState>(verticalScroller)
+        .position
+        .maxScrollExtent;
+    if (!extent.isFinite || extent <= 0) return 50;
+    // Headroom, because a lazy list gets longer as it builds.
+    return (extent / 120).ceil() + 20;
+  }
+
   Future<Finder> bring(Finder finder) async {
     if (finder.evaluate().isEmpty) {
       try {
@@ -153,30 +193,13 @@ class SweepTools {
           finder,
           verticalScroller,
           const Offset(0, -120),
+          maxIteration: _dragsToCross(),
         );
       } on StateError {
-        // Nothing below. A lazy list disposes the children it has scrolled
-        // past, so a widget above where this started is not merely off
-        // screen — it is out of the tree, and dragging further down will
-        // never find it. The planner's Day/Week control is one: it is at
-        // the top of the day's own list now rather than in a fixed band
-        // above it.
-        //
-        // Back to the top in one jump rather than fifty drags, then down
-        // again from there, so the search has covered the whole list.
-        final ScrollableState scroller = _tester.state<ScrollableState>(
-          verticalScroller,
-        );
-        scroller.position.jumpTo(scroller.position.minScrollExtent);
-        await pumpFrames(_tester, frames: 4);
-        if (finder.evaluate().isEmpty) {
-          await _tester.dragUntilVisible(
-            finder,
-            verticalScroller,
-            const Offset(0, -120),
-          );
-        }
+        // Nothing below, or nothing the drag could reach. Fall through to
+        // the walk, which does not depend on a gesture landing anywhere.
       }
+      if (finder.evaluate().isEmpty) await _walk(finder);
       await pumpFrames(_tester, frames: 4);
     }
 
@@ -186,6 +209,41 @@ class SweepTools {
     await _tester.ensureVisible(one);
     await pumpFrames(_tester, frames: 4);
     return one;
+  }
+
+  /// Walks the list a viewport at a time, moving the scroll position itself.
+  ///
+  /// `dragUntilVisible` synthesises a drag at the *centre of the viewport*,
+  /// and a drag that begins inside a text field is taken by the field: the
+  /// list never moves, and the failure arrives as "not found" rather than as
+  /// "could not scroll". The customize screen of a saved restaurant usual is
+  /// one — it has a search box, and at 3× that box is what sits in the middle
+  /// of a 454lp viewport, so the menu item eight screens down was reported
+  /// missing from a list it was in. Moving the position directly cannot be
+  /// intercepted by anything.
+  ///
+  /// A lazy list also gets longer as it builds, so the end is re-read on
+  /// every step rather than measured once.
+  Future<void> _walk(Finder finder) async {
+    final ScrollPosition position = _tester
+        .state<ScrollableState>(verticalScroller)
+        .position;
+    final double step = math.max(1, position.viewportDimension * 0.8);
+    double offset = position.minScrollExtent;
+    position.jumpTo(offset);
+    await pumpFrames(_tester, frames: 4);
+    while (finder.evaluate().isEmpty) {
+      if (offset >= position.maxScrollExtent) {
+        fail(
+          'Swept the whole list and never found $finder. '
+          'The list is ${position.maxScrollExtent.round()}lp long and '
+          'the viewport is ${position.viewportDimension.round()}lp.',
+        );
+      }
+      offset = math.min(offset + step, position.maxScrollExtent);
+      position.jumpTo(offset);
+      await pumpFrames(_tester, frames: 4);
+    }
   }
 
   /// Brings [finder] on screen and taps it.
@@ -332,7 +390,7 @@ Finder _weekAction(String prefix, {String? suffix}) => find
     .first;
 
 Future<void> _openWeekMeals(WidgetTester tester, SweepTools tools) async {
-  await tools.tab('Plan');
+  await tools.tab('Diary');
   await tools.planView('Week');
   await tools.weekContent('Meals');
 }
@@ -381,10 +439,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
         await tools.reach(find.text('Start cooking'));
         if (reset) {
           await tools.reach(find.text('Mark done'));
-          await tools.reach(find.byTooltip('Start over'));
+          await openCookActions(tools);
+          await tools.reach(find.text('Start over'));
           await tools.reach(find.widgetWithText(FilledButton, 'Start over'));
         }
-        await tools.reach(find.byTooltip('Ingredients'));
+        await openCookIngredientsFor(tools);
         await tools.bring(
           find.text(reset ? 'Retry Start over' : 'Retry saved progress'),
         );
@@ -399,7 +458,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Start cooking'));
-      await tools.reach(find.byTooltip('Ingredients'));
+      await openCookIngredientsFor(tools);
       final Finder row = find.byWidgetPredicate(
         (Widget widget) =>
             widget.key is ValueKey<String> &&
@@ -440,10 +499,13 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Start cooking'));
       await tools.reach(find.text('Mark done'));
-      await tools.reach(find.byTooltip('Start over'));
+      await openCookActions(tools);
+      await tools.reach(find.text('Start over'));
     },
     arrived: find.text('Start this recipe over?'),
-    farEnd: find.text('Start over'),
+    // The confirmation's own button, which is the last thing on it. The
+    // menu entry of the same name is gone by now.
+    farEnd: find.widgetWithText(FilledButton, 'Start over'),
   ),
   SweptSurface(
     name: 'the food data export review',
@@ -534,11 +596,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     farEnd: find.text('Done'),
   ),
   SweptSurface(
-    name: 'changing Plan to the week',
+    name: 'changing the Diary to the week',
     opensFrom: 'lib/features/plan/plan_view_control.dart',
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
     },
     arrived: find.byTooltip('Previous week'),
@@ -548,7 +610,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/week_screen.dart',
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
       await tools.weekContent('Nutrition');
     },
@@ -612,7 +674,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'choosing where to copy a day',
     opensFrom: 'lib/features/plan/day_picker_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Behind the date's own menu where the row has one. Board A2
       // draws an arrow, the date and an arrow, so the day's two
       // secondary controls moved onto the date — but where the header
@@ -635,14 +697,14 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: "the day's targets",
     opensFrom: 'lib/features/plan/macro_targets_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Where the targets came from, and how to change them, sit with
       // the figures they explain — behind "Nutrition details" since
       // board A2 collapsed the card to its headline.
       await tools.reach(find.text('Nutrition details'));
-      await tools.reach(find.text('This week’s targets · Change'));
+      await tools.reach(find.text('Change this week’s targets'));
     },
-    arrived: find.text('Weekly targets'),
+    arrived: find.text('Daily targets'),
     waypoints: <Finder>[find.text('Use these targets each new week')],
     farEnd: find.text('Save targets'),
   ),
@@ -652,11 +714,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withOngoingTargets: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
-      await tools.reach(find.text('Using ongoing targets · Change'));
+      await tools.reach(find.text('Change ongoing targets'));
     },
-    arrived: find.text('Weekly targets'),
+    arrived: find.text('Daily targets'),
     waypoints: <Finder>[
       find.text('This week only'),
       find.text('From this week onward'),
@@ -669,8 +731,8 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/app/widgets/unsaved_work_guard.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Write a recipe'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Write or paste a recipe'));
       // Dirty first: a clean editor leaves without asking, which is the
       // point of it, and would sweep nothing.
       await tester.enterText(find.byType(TextField).first, 'Short ribs');
@@ -684,9 +746,10 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/recipes/eat_out_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Eat out'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Build what you ordered'));
       await tools.reach(find.text('Chopt'));
+      await tools.reach(find.byKey(const Key('restaurant-build-order')));
       // Something has to be picked before there is anything to review.
       await tools.reach(find.text('Harvest Bowl'));
       await tools.reach(find.textContaining('item ·'));
@@ -717,7 +780,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await _openUsual(tools);
       await tools.reach(find.byKey(const Key('usual-customize-saved-usual')));
     },
-    arrived: find.text('Customize Our usual dinner'),
+    // The stage's own title, at the top of it. The receipt's heading names
+    // the order being changed, and on a 320pt phone at three times the text
+    // that heading is below the fold and not built — which would make
+    // "never opened" and "opened and scrolled" the same answer.
+    arrived: find.text('Adjust the order'),
     waypoints: <Finder>[
       find.text('Base'),
       find.text('Added'),
@@ -733,14 +800,17 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await _openUsual(tools);
       await tools.reach(find.byKey(const Key('usual-customize-saved-usual')));
-      await tools.reach(find.byTooltip('Back to restaurants'));
+      await tools.reach(find.byTooltip('Back to the menu'));
     },
     arrived: find.text('Leave these choices?'),
     farEnd: find.text('Discard choices'),
   ),
   SweptSurface(
     name: 'reviewing unavailable saved restaurant components',
-    opensFrom: 'lib/features/recipes/eat_out_screen.dart',
+    // The review, the refusal and the revalidation moved out of the
+    // restaurant screen when the library grew a saved-orders half: both
+    // screens log a usual, and only one copy of these guards may exist.
+    opensFrom: 'lib/features/recipes/log_usual_order.dart',
     recipes: <Recipe>[savedUsual(missing: true)],
     foods: usualMenuFoods(),
     open: (WidgetTester tester, SweepTools tools) async {
@@ -957,7 +1027,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'choosing something to log',
     opensFrom: 'lib/features/plan/log_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to breakfast'));
     },
     arrived: find.text('Log breakfast'),
@@ -968,7 +1038,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // The figures are behind "Nutrition details" now: board A2's card
       // is the headline, the bar, the totals line and a way to the rest.
       await tools.reach(find.text('Nutrition details'));
@@ -987,7 +1057,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
     },
@@ -1004,7 +1074,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // The figures are behind "Nutrition details" now: board A2's card
       // is the headline, the bar, the totals line and a way to the rest.
       await tools.reach(find.text('Nutrition details'));
@@ -1026,7 +1096,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
       await tools.reach(
@@ -1046,7 +1116,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/logged_details_sheet.dart',
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(
         find.byTooltip('Edit Slow chilli with all the trimmings'),
       );
@@ -1070,7 +1140,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: "a meal's own options",
     opensFrom: 'lib/features/plan/day_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Long press keeps the options shortcut; tapping now opens the source.
       final Finder meal = await tools.bring(
         find.text('Slow chilli with all the trimmings'),
@@ -1124,7 +1194,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'which meal to log food to',
     opensFrom: 'lib/features/plan/log_slot_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Log food'));
     },
     arrived: find.text('Log food to'),
@@ -1140,7 +1210,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'the expanded day summary',
     opensFrom: 'lib/features/plan/day_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
     },
     arrived: find.text('Less'),
@@ -1213,7 +1283,16 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Shop'));
     },
-    arrived: find.text('How many'),
+    // The sheet's own heading, which is at the top of it. This used to be
+    // 'How many', the label over one line's stepper — and that sits below
+    // the ingredient list, so at 3× on a small phone it is past the fold and
+    // a lazy list has not built it yet. Arrival is asserted without
+    // scrolling, so an arrival landmark has to be something the sheet shows
+    // on its first frame. 'How many' is still walked to, as a waypoint.
+    arrived: find.textContaining(
+      RegExp(r'^(Add ingredients|What do you need)'),
+    ),
+    waypoints: <Finder>[find.text('How many')],
     farEnd: find.text('Add to the list'),
   ),
   SweptSurface(
@@ -1228,13 +1307,73 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
   ),
   SweptSurface(
     name: 'the ways to add a recipe',
-    opensFrom: 'lib/features/recipes/add_recipe_sheet.dart',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/add_recipe_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
     },
-    arrived: find.text('Write a recipe'),
-    farEnd: find.text('Generate with AI'),
+    // The screen's own title, not its first row: at three times the text
+    // the heading and its one line of lead fill a 320pt phone, so the rows
+    // are below the fold and a lazy list has not built them. `arrived` is
+    // checked where the sweep lands; the rows are waypoints, which are
+    // scrolled to.
+    arrived: find.text('Add a recipe'),
+    waypoints: <Finder>[
+      find.text('Write or paste a recipe'),
+      find.text('Create with AI'),
+    ],
+    farEnd: find.text('Build what you ordered'),
+  ),
+  SweptSurface(
+    name: 'importing a recipe from a link',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/recipe_import_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Import from a link'));
+    },
+    arrived: find.text('Import a recipe'),
+    waypoints: <Finder>[
+      find.text('From a link'),
+      find.text('Recipe link'),
+      find.text("You'll review the result"),
+    ],
+    farEnd: find.text('Use photos instead'),
+  ),
+  SweptSurface(
+    name: 'importing a recipe from pictures',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/recipe_import_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Import photos or screenshots'));
+    },
+    arrived: find.text('Import photos'),
+    waypoints: <Finder>[
+      find.text('Choose pictures'),
+      find.textContaining('images'),
+    ],
+    farEnd: find.text('Use a link instead'),
+  ),
+  SweptSurface(
+    name: 'what the household has decided about matching',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/foods/matching_preferences_screen.dart',
+    foods: <Food>[_preferredBeans()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.byIcon(Icons.more_vert));
+      await tools.reach(find.text('Household preferences'));
+    },
+    arrived: find.text('Household preferences'),
+    waypoints: <Finder>[
+      find.text('Two different choices'),
+      find.text('Foods you prefer'),
+    ],
+    farEnd: find.textContaining('Remembered wording wins'),
   ),
   SweptSurface(
     name: 'the ways to add a food',
@@ -1248,12 +1387,153 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     // no label reader, so the middle row is not there to reach.
     farEnd: find.text('Enter it by hand'),
   ),
+  // The two screens S06 split the food editor into. Both are pushed from
+  // `food_editor_screen.dart`, which was written down in `notSweptYet` for
+  // its duplicate warning — and that entry was per *file*, so these two
+  // would have shipped unwalked behind somebody else's reason, which is the
+  // exact failure that entry's own note warned about. The entry is gone now
+  // that the file is swept; the fact it carried is kept here, because a
+  // guard cannot hold what nobody wrote down:
+  //
+  // **The duplicate warning is not walked by this sweep.** It is an
+  // AlertDialog this same file opens, and it is walked at three times the
+  // text by `use_existing_test.dart` instead — reaching it needs two foods
+  // that look alike, which the sweep fixture has no reason to have. Task
+  // e31da6f0.
+  SweptSurface(
+    name: 'serving sizes and the package',
+    opensFrom: 'lib/features/foods/food_editor_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      // Tapping a food in the library opens the editor itself; there is no
+      // detail screen in between.
+      await tools.reach(find.text('Greek yoghurt'));
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+    },
+    arrived: find.text('Serving sizes'),
+    waypoints: <Finder>[find.text('Package & nutrition')],
+    farEnd: find.text('Use these portions'),
+  ),
+  SweptSurface(
+    name: 'the question Save asks about a package',
+    opensFrom: 'lib/features/foods/food_editor_screen.dart',
+    foods: <Food>[_unreviewedPackage()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.text('Oat clusters'));
+      // A saved `PackageNutrition` is reviewed by definition — rule 4 is why
+      // — so the state this screen exists for lives only in the draft, and
+      // the only way to reach it is to type it. The food brings its pack
+      // size; the count and the serving it counts are what is missing.
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+      await tester.enterText(
+        await tools.bring(
+          find.descendant(
+            of: find
+                .ancestor(
+                  of: find.text('Servings per package'),
+                  matching: find.byType(Column),
+                )
+                .first,
+            matching: find.byType(TextField),
+          ),
+        ),
+        '3',
+      );
+      await pumpFrames(tester, frames: 4);
+      // By key, not by hint text: the hint renders inside the collapsed
+      // field as well as in the opened menu, and the menu's copy sits under
+      // an IgnorePointer.
+      await tools.reach(
+        find.byKey(const ValueKey<String>('package-serving-null')),
+      );
+      await tester.tap(find.text('1/2 cup').last);
+      await pumpFrames(tester, frames: 8);
+      await tools.reach(find.text('Use these portions'));
+      await tools.reach(find.widgetWithText(FilledButton, 'Save'));
+    },
+    arrived: find.text('One package'),
+    waypoints: <Finder>[find.text('Servings per package')],
+    farEnd: find.text('Confirm & save food'),
+  ),
+  SweptSurface(
+    name: 'setting up a multipack',
+    opensFrom: 'lib/features/foods/serving_and_package_screen.dart',
+    // Reached from a food that already is one, rather than by working the
+    // relationship dropdown: at three times the text its five labels are
+    // long sentences that wrap inside the closed field as readily as in the
+    // open menu, and the sweep would be testing the finder rather than the
+    // screen. What this surface is about starts on the other side of that
+    // tap, and `multipack_test.dart` walks the tap itself at 1x.
+    foods: <Food>[_savedMultipack()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.text('Yoghurt pots'));
+      await tools.reach(find.byKey(const Key('edit-serving-and-package')));
+      await tools.reach(find.byKey(const Key('open-multipack')));
+    },
+    arrived: find.text('One inner container'),
+    waypoints: <Finder>[find.text('One outer package')],
+    farEnd: find.textContaining('separate portions'),
+  ),
 ];
+
+/// A food whose package relationship was entered and never confirmed.
+///
+/// Exactly what S34 exists for: everything valid, and one thing still
+/// somebody's to say. Pressing Save on it opens the review.
+Food _unreviewedPackage() => aFood(
+  'Oat clusters',
+  id: 'f-oats-pack',
+  packSize: Quantity.of(14, Units.ounce),
+  servingOptions: <ServingOption>[
+    ServingOption(
+      id: 'oat-cup',
+      label: '1/2 cup',
+      amount: Quantity.of(0.5, Units.cup),
+      macros: const Macros(kcal: 210, proteinG: 5, carbG: 36, fatG: 6),
+    ),
+  ],
+);
+
+/// A six-pot multipack, already reviewed (S35).
+///
+/// Built through the draft rather than by hand, so the record is the one the
+/// editor really writes -- a version-2 `multipack` relation, confirmed --
+/// rather than a hand-assembled lookalike that could stay valid here while
+/// the real one stopped being.
+Food _savedMultipack() => const FoodDraft(
+  name: 'Yoghurt pots',
+  packSize: '6 pieces',
+  servingsPerPackage: '6',
+  packageServingId: 'pot',
+  packageEquivalence: PackageEquivalence.multipack,
+  servings: <ServingDraft>[
+    ServingDraft(id: 'pot', amount: '170', unitId: 'g', kcal: '100'),
+  ],
+).confirmPackageNutrition().toFood(idFactory: _yoghurtId);
+
+String _yoghurtId() => 'f-yoghurt-pack';
+
+/// A household preference, so S24 has something in its first list.
+///
+/// The remembered half is left empty on purpose: it is written by a tap on
+/// another screen, and seeding the table from here would be the sweep
+/// arranging a state the app never produces.
+Food _preferredBeans() => aFood(
+  'Black beans',
+  id: 'f-preferred-beans',
+  brand: 'Everyday Pantry',
+  isDefault: true,
+  servingOptions: <ServingOption>[
+    aServing(amount: 100, unit: Units.gram, macros: const Macros(kcal: 91)),
+  ],
+);
 
 Future<void> _openUsual(SweepTools tools) async {
   await tools.tab('Recipes');
   await tools.reach(find.text('Add'));
-  await tools.reach(find.text('Eat out'));
+  await tools.reach(find.text('Build what you ordered'));
   await tools.reach(find.text('Corner Kitchen'));
 }
 
@@ -1290,7 +1570,7 @@ Future<void> _openIngredientReview(
 ) async {
   await tools.tab('Recipes');
   await tools.reach(find.text('Add'));
-  await tools.reach(find.text('Write a recipe'));
+  await tools.reach(find.text('Write or paste a recipe'));
   await tester.enterText(
     await tools.bring(find.widgetWithText(TextField, 'Braised short ribs')),
     'Ingredient review supper',
@@ -1319,14 +1599,6 @@ const Map<String, String> notSweptYet = <String, String>{
   'lib/features/account/settings_screen.dart':
       'Confirmation dialogs for sign-out and delete. Reaching them needs a '
       'signed-in session the widget harness does not have.',
-  'lib/features/foods/food_editor_screen.dart':
-      'The duplicate warning, which *is* reachable and is walked at three '
-      'times the text by use_existing_test.dart rather than by this sweep. '
-      'This guard is per file, so anything else put behind a dialog here '
-      'would ship unwalked behind this one entry without somebody noticing. '
-      'Task e31da6f0. This reason also used to lead with a discard-changes '
-      'dialog; that question is not in this file either, and the duplicate '
-      'warning is the only surface it opens.',
   'lib/features/foods/menu_import_screen.dart':
       'The reimport review, which asks what to do with menu rows the new '
       'document does not mention. Its behaviour is covered by '
@@ -1365,3 +1637,25 @@ const Map<String, String> notSweptYet = <String, String>{
       'not have would have let the one it does have ship unwalked, which is '
       'the exact failure this list exists to prevent.',
 };
+
+/// Opens cook-along's labelled actions menu (review N18).
+///
+/// Start over and the view toggle moved out of the icon row into a menu
+/// whose entries carry their words.
+Future<void> openCookActions(SweepTools tools) =>
+    tools.reach(find.byKey(const ValueKey<String>('cook-more')));
+
+/// Opens the ingredient checklist the way the width in play offers it.
+///
+/// A wide bar has Ingredients as a labelled button; a narrow one has it in
+/// the menu. Never via the menu when the button is there: an open menu's
+/// barrier covers the bar and would swallow the tap.
+Future<void> openCookIngredientsFor(SweepTools tools) async {
+  final Finder button = find.byKey(const ValueKey<String>('cook-ingredients'));
+  if (button.evaluate().isNotEmpty) {
+    await tools.reach(button);
+    return;
+  }
+  await openCookActions(tools);
+  await tools.reach(find.text('Ingredients'));
+}

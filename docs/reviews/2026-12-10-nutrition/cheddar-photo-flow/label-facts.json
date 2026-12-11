@@ -1,0 +1,33 @@
+{
+  "brand": "Kirkland Signature",
+  "name": "Shredded sharp cheddar cheese",
+  "label_serving_text": "1 oz (28g/about 1/4 cup)",
+  "nutrition_basis_g": 28,
+  "volume_equivalent": {
+    "amount": 0.25,
+    "unit": "US cup",
+    "approximate": true
+  },
+  "servings_per_container_stated": 40,
+  "front_net_weight_text": "1.13 kg (2.5 LB)",
+  "macros_per_label_serving": {
+    "calories": 110,
+    "protein_g": 7,
+    "carbohydrate_g": 1,
+    "fat_g": 9,
+    "fiber_g": 0,
+    "sodium_mg": 170,
+    "cholesterol_mg": 25
+  },
+  "whole_bag_estimate_calories": 4400,
+  "assumptions": [
+    "Transcribed by reviewer from attached photos, not output of live OCR.",
+    "28 g is the working nutrition basis. Label 1 oz is retained as rounded printed wording, not an exact metric/imperial identity.",
+    "Direct printed serving equivalence takes priority over deriving density from bag weight divided by servings.",
+    "Cup estimates are approximate because the label says about 1/4 cup.",
+    "Whole-bag estimate uses stated 40 label servings, not recomputation from rounded front weights.",
+    "No barcode digit transcription, multipack count, Walmart product URL, or household matching default invented."
+  ],
+  "reviewed_head": "68655632ae3a577181a3c77c8b298495746be7a7",
+  "created_at": "2026-12-10T13:34:30.404899-05:00"
+}

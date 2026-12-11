@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 
 import '../../support/app_harness.dart';
+import 'editor_navigation.dart';
 
 /// Adding a restaurant's food from inside the app (spec §5.2).
 ///
@@ -28,6 +29,7 @@ void main() {
       SwitchListTile,
       'From a restaurant',
     );
+    await revealPreference(tester, toggle);
     await tester.scrollUntilVisible(
       toggle,
       200,
@@ -102,7 +104,11 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await pumpFrames(tester, frames: 20);
 
-    expect(find.text('Which restaurant?'), findsOneWidget);
+    // Twice over, and deliberately (review F01): once in the summary at the
+    // top of the form, which is how somebody finds out *why* Save did
+    // nothing, and once beside the field, which is where they fix it.
+    expect(find.text('Which restaurant?'), findsWidgets);
+    expect(find.textContaining('to save'), findsOneWidget);
     expect(await db.select(db.foods).get(), isEmpty);
   });
 

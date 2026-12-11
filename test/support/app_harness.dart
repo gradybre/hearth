@@ -30,6 +30,7 @@ import 'package:hearth/data/local/collection_store.dart';
 import 'package:hearth/data/local/food_store.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/data/local/pending_write_store.dart';
+import 'package:hearth/data/local/pinned_food_store.dart';
 import 'package:hearth/data/local/plan_store.dart';
 import 'package:hearth/data/local/recipe_store.dart';
 import 'package:hearth/data/local/shopping_store.dart';
@@ -51,6 +52,7 @@ import 'fake_auth.dart';
 import 'fake_file_share.dart';
 import 'fake_food_archive.dart';
 import 'fake_kitchen.dart';
+import 'swept_surfaces.dart';
 
 /// Pumps the real app for a widget test.
 ///
@@ -114,6 +116,13 @@ Future<HearthDatabase> pumpHearthApp(
   /// Uses one-shot reads; the harness still suppresses SQLite subscriptions.
   bool readPlanEntriesFromStore = false,
   List<RecentLog> recentLogs = const <RecentLog>[],
+
+  /// Foods this user has pinned (review N13).
+  ///
+  /// Written to the real table rather than overriding the provider, so the
+  /// store, the repository and the user scoping are all under test — a pin is
+  /// personal, and an override would be the one thing that cannot prove it.
+  List<PinnedFood> pinnedFoods = const <PinnedFood>[],
 
   /// A whole week, for the screen that compares seven days.
   ///
@@ -190,6 +199,14 @@ Future<HearthDatabase> pumpHearthApp(
   /// in front of each one, which is setup rather than subject. The tests that
   /// are about the home screen and the launch preference say so explicitly.
   LaunchTarget? launchTarget,
+
+  /// A Nutrition tab to open once the app is up.
+  ///
+  /// Nutrition lands on the diary since review N09 — a section opens on its
+  /// first destination, and that is the day rather than the recipe library.
+  /// A test about recipes, shopping or foods says which screen it is about
+  /// instead of relying on where the app happens to come up.
+  String? startTab,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -220,6 +237,17 @@ Future<HearthDatabase> pumpHearthApp(
   // never hits, so the rows go in as well.
   for (final Food food in foods) {
     await FoodStore(db).upsert(food, updatedAt: DateTime(2026));
+  }
+
+  // After the foods, because the pin references one.
+  for (final PinnedFood pin in pinnedFoods) {
+    await PinnedFoodStore(db).put(
+      // The same id the app resolves to in a test, so the repository and the
+      // store agree about whose pins these are.
+      userId: LocalAuthGateway.account.userId,
+      pin: pin,
+      at: pin.updatedAt,
+    );
   }
 
   // Same reasoning as foods: the library list reads from the stream override
@@ -446,6 +474,16 @@ Future<HearthDatabase> pumpHearthApp(
         collectionsProvider.overrideWith(
           (Ref ref) => Stream<List<CollectionSummary>>.value(collections),
         ),
+        // Pinned foods are a sqlite stream too, and the same treatment —
+        // except read from the real store rather than from a captured list,
+        // so a pin written by the UI is what the next read sees. The UI
+        // invalidates this after a change, which is what makes the re-read
+        // happen; a live subscription is what a widget test cannot drive.
+        pinnedFoodsProvider.overrideWith(
+          (Ref ref) => Stream<List<PinnedFood>>.fromFuture(
+            PinnedFoodStore(db).pins(userId: LocalAuthGateway.account.userId),
+          ),
+        ),
         // The shell's timer bar watches this, and it is DB-backed.
         cookTimersProvider.overrideWith(() => FakeCookTimers(timers)),
         cookShowAllStepsProvider.overrideWith(FakeCookStepView.new),
@@ -473,6 +511,10 @@ Future<HearthDatabase> pumpHearthApp(
     ),
   );
   await tester.pump();
+  if (startTab != null) {
+    await pumpFrames(tester, frames: 4);
+    await SweepTools(tester).tab(startTab);
+  }
   return db;
 }
 
@@ -595,10 +637,93 @@ class FakePdf implements PdfPages {
 /// tapped them directly. They are rows in one sheet now (U05), and going
 /// through it is what a person does — a test that reached past it would stop
 /// noticing if the sheet broke.
+/// Brings the food picker's "Can't find your food?" row into view (S16).
+///
+/// Scanning, reading a label and entering nutrition by hand moved below the
+/// list of foods (review F18). The commonest outcome by far is that the food
+/// is already there, and three capture buttons used to sit between the search
+/// box and the first result.
+Future<void> openPickerCapture(WidgetTester tester) async {
+  // The last of the three, so bringing it into view brings the whole row:
+  // an empty list makes the "no foods yet" panel tall enough that the header
+  // can be on screen while the buttons under it are not.
+  final Finder last = find.byKey(const Key('ingredient-picker-manual'));
+  if (last.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      last,
+      200,
+      scrollable: find.byKey(const Key('ingredient-food-picker-scroll')),
+    );
+  }
+  await tester.ensureVisible(last);
+  await pumpFrames(tester);
+  // ensureVisible stops the moment the target touches the edge, which on a
+  // sheet with a bottom inset leaves the row straddling it. A short further
+  // drag puts all three buttons inside the viewport.
+  await tester.drag(
+    find.byKey(const Key('ingredient-food-picker-scroll')),
+    const Offset(0, -140),
+  );
+  await pumpFrames(tester);
+}
+
+/// Opens the recipe editor's folded half (S14).
+///
+/// Everything a recipe works without — the photo, the sketch, the two times,
+/// cuisine, tags, the eaten-out switch and the notes — sits behind one
+/// disclosure now, so the screen opens on the title, the yield, the
+/// ingredients and the directions rather than three screens of decoration
+/// (review F14). A test that wants one of those fields has to say so, the
+/// same way a person does.
+Future<void> openRecipeDetails(WidgetTester tester) async {
+  final Finder header = find.text('Timing, notes & recipe details');
+  if (header.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      header,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(header);
+  await pumpFrames(tester);
+  // Idempotent: tapping an open section shuts it, and a test that opens the
+  // details twice in one editor would otherwise close them on the second go
+  // and then fail to find a field it had already seen.
+  final Finder shut = find.descendant(
+    of: find.byKey(const Key('recipe-details')),
+    matching: find.byIcon(Icons.expand_more),
+  );
+  if (shut.evaluate().isEmpty) return;
+  await tester.tap(header);
+  // The section cross-fades, so the children are laid out a frame or two
+  // after the tap rather than during it.
+  await pumpFrames(tester, frames: 12);
+}
+
 Future<void> addRecipeVia(WidgetTester tester, String way) async {
+  // Nutrition lands on the diary, so the library — and its Add — is a tab
+  // away rather than the screen a freshly pumped app is showing (N09). Done
+  // here rather than in each caller: every one of them wants a recipe, and
+  // none of them is about where the app happened to open.
+  if (find.text('Add').evaluate().isEmpty) {
+    await SweepTools(tester).tab('Recipes');
+  }
   await tester.tap(find.text('Add'));
   await pumpFrames(tester, frames: 12);
-  await tester.tap(find.text(way));
+  // Five rows of prose at three times the text run past a 568-point screen,
+  // and a lazy list has not built the last of them at all — so the row has to
+  // be reached before it can be tapped.
+  final Finder row = find.text(way);
+  if (row.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+  await tester.ensureVisible(row);
+  await pumpFrames(tester);
+  await tester.tap(row);
   await pumpFrames(tester, frames: 16);
 }
 
@@ -709,4 +834,104 @@ Future<void> openDayNutrition(WidgetTester tester) async {
   await pumpFrames(tester);
   await tester.tap(header.first);
   await pumpFrames(tester, frames: 12);
+}
+
+/// Opens a recipe from the library by name, whichever half it is in.
+///
+/// The library opens on homemade (S22), so a restaurant order is one named
+/// tap away rather than in the list already. [eatenOut] says which half to
+/// look in; it is asked of the recipe rather than inferred from the screen,
+/// because at three times the text an absent title means "below the fold"
+/// at least as often as "in the other half", and guessing wrong sends the
+/// test to the restaurant list and loses the recipe for good.
+///
+/// Tests about the scope switch itself drive it directly — see
+/// `library_scope_test.dart`.
+Future<void> openRecipeNamed(
+  WidgetTester tester,
+  String title, {
+  bool eatenOut = false,
+}) async {
+  if (eatenOut) {
+    final Finder other = find.byKey(
+      const Key('recipe-scope-Restaurant orders'),
+    );
+    if (other.evaluate().isNotEmpty) {
+      await tester.tap(other);
+      await pumpFrames(tester, frames: 12);
+    }
+  }
+  if (find.text(title).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(title),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(find.text(title).first);
+  await pumpFrames(tester);
+  await tester.tap(find.text(title).first);
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Chooses a restaurant and opens the stage that assembles an order (S19).
+///
+/// The restaurant flow lands on its item stage now — one thing off the menu,
+/// logged as itself, which is what most restaurant meals are (S18). The
+/// builder is one named tap further in, and every test that assembles a meal
+/// takes it the way a person does.
+Future<void> openRestaurantBuilder(
+  WidgetTester tester,
+  String restaurant,
+) async {
+  await _tapInList(tester, find.text(restaurant));
+  await pumpFrames(tester, frames: 12);
+  await _tapInList(tester, find.byKey(const Key('restaurant-build-order')));
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Taps [base] in the screen's own list, scrolling to it if it is past the
+/// fold.
+///
+/// At three times the text a restaurant's name, or the stage's second route
+/// out, can sit below the window on its own — and a lazy list has not built
+/// what is below the window, so a plain tap reports a widget that "cannot
+/// receive pointer events" rather than one that is simply further down.
+///
+/// [base] is asked without `.last` first, because `.last` on a finder with
+/// no matches throws rather than reporting empty — and nothing built yet is
+/// the ordinary case here. Once something is built, the *last* match is the
+/// one wanted: a restaurant's name can also be a food's brand on a recents
+/// row behind the list, and the list is what was pushed on top.
+Future<void> _tapInList(WidgetTester tester, Finder base) async {
+  if (base.evaluate().isEmpty) {
+    await _scrollTo(tester, base);
+  }
+  final Finder target = base.last;
+  if (target.hitTestable().evaluate().isEmpty) {
+    await _scrollTo(tester, target);
+  }
+  await tester.tap(target);
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  // The last `ListView` where there is one: its scrollable moves the page,
+  // while a text field's own scrollable moves one line inside the field.
+  final bool hasList = find.byType(ListView).evaluate().isNotEmpty;
+  final int scrollers = find.byType(Scrollable).evaluate().length;
+  if (!hasList && scrollers == 0) return;
+  await tester.scrollUntilVisible(
+    target,
+    200,
+    scrollable: hasList
+        ? find
+              .descendant(
+                of: find.byType(ListView).last,
+                matching: find.byType(Scrollable),
+              )
+              .first
+        : find.byType(Scrollable).at(scrollers - 1),
+    maxScrolls: 60,
+  );
+  await pumpFrames(tester);
 }

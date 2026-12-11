@@ -39,7 +39,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpHearthApp(tester, foods: <Food>[burger()]);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // Scrolled to first: the day screen's primary "Log food" button sits
@@ -60,7 +60,7 @@ void main() {
     // builder, and the editor at the end of it. What the button says is the
     // visible proof that the meal travelled — "Save" would mean it had not.
     await pumpHearthApp(tester, foods: <Food>[burger()]);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // Scrolled to first: the day screen's primary "Log food" button sits
@@ -73,13 +73,12 @@ void main() {
     await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
 
-    await tester.tap(find.text("Freddy's").last);
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, "Freddy's");
     await tester.tap(find.text('Steakburger').last);
     await pumpFrames(tester, frames: 12);
 
     // The builder's own button, which counts what you have picked.
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 16);
 
     expect(
@@ -98,7 +97,7 @@ void main() {
       tester,
       foods: <Food>[burger()],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // A day that is not today, so "it went somewhere" and "it went to the
@@ -116,11 +115,10 @@ void main() {
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text("Freddy's").last);
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, "Freddy's");
     await tester.tap(find.text('Steakburger').last);
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 16);
 
     // The editor is a review step, and a recipe needs a name — the builder

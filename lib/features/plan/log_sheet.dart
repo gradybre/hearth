@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,14 +12,23 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/fact_pair.dart';
+import '../../app/widgets/identity_line.dart';
+import '../../app/widgets/undo_snackbar.dart';
+import '../../data/local/pinned_food_store.dart';
 import '../../data/local/preference_store.dart';
+import '../../data/repositories/plan_repository.dart';
 import '../../domain/foods/eatable_foods.dart';
+import '../../domain/foods/food_query.dart';
 import '../../domain/foods/usual_order_projection.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/parsing/amount_parser.dart';
+import '../../domain/planning/cooked_batch.dart';
 import '../../domain/planning/day_format.dart';
+import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/logged_portion.dart';
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/planning/nutrient_coverage.dart';
@@ -26,21 +36,42 @@ import '../../domain/planning/portion_unit.dart';
 import '../../domain/planning/recent_log.dart';
 import '../../domain/planning/week.dart';
 import '../../domain/recipes/macro_calculator.dart';
+import '../foods/add_food_sheet.dart';
 import '../foods/external_food_results.dart';
 import '../foods/food_search_controller.dart';
 import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
 import 'logging_intent.dart';
 
+/// The macro summary under a portion.
+///
+/// `known` and `approximate` used to put `' (known)'` and `'about '` into
+/// this string by hand — two facts this file spelled its own way, and three
+/// other files spelled differently again (review N03). Both are caveats
+/// now, and [Qualify] writes them.
 String _nutritionBasis(
   String basis,
   Macros macros, {
   bool known = false,
   bool approximate = false,
-}) =>
-    '$basis · ${approximate ? 'about ' : ''}${macros.kcal.round()} kcal '
-    '· P ${macros.proteinG.round()} g · C ${macros.carbG.round()} g '
-    '· F ${macros.fatG.round()} g${known ? ' (known)' : ''}';
+}) {
+  final Set<NutritionCaveat> caveats = <NutritionCaveat>{
+    if (approximate) NutritionCaveat.approximatePackage,
+    if (known) NutritionCaveat.partial,
+  };
+  // Each fact once. The caveats ride on the calorie figure, which is what
+  // the macros are a breakdown of — saying "or more" four times would be
+  // true and unreadable, which is the trap of moving a per-sentence
+  // qualifier onto per-figure data.
+  final String kcal = Qualify.phrase(
+    QualifiedFigure(macros.kcal, caveats: caveats),
+    digits: '${macros.kcal.round()}',
+    unit: 'kcal',
+  );
+  return '$basis · $kcal '
+      '· P ${macros.proteinG.round()} g · C ${macros.carbG.round()} g '
+      '· F ${macros.fatG.round()} g';
+}
 
 /// Adds something to a slot, or confirms something already planned.
 ///
@@ -58,10 +89,21 @@ Future<void> showLogSheet(
   ResolvedEntry? existing,
   DateTime Function()? clock,
   String? initialRecipeId,
+  String? initialFoodId,
   LoggingIntent? initialIntent,
+  bool savedOrder = false,
 }) {
-  if (existing != null && (initialRecipeId != null || initialIntent != null)) {
+  if (existing != null &&
+      (initialRecipeId != null ||
+          initialFoodId != null ||
+          initialIntent != null)) {
     throw ArgumentError('An existing meal cannot also preselect a new recipe.');
+  }
+  // One or the other. A sheet told to open on both would have to pick, and
+  // whichever it picked would be the caller's bug rendered as a working
+  // screen.
+  if (initialRecipeId != null && initialFoodId != null) {
+    throw ArgumentError('A sheet opens on one food or one recipe, not both.');
   }
   return showModalBottomSheet<void>(
     context: context,
@@ -73,10 +115,39 @@ Future<void> showLogSheet(
       existing: existing,
       clock: clock,
       initialRecipeId: initialRecipeId,
+      initialFoodId: initialFoodId,
       initialIntent: initialIntent,
+      savedOrder: savedOrder,
     ),
   );
 }
+
+/// How much of the screen the sheet takes when it opens on the confirm view.
+///
+/// The action has to be on screen when the sheet opens: logging speed is the
+/// success bar and a drag before every meal is the opposite of it. A flat
+/// half of the screen used to manage that by eight logical pixels on a
+/// 390×844 phone, which is to say by luck — the action's label and its button
+/// shared a line in Source Sans 3 and wrap in Inter, and one row appearing is
+/// worth fifty pixels. On a 320×568 phone a half never managed it at all.
+///
+/// So it asks for the room the deepest ordinary confirm view needs — a
+/// package food with a weight serving, a volume serving and an approximate
+/// package note, on a day that is not today — and takes more of a small
+/// screen to get it. It is an *opening* size, not a limit: both halves of
+/// this sheet scroll, and it still drags to [_sheetMaxSize].
+///
+/// At large text sizes the view is far taller than any fraction of a phone,
+/// and it scrolls then as it always has. `log_sheet_action_visible_test.dart`
+/// is what holds this.
+const double _confirmContentHeight = 470;
+const double _sheetMinSize = 0.35;
+const double _sheetMaxSize = 0.95;
+
+double _confirmOpeningSize(double screenHeight) => math.min(
+  _sheetMaxSize,
+  math.max(0.62, _confirmContentHeight / screenHeight),
+);
 
 class _LogSheet extends ConsumerStatefulWidget {
   const _LogSheet({
@@ -85,7 +156,9 @@ class _LogSheet extends ConsumerStatefulWidget {
     this.existing,
     this.clock,
     this.initialRecipeId,
+    this.initialFoodId,
     this.initialIntent,
+    this.savedOrder = false,
   });
 
   final DateTime date;
@@ -93,7 +166,22 @@ class _LogSheet extends ConsumerStatefulWidget {
   final ResolvedEntry? existing;
   final DateTime Function()? clock;
   final String? initialRecipeId;
+
+  /// A food the sheet should open already pointing at (spec §5.2, S01–S05).
+  ///
+  /// The symmetric twin of [initialRecipeId], and the thing that makes
+  /// create-from-log finish: the food editor saves a new food and hands the
+  /// id straight back here, so the portion is chosen in the meal it was
+  /// created for rather than the person being returned to a library screen
+  /// and left to find it again.
+  final String? initialFoodId;
   final LoggingIntent? initialIntent;
+
+  /// Whether the restaurant order this opens on was just saved (S30).
+  ///
+  /// Two acts, and the sheet says so: the reusable order is in the library
+  /// whatever happens here, and leaving without logging keeps it there.
+  final bool savedOrder;
 
   @override
   ConsumerState<_LogSheet> createState() => _LogSheetState();
@@ -106,6 +194,40 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   PlanRefType? _scope;
   bool _allRecents = false;
 
+  /// Foods unpinned on this sheet, kept so the row can offer Undo in place.
+  ///
+  /// **Not a snackbar, deliberately.** This sheet is a modal route, so a
+  /// snackbar shown from inside it draws *behind* the sheet and cannot be
+  /// tapped — the sheet's own Remove already records that ("no undo on this
+  /// route, because the restore behind Undo is wired to the swipe"). I wired
+  /// an Undo snackbar here first and it was unreachable: the row vanished,
+  /// the message sat under the sheet, and the only way back was to find the
+  /// food and pin it again.
+  ///
+  /// So the row stays where it was and says what happened, with Undo on it.
+  /// Held until the sheet closes rather than for a timed window: there is no
+  /// hurry inside a sheet somebody is still using, and a row that vanishes
+  /// mid-read is the thing being fixed.
+  final Map<String, PinnedFood> _unpinned = <String, PinnedFood>{};
+
+  /// What the finished batch weighed, when somebody weighed it (review N12).
+  ///
+  /// **Theirs, never derived.** Summing raw ingredient weights does not give
+  /// a cooked yield: water leaves a braise and enters a risotto. So there is
+  /// no default here and no prefill — null means nobody weighed the pot, and
+  /// servings stay the way portions have always been entered.
+  double? _batchGrams;
+
+  /// How much of it they ate.
+  double? _eatenGrams;
+
+  /// Whether the weigh-the-batch fields are showing.
+  ///
+  /// Behind a disclosure because servings are the ordinary way in and N12
+  /// says to keep them the default. Two weight fields in front of every
+  /// recipe log would be two fields to skip past.
+  bool _weighingBatch = false;
+
   /// The sheet showing every favorite instead of the recents.
   ///
   /// Board C1 puts "Favorites" at the foot of the sheet with a chevron,
@@ -116,6 +238,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// What the user is about to log: a recipe, a food, or the entry they opened.
   Recipe? _recipe;
   Food? _food;
+
   late double _servings = widget.existing?.entry.servings ?? 1;
 
   /// Which of the food's servings [_servings] counts (spec R12).
@@ -491,6 +614,18 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     _ => '${weekdayName(widget.date)} ${shortDate(widget.date)}',
   };
 
+  /// [_when] with whatever preposition makes it part of a sentence.
+  ///
+  /// "Breakfast · Today" was a centred-dot chain; "Breakfast today" is
+  /// English, says the same two things and needs no separator at all
+  /// (review N10). A dated day needs the "on" that "today" does not.
+  String _whenPhrase([int? delta]) => switch (delta ?? _daysFromToday) {
+    0 => 'today',
+    -1 => 'yesterday',
+    1 => 'tomorrow',
+    _ => 'on ${weekdayName(widget.date)} ${shortDate(widget.date)}',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -501,6 +636,18 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
           slot: widget.slot,
           today: _now,
         );
+    // The food the caller opened on, through the same path a food saved from
+    // the wider search already uses.
+    //
+    // Not by looking it up in [foodLibraryProvider], which is what I wrote
+    // first and what `_useSavedFood`'s own comment had already explained the
+    // problem with: a food created seconds ago has not reached that stream,
+    // and a sheet waiting on it sits showing the picker instead of the food.
+    // In a test it never arrives at all. Reading it back through the
+    // repository is both correct and already written.
+    if (widget.initialFoodId case final String id) {
+      unawaited(_useSavedFood(id));
+    }
     // A correction opens in the unit it was typed in. The food it belongs to
     // may not have arrived yet, so this is read by entry id and matched to a
     // unit once the library resolves.
@@ -666,6 +813,24 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// correction would rename a June meal to whatever the food has since been
   /// renamed to, which is the thing `MacroSnapshot.label` exists to prevent:
   /// once the food is soft-deleted, that name is all the row has left.
+  /// The restaurant behind what is being logged, or null for home food.
+  ///
+  /// A menu food carries its restaurant as its brand; a saved order carries
+  /// it in the recipe's notes, which is where the builder writes it.
+  String? _restaurantOf(Map<String, Food> foods, Map<String, Recipe> recipes) {
+    if (_recipeFor(recipes) case final Recipe recipe) {
+      if (recipe.kind != RecipeKind.eatenOut) return null;
+      final String said = (recipe.notes ?? '').trim();
+      return said.isEmpty ? null : said;
+    }
+    if (_foodFor(foods) case final Food food) {
+      if (food.source != FoodSource.restaurant) return null;
+      final String said = (food.brand ?? '').trim();
+      return said.isEmpty ? null : said;
+    }
+    return null;
+  }
+
   String _label(Map<String, Food> foods, Map<String, Recipe> recipes) =>
       _correctingLog &&
           (widget.existing?.entry.macroSnapshot?.label.isNotEmpty ?? false)
@@ -700,6 +865,9 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         foods: foods,
         recipes: recipes,
       );
+      // Read here rather than in the builder, so what is frozen is the pot
+      // as it stood when Log was pressed. Null unless somebody weighed it.
+      final CookedBatch? weighedBatch = _weighedBatch(_recipeFor(recipes));
       // Null for a meal already logged: its numbers came from its own frozen
       // snapshot, so the qualifier frozen beside them is the one that still
       // describes them — whatever the food's package relationship says today.
@@ -719,6 +887,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               label: _label(foods, recipes),
               portion: basis.portion,
               loggedPortion: loggedPortion,
+              cookedBatch: weighedBatch,
             );
         await _recordEntryUnit(widget.existing!.entry.id, typedIn, foods);
       } else {
@@ -736,6 +905,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               usesApproximatePackage: approximate ?? false,
               label: _label(foods, recipes),
               loggedPortion: loggedPortion,
+              cookedBatch: weighedBatch,
             );
         await _recordEntryUnit(added.id, typedIn, foods);
       }
@@ -848,6 +1018,116 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The portion a pin made from this sheet would remember.
+  ///
+  /// The serving reference and the count, which only mean anything together
+  /// (spec R12). `_servingOptionId` is null in the ordinary case and that is
+  /// carried through as null rather than resolved to the first row: a pin
+  /// that named today's first serving would stop agreeing with the food the
+  /// day its servings were reordered, which is precisely what
+  /// `preferred_serving_id` exists to avoid.
+  ({String? servingOptionId, double amount}) _pinnablePortion(
+    Map<String, Food> foods,
+  ) => (servingOptionId: _servingOptionId, amount: _currentServings(foods));
+
+  /// The pot, if the two weights on screen describe one (review N12).
+  ///
+  /// Null whenever they do not — missing, zero, negative, NaN — because the
+  /// only honest alternative is to leave the portion as typed. The basis is
+  /// read from the recipe's yield *at this moment* and frozen into the
+  /// snapshot, so a rescale tomorrow cannot change what this meal says.
+  CookedBatch? _weighedBatch(Recipe? recipe) {
+    if (recipe == null || !_weighingBatch) return null;
+    final double? batch = _batchGrams;
+    final double? eaten = _eatenGrams;
+    if (batch == null || eaten == null) return null;
+    return CookedBatch.tryFrom(
+      batchGrams: batch,
+      eatenGrams: eaten,
+      batchServings: recipe.servings,
+    );
+  }
+
+  /// A pin, in the shape the one-tap path already understands.
+  ///
+  /// Deliberately not a second logging route. [_logAgain] already resolves
+  /// the serving a count counts, recomputes macros from the current library,
+  /// freezes coverage and the approximation qualifier, and — the part that
+  /// matters most here — says so plainly when the serving a portion counted
+  /// has been deleted. A pin outliving its serving is the *expected* case,
+  /// because `upsert_food` rewrites every serving row on each save, so
+  /// reimplementing any of that would mean reimplementing the one branch a
+  /// pin is most likely to hit.
+  ///
+  /// `lastLoggedAt` and `timesLogged` are what a pin has instead of a
+  /// history: the moment it was pinned, and once. Nothing reads them on this
+  /// path — they order the recents list, which this is not part of.
+  RecentLog _asRecent(PinnedFood pin, Food food) => RecentLog(
+    refType: PlanRefType.food,
+    refId: pin.foodId,
+    label: food.name,
+    servings: pin.effectiveAmount,
+    servingOptionId: pin.servingOptionId,
+    lastLoggedAt: pin.updatedAt,
+    timesLogged: 1,
+  );
+
+  /// The portion a pin logs at, in words.
+  ///
+  /// Reads the serving the pin names, falling back to the food's own
+  /// preference when that row is gone — which is why the pin stores no
+  /// foreign key. The fallback is visible here rather than hidden: the row
+  /// shows the portion it would actually log, so a pin whose serving
+  /// vanished does not claim the old one.
+  String _pinnedPortionLabel(PinnedFood pin, Food food) {
+    final ServingOption? serving = EntryResolver.servingForEntry(
+      food,
+      pin.servingOptionId,
+    );
+    final double amount = pin.effectiveAmount;
+    if (serving == null) {
+      return '${writeAmount(amount)} ${amount == 1 ? 'serving' : 'servings'}';
+    }
+    return '${writeAmount(amount)} × ${serving.label}';
+  }
+
+  /// Unpins the food, with Undo, and without touching the food itself.
+  ///
+  /// The distinction N13 insists on, said out loud: this is personal and
+  /// reversible, and it is not the household act that sits one row away in
+  /// the food library.
+  Future<void> _unpin(PinnedFood pin, Food food) async {
+    final ProviderContainer container = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    await container.read(pinnedFoodRepositoryProvider).togglePin(pin.foodId);
+    container.invalidate(pinnedFoodsProvider);
+    if (!mounted) return;
+    setState(() => _unpinned[pin.foodId] = pin);
+  }
+
+  /// Puts back exactly the pin that was there, portion included.
+  ///
+  /// Restoring it at "1 serving" would be a different pin wearing the same
+  /// name — and the portion is the whole reason a pin saves anything.
+  Future<void> _repin(PinnedFood pin) async {
+    final ProviderContainer container = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    await container
+        .read(pinnedFoodRepositoryProvider)
+        .togglePin(
+          pin.foodId,
+          servingOptionId: pin.servingOptionId,
+          amount: pin.amount,
+        );
+    container.invalidate(pinnedFoodsProvider);
+    if (!mounted) return;
+    setState(() => _unpinned.remove(pin.foodId));
   }
 
   /// Logs a recent thing again in one tap, at the portion it was last logged
@@ -981,6 +1261,12 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       context,
       title: 'Add to which days?',
       actionLabel: 'Add to days',
+      // Meal prep keeps its own range — this week and the next, from the day
+      // on screen — and its multi-select. N21 is about copy day; taking
+      // today away from a batch that starts today would be a second change
+      // wearing the first one's name.
+      intent: DayPickerIntent.mealPrep,
+      note: 'Added as planned, not logged.',
     );
     if (days == null || days.isEmpty || !mounted) return;
 
@@ -1018,7 +1304,44 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     }
   }
 
-  /// Uses a food that was just saved from a wider search.
+  /// The three ways to make a food that is nowhere yet, from inside the meal
+  /// (spec §5.2, S01–S05).
+  ///
+  /// Until this, the only way a new food could enter from here was an
+  /// Open Food Facts or USDA search result. A food that is in neither — the
+  /// deli counter, the bulk bins, your own cooking, which is exactly what
+  /// §5.5 says manual entry exists for — could not be logged from a meal at
+  /// all. You left the meal, went to Foods, made it, came back, and searched
+  /// for it.
+  ///
+  /// Deliberately **not** carrying a `LoggingIntent`: this sheet stays in the
+  /// navigator beneath whatever the add-food sheet pushes, so `onSaved` brings
+  /// the food back here and the portion is chosen in the sheet that is already
+  /// open. Passing an intent as well would have the editor open a *second*
+  /// log sheet on top of this one — two portion steps for one meal. The intent
+  /// is the contract for callers that cannot stay; this one can.
+  Widget _addFoodFromHere(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      top: HearthSpacing.md,
+      bottom: HearthSpacing.lg,
+    ),
+    child: OutlinedButton.icon(
+      key: const Key('log-add-new-food'),
+      onPressed: _busy
+          ? null
+          : () => showAddFoodSheet(context, onSaved: _useSavedFood),
+      icon: const Icon(Icons.add),
+      label: const Text('Add a food that is not here'),
+      style: OutlinedButton.styleFrom(
+        // §6.3's kitchen target: this is reached mid-shop and mid-cook, with
+        // the phone in one hand.
+        minimumSize: const Size.fromHeight(HearthTouch.minTarget),
+      ),
+    ),
+  );
+
+  /// Uses a food that was just saved from a wider search, or the one
+  /// [_LogSheet.initialFoodId] opened this sheet on.
   ///
   /// Read back through the repository rather than picked out of
   /// [foodLibraryProvider]: the save has only just landed, and waiting for the
@@ -1078,12 +1401,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
 
   Future<void> _remove() async {
     setState(() => _busy = true);
+    // Held before the sheet closes: the messenger belongs to the screen
+    // underneath, and `context` here is about to be disposed.
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final MealPlanEntry removed = widget.existing!.entry;
+    final String label = widget.existing!.label;
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    // The container, not `ref`: the Undo runs after this sheet is gone, and
+    // `ref` is only safe while its element is mounted.
+    final ProviderContainer providers = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
     try {
-      await ref
-          .read(planRepositoryProvider)
-          .removeEntry(widget.existing!.entry.id);
+      await repository.removeEntry(removed.id);
       ref.invalidate(dayEntriesProvider);
       if (mounted) Navigator.of(context).pop();
+      // The same Undo a swipe offers (review N04). Three routes take a meal
+      // off a day — the swipe, the row's menu and this — and only one of
+      // them could be taken back. `restore` rather than `add`: a logged
+      // snapshot is already multiplied by the portion, and re-scaling it
+      // put two servings of a 100 kcal meal back as 400 (spec §4).
+      showUndoSnackBar(
+        messenger,
+        message: 'Removed $label.',
+        onUndo: () async {
+          await repository.restore(removed);
+          providers.invalidate(dayEntriesProvider);
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1122,9 +1468,11 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
-        initialChildSize: hasChoice ? 0.5 : 0.8,
-        minChildSize: 0.35,
-        maxChildSize: 0.95,
+        initialChildSize: hasChoice
+            ? _confirmOpeningSize(MediaQuery.sizeOf(context).height)
+            : 0.8,
+        minChildSize: _sheetMinSize,
+        maxChildSize: _sheetMaxSize,
         expand: false,
         builder: (BuildContext context, ScrollController controller) =>
             DecoratedBox(
@@ -1215,8 +1563,11 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ? _log(foods: foods, recipes: recipes, typedIn: typedIn)
               : _plan(foods: foods, recipes: recipes, typedIn: typedIn),
     child: Text(
+      // Was "Log as eaten · Breakfast · Today" — three parts, two dots,
+      // on the button that commits the thing (review N10).
       _defaultsToPlan
-          ? 'Log as eaten · ${widget.slot.label} · ${_when()}'
+          ? 'Log as eaten for '
+                '${widget.slot.label.toLowerCase()} ${_whenPhrase()}'
           : 'Plan only',
     ),
   );
@@ -1288,8 +1639,21 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         controller: controller,
         padding: const EdgeInsets.all(HearthSpacing.lg),
         children: <Widget>[
+          // Whose food this is, above its name (S29, S30). A restaurant is
+          // not part of what the thing is called, and a portion review that
+          // says "Nuggets" without saying whose is a number from nowhere.
+          if (_restaurantOf(foods, recipes) case final String restaurant)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HearthSpacing.xs),
+              child: IdentityLine(icon: Icons.storefront, name: restaurant),
+            ),
           Text(_label(foods, recipes), style: context.text.sectionHeader),
           const SizedBox(height: HearthSpacing.xs),
+          if (widget.savedOrder) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            const _SavedOrderNote(),
+            const SizedBox(height: HearthSpacing.sm),
+          ],
           // Where this is going, before what it costs. The sheet named the
           // food and its macros and never said which day or meal it was
           // about — fine on today, and the whole question on a day you have
@@ -1302,7 +1666,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
           // noticing no louder. Never colour alone — the words say which day
           // it is regardless (spec §6.3).
           Text(
-            '${widget.slot.label} · ${_when(daysFromToday)}',
+            '${widget.slot.label} ${_whenPhrase(daysFromToday)}',
             style: context.text.metadata.copyWith(
               color: daysFromToday < 0 ? colors.accent : colors.textMuted,
             ),
@@ -1423,6 +1787,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ),
             const SizedBox(height: HearthSpacing.sm),
           ],
+          // Why a package unit is not among the choices (S32).
+          //
+          // An option that is simply absent says nothing, and somebody who
+          // entered "10 oz" on the food reads its absence as the app having
+          // lost it. It did not: the conversion was never confirmed, and
+          // §5.5 is deliberate that a serving alone is enough to log with.
+          if (!alreadyLogged && (food?.awaitsPackageReview ?? false)) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 16,
+                  color: colors.textMuted,
+                ),
+                const SizedBox(width: HearthSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Package and weight portions need reviewed package '
+                    'details.',
+                    style: context.text.metadata.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: HearthSpacing.sm),
+          ],
           // Which unit the portion is entered in, before how many of it.
           if (units.length > 1) ...<Widget>[
             _PortionUnitPicker(
@@ -1463,24 +1856,23 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               },
             ),
             const SizedBox(height: HearthSpacing.md),
-          ] else if (standard case final ServingOption only)
-            // One serving still needs saying. "1" on its own could be a
-            // slice, a loaf or 100 g (§8.2 asks for a labelled amount).
-            Padding(
-              padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-              child: Text(
-                'Serving: ${only.label}',
-                style: context.text.metadata.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
+          ],
+          // The "Serving: 170 g pot" line that used to sit here is gone
+          // (review N11). It existed because "1" on its own could be a
+          // slice, a loaf or 100 g — and the stepper now carries the unit
+          // beside the number, which answers that in the place the eye is
+          // already looking rather than above the field. Two readouts of
+          // one fact is one too many on the screen that has to be fast.
           _PortionStepper(
             key: _portionField,
             servings: count,
             step: unit?.step ?? 0.25,
             basisId: unit?.id,
             format: unit == null ? writeAmount : unit.format,
+            // The unit's own words beside the number (review N11). A raw
+            // unit says "g"; a serving says what the serving is called, so
+            // "1" and "170 g pot" read as one amount.
+            unitLabel: unit?.label ?? standard?.label,
             onChanged: (double value) => setState(() {
               // Typing or stepping *is* the basis — the one place the unit
               // behind the macros is allowed to change.
@@ -1497,6 +1889,41 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                     );
             }),
           ),
+          // Weighing the pot, for a recipe (review N12).
+          //
+          // Only for a recipe, and only for a meal not already logged: a
+          // frozen log answers from its snapshot, and offering to re-derive
+          // its portion from a pot weighed today is exactly what §4 forbids.
+          if (selectedRecipe != null && !alreadyLogged) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            _BatchWeightField(
+              recipe: selectedRecipe,
+              showing: _weighingBatch,
+              batchGrams: _batchGrams,
+              eatenGrams: _eatenGrams,
+              onShowingChanged: (bool showing) => setState(() {
+                _weighingBatch = showing;
+                if (!showing) {
+                  // Closing it drops the weights rather than keeping them
+                  // invisibly: a hidden basis still deciding the portion is
+                  // the kind of thing nobody can debug from the kitchen.
+                  _batchGrams = null;
+                  _eatenGrams = null;
+                }
+              }),
+              onChanged: (double? batchGrams, double? eatenGrams) =>
+                  setState(() {
+                    _batchGrams = batchGrams;
+                    _eatenGrams = eatenGrams;
+                    final CookedBatch? weighed = _weighedBatch(selectedRecipe);
+                    // The portion follows the pot while the pot is valid.
+                    // Incomplete or impossible numbers leave the servings
+                    // alone rather than resetting them to something nobody
+                    // typed.
+                    if (weighed != null) _servings = weighed.servings;
+                  }),
+            ),
+          ],
           // What an amount in grams actually comes to, before it is
           // committed. The stored number is a count of the default serving
           // whatever typed it, so this is the one line that says so.
@@ -1507,6 +1934,19 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               serving: standard,
             ),
           const SizedBox(height: HearthSpacing.lg),
+          // What this logging *is*, for a menu item picked off a restaurant
+          // screen (S29). The route that used to reach a restaurant meal
+          // built a recipe for it, so saying that this one does not is the
+          // difference between the two (review F15).
+          if (!_isExisting &&
+              _restaurantOf(foods, recipes) != null &&
+              _foodFor(foods) != null) ...<Widget>[
+            Text(
+              'Logs the menu item directly. No recipe will be created.',
+              style: context.text.metadata.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: HearthSpacing.md),
+          ],
           if (!_isExisting) ...<Widget>[
             Align(
               alignment: Alignment.centerLeft,
@@ -1526,6 +1966,23 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ),
             ),
             const SizedBox(height: HearthSpacing.sm),
+            // Here rather than in the food library, because this is where the
+            // portion has just been settled and N13 asks for the pin and its
+            // portion together: pinning from a list would pin the food and
+            // leave the amount to type every time, which is the thing it
+            // exists to save.
+            //
+            // Foods only. A pin is a food, and a favourite is the recipe
+            // equivalent that already exists.
+            if (food != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _PinAction(
+                  food: food,
+                  portion: _pinnablePortion(foods),
+                  enabled: !_busy,
+                ),
+              ),
           ],
           // Wrapped rather than a Row: three labels side by side stop
           // fitting long before the text is at its largest, and a button
@@ -1634,6 +2091,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               )
               .toList(growable: false)
         : const <RecentLog>[];
+    // Paired with the food here rather than in the row, so a pin naming a
+    // food that has been deleted simply does not appear — the same filter
+    // the recents above apply, for the same reason: a row that cannot be
+    // logged is worse than no row.
+    //
+    // Only when the sheet is showing its own list. Scoped to foods when the
+    // picker is scoped to recipes there is nothing to show, and a pin is
+    // always a food.
+    final List<(PinnedFood, Food)> pins =
+        needle.isEmpty && !_favoritesOnly && _scope != PlanRefType.recipe
+        ? <(PinnedFood, Food)>[
+            for (final PinnedFood pin
+                in ref.watch(pinnedFoodsProvider).value ?? const <PinnedFood>[])
+              if (eatableFoods(foods.values)
+                      .where((Food f) => f.id == pin.foodId)
+                      .firstOrNull
+                  case final Food food)
+                (pin, food),
+          ]
+        : const <(PinnedFood, Food)>[];
+    // Paired with their foods the same way, and only while the sheet is
+    // showing its own list — an undo row is only useful where the pin was.
+    final List<(PinnedFood, Food)> undone =
+        needle.isEmpty && !_favoritesOnly && _scope != PlanRefType.recipe
+        ? <(PinnedFood, Food)>[
+            for (final PinnedFood removed in _unpinned.values)
+              if (foods[removed.foodId] case final Food food) (removed, food),
+          ]
+        : const <(PinnedFood, Food)>[];
     final Set<String> favorites =
         ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{};
     // All of them when the sheet is showing favorites, because that is
@@ -1663,10 +2149,15 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         _favoritesOnly || _scope == PlanRefType.recipe
         ? const <Food>[]
         : eatableFoods(foods.values)
-              .where(
-                (Food f) =>
-                    needle.isEmpty || f.name.toLowerCase().contains(needle),
-              )
+              // The library's own predicate, not a second one (review F07).
+              // This was `f.name.toLowerCase().contains(needle)`: no brand,
+              // no word-by-word matching, one direction only. A restaurant
+              // row was findable here by its item name alone — a Chipotle
+              // bowl could not be found by typing "chipotle" — and a food
+              // saved as "Potato, sweet, raw" was invisible to "sweet
+              // potato", on the screen where a miss costs you retyping the
+              // food by hand.
+              .where((Food f) => FoodSearch.answers(f, _search.text))
               .toList(growable: false);
     // Favorites say their own emptiness in their own words, so the
     // library's "nothing matches" must not say it again underneath.
@@ -1707,9 +2198,22 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                 : context.text.screenTitle,
           ),
           const SizedBox(height: HearthSpacing.xs),
+          // "Today · Monday 8 December" loses the dot, and stays one line.
+          //
+          // The two-line version — relative day over its date — is better
+          // hierarchy and cost the layout: an extra line in this header
+          // pushed the food picker off a 320x568 phone, which is precisely
+          // what `log_sheet_action_visible_test` exists to catch. Logging
+          // speed beats tidiness when they compete.
+          //
+          // So one line, and an apposition rather than a chain: "Today" and
+          // the date are the same fact said twice, which is what a comma is
+          // for. The rule N10 is after is about chains of unlike facts —
+          // meal, status, portion, warning — not about a date restating
+          // itself.
           Text(
             _daysFromToday.abs() <= 1
-                ? '${_when()} · ${longDate(widget.date)}'
+                ? '${_when()}, ${longDate(widget.date)}'
                 : longDate(widget.date),
             style: context.text.body.copyWith(color: colors.textMuted),
           ),
@@ -1779,6 +2283,42 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                 onTap: () => setState(() => _recipe = recipe),
               ),
           ] else if (needle.isEmpty) ...<Widget>[
+            // Above the recents, deliberately. The whole point of N13 is a
+            // food that stays reachable *after* it drops out of recents, so
+            // putting it below them would hide it behind the thing it exists
+            // to outlast.
+            // The section stays while an undo row is showing, even if that
+            // row was the only pin: the way back must not disappear with the
+            // thing it undoes.
+            if (pins.isNotEmpty || undone.isNotEmpty) ...<Widget>[
+              const _SheetSection(title: 'Pinned'),
+              // At the top, where the eye already is after a tap, rather
+              // than at the index the pin used to hold — which the list no
+              // longer has.
+              for (final (PinnedFood removed, Food food) in undone)
+                _UnpinnedRow(
+                  name: food.name,
+                  onUndo: _busy ? null : () => _repin(removed),
+                ),
+              for (final (PinnedFood pin, Food food) in pins)
+                _PinnedRow(
+                  name: food.name,
+                  portion: _pinnedPortionLabel(pin, food),
+                  planning: _defaultsToPlan,
+                  onTap: _busy
+                      ? null
+                      : () => _logAgain(
+                          _asRecent(pin, food),
+                          foods: foods,
+                          recipes: recipes,
+                        ),
+                  onReview: _busy
+                      ? null
+                      : () =>
+                            _reviewRecent(_asRecent(pin, food), foods, recipes),
+                  onUnpin: _busy ? null : () => _unpin(pin, food),
+                ),
+            ],
             _SheetSection(
               title: _allRecents
                   ? 'Recent meals'
@@ -1878,6 +2418,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
             ),
           if (_scope != PlanRefType.recipe)
             ExternalFoodResults(query: _search.text, onSaved: _useSavedFood),
+          if (_scope != PlanRefType.recipe) _addFoodFromHere(context),
         ],
       ),
     );
@@ -1990,6 +2531,7 @@ class _PortionStepper extends StatefulWidget {
     this.step = 0.25,
     this.basisId,
     this.format = writeAmount,
+    this.unitLabel,
   });
 
   /// How much is being logged, counted in whatever unit [basisId] names.
@@ -2009,6 +2551,18 @@ class _PortionStepper extends StatefulWidget {
   /// fractions — a third of a batch reads "1/3" — and a weight does not:
   /// 125.5 g wrote itself "125 1/2" until this was a choice.
   final String Function(double) format;
+
+  /// What the number counts, in the unit's own words (review N11).
+  ///
+  /// Beside the field rather than only on a chip above it. A field labelled
+  /// "Portion" holding "1", with "170 g" sitting somewhere else, asks the
+  /// reader to work out that the one means one of those — which is the whole
+  /// of N11's complaint. "1 pot (170 g)" and "125 g" each read as one
+  /// amount, because the number and its unit are in the same phrase.
+  ///
+  /// Null falls back to the generic word, which is still right when nothing
+  /// has named the unit yet.
+  final String? unitLabel;
 
   @override
   State<_PortionStepper> createState() => _PortionStepperState();
@@ -2096,14 +2650,25 @@ class _PortionStepperState extends State<_PortionStepper> {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
+    // "Amount", not "Portion" (review N11). The number is an amount of
+    // something, and the something is now beside it — "Portion" named the
+    // concept while leaving the reader to supply the unit.
+    final Widget label = Text(
+      'Amount',
+      style: context.text.metadata.copyWith(color: colors.textSecondary),
+    );
 
-    return Row(
+    // The word and the stepper stop sharing a line before the largest text
+    // sizes. "Portion", two kitchen-sized buttons and a 76pt field came to
+    // 9.6 logical pixels more than a small phone has at 3×, and a `Spacer`
+    // cannot give back room that was never there. Same answer, and the same
+    // threshold, as the quantity stepper on the shopping sheet: put the
+    // label above rather than squeeze or shrink anything.
+    final bool stacks = MediaQuery.textScalerOf(context).scale(14) > 21;
+
+    final Row stepper = Row(
       children: <Widget>[
-        Text(
-          'Portion',
-          style: context.text.metadata.copyWith(color: colors.textSecondary),
-        ),
-        const Spacer(),
+        if (!stacks) ...<Widget>[label, const Spacer()],
         IconButton(
           onPressed: widget.servings <= widget.step
               ? null
@@ -2117,7 +2682,7 @@ class _PortionStepperState extends State<_PortionStepper> {
             controller: _field,
             focusNode: _focus,
             textAlign: TextAlign.center,
-            style: context.text.ingredient.copyWith(fontSize: 20),
+            style: context.text.ingredient.copyWith(fontSize: 18),
             // The full keyboard, filtered — no numeric pad on iOS carries
             // both "." and "/", and a portion is written both ways. Same
             // reasoning as the serving-size field in the food editor.
@@ -2150,12 +2715,32 @@ class _PortionStepperState extends State<_PortionStepper> {
             ),
           ),
         ),
+        // Immediately right of the field, inside the same row, so the two
+        // are read as one phrase rather than as a number and a note about it.
+        if (widget.unitLabel case final String unit) ...<Widget>[
+          const SizedBox(width: HearthSpacing.xs),
+          // Flexible rather than fixed: "170 g pot" fits, and a long serving
+          // label at three times the text would otherwise push the plus
+          // button off a small phone.
+          Flexible(
+            child: Text(
+              unit,
+              style: context.text.body.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
         IconButton(
           onPressed: () => _step(widget.step),
           tooltip: 'Larger portion',
           icon: const Icon(Icons.add_circle_outline),
         ),
       ],
+    );
+
+    if (!stacks) return stepper;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[label, stepper],
     );
   }
 }
@@ -2476,6 +3061,506 @@ class _RecentRow extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Weighing the pot, instead of working out a fraction of it (review N12).
+///
+/// A cook who has 320 g of chilli on a plate should not have to divide it by
+/// a 1,600 g batch in their head before they can log it. Two weights go in,
+/// the share comes out.
+///
+/// **The batch weight is the person's.** Nothing here offers to add up the
+/// raw ingredients: water leaves a braise and enters a risotto, and a derived
+/// yield would be a confident wrong answer about a number that decides the
+/// whole portion.
+///
+/// Behind a disclosure, because servings stay the default (N12) and two
+/// weight fields in front of every recipe log would be two fields to skip.
+class _BatchWeightField extends StatefulWidget {
+  const _BatchWeightField({
+    required this.recipe,
+    required this.showing,
+    required this.batchGrams,
+    required this.eatenGrams,
+    required this.onShowingChanged,
+    required this.onChanged,
+  });
+
+  final Recipe recipe;
+  final bool showing;
+  final double? batchGrams;
+  final double? eatenGrams;
+  final ValueChanged<bool> onShowingChanged;
+  final void Function(double? batchGrams, double? eatenGrams) onChanged;
+
+  @override
+  State<_BatchWeightField> createState() => _BatchWeightFieldState();
+}
+
+class _BatchWeightFieldState extends State<_BatchWeightField> {
+  final TextEditingController _batch = TextEditingController();
+  final TextEditingController _eaten = TextEditingController();
+
+  @override
+  void dispose() {
+    _batch.dispose();
+    _eaten.dispose();
+    super.dispose();
+  }
+
+  /// A typed weight, or null if it is not one.
+  ///
+  /// `double.tryParse` returns a double for 'NaN' and 'Infinity', so those
+  /// are excluded here rather than trusted downstream — the hole the macro
+  /// target validator had.
+  static double? _weight(String raw) {
+    final double? value = double.tryParse(raw.trim());
+    if (value == null || !value.isFinite || value <= 0) return null;
+    return value;
+  }
+
+  void _report() =>
+      widget.onChanged(_weight(_batch.text), _weight(_eaten.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final HearthTextStyles text = context.text;
+    if (!widget.showing) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => widget.onShowingChanged(true),
+          icon: const Icon(Icons.scale_outlined, size: 18),
+          label: const Text('I weighed the batch'),
+        ),
+      );
+    }
+
+    final double? batch = widget.batchGrams;
+    final double? eaten = widget.eatenGrams;
+    final CookedBatch? weighed = batch == null || eaten == null
+        ? null
+        : CookedBatch.tryFrom(
+            batchGrams: batch,
+            eatenGrams: eaten,
+            batchServings: widget.recipe.servings,
+          );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      ),
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // The heading and the way back out stop sharing a line before the
+          // largest text sizes: "Use servings" is a TextButton, so its own
+          // padding and minimum width are laid out before the heading gets
+          // anything, and at three times the text it came to 3.7 logical
+          // pixels more than a 320-point phone has. Same threshold and the
+          // same answer as the portion stepper below.
+          if (MediaQuery.textScalerOf(context).scale(14) > 21) ...<Widget>[
+            Text('Weighed batch', style: text.listTitle),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => widget.onShowingChanged(false),
+                child: const Text(
+                  'Use servings',
+                  semanticsLabel: 'Use servings instead of weight',
+                ),
+              ),
+            ),
+          ] else
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('Weighed batch', style: text.listTitle)),
+                TextButton(
+                  onPressed: () => widget.onShowingChanged(false),
+                  child: const Text(
+                    'Use servings',
+                    semanticsLabel: 'Use servings instead of weight',
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: HearthSpacing.xs),
+          Text(
+            // Says whose number it is, because the answer decides the whole
+            // portion and the app has no way to check it.
+            'Your measurements. Nothing is added up from the ingredients — '
+            'cooking changes what a batch weighs.',
+            style: text.metadata.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          // Stacked rather than side by side: two number fields on one line
+          // stop fitting on a 320-point phone well before the text is at its
+          // largest, and the labels are the part that would be cut.
+          _WeightField(
+            label: 'Finished batch weight',
+            hint: 'grams',
+            controller: _batch,
+            onChanged: (_) => _report(),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          _WeightField(
+            label: 'How much you ate',
+            hint: 'grams',
+            controller: _eaten,
+            onChanged: (_) => _report(),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          if (weighed != null)
+            // Labelled context rather than a chain (N10): what the two
+            // numbers come to, in the unit the plan actually stores.
+            FactPairRow(
+              pairs: <FactPair>[
+                FactPair(
+                  label: 'Share of the batch',
+                  value: '${(weighed.fractionOfBatch * 100).round()}%',
+                ),
+                FactPair(
+                  label: 'Counts as',
+                  value: writeAmount(weighed.servings),
+                ),
+              ],
+            )
+          else if (batch != null || eaten != null)
+            Text(
+              // Says which half is missing. "Enter both weights" leaves
+              // somebody checking the one they already filled in.
+              batch == null
+                  ? 'Add the finished batch weight to work out the share.'
+                  : 'Add how much you ate to work out the share.',
+              style: text.body.copyWith(color: colors.textSecondary),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One labelled weight field, at a real touch height.
+class _WeightField extends StatelessWidget {
+  const _WeightField({
+    required this.label,
+    required this.hint,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    onChanged: onChanged,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      // The unit beside the number rather than only in the hint, which
+      // disappears the moment anything is typed.
+      suffixText: 'g',
+      border: const OutlineInputBorder(),
+      constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+    ),
+  );
+}
+
+/// Where a pin was, saying it is gone and offering it back (review N13).
+///
+/// In place of a snackbar, which this sheet cannot deliver — see
+/// `_LogSheetState._unpinned` for what happened when it tried.
+class _UnpinnedRow extends StatelessWidget {
+  const _UnpinnedRow({required this.name, required this.onUndo});
+
+  final String name;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              '$name unpinned. The food is still in your library.',
+              style: context.text.body.copyWith(color: colors.textMuted),
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.md),
+          Tooltip(
+            message: 'Pin $name again',
+            child: TextButton(
+              onPressed: onUndo,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, HearthTouch.minTarget),
+              ),
+              child: Text('Undo', semanticsLabel: 'Pin $name again'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pins the food on screen, at the portion on screen (review N13).
+///
+/// Its own widget because it has to *read* whether the food is already
+/// pinned, and the sheet around it is rebuilt on every keystroke in the
+/// portion field. Watching the pin list from here keeps that read out of the
+/// sheet's hot path.
+///
+/// Says which it will do before it does it. "Pin" and "Pinned" as a toggle
+/// label would leave somebody reading the current state as the action, which
+/// on the second tap is the opposite of what they meant.
+class _PinAction extends ConsumerWidget {
+  const _PinAction({
+    required this.food,
+    required this.portion,
+    required this.enabled,
+  });
+
+  final Food food;
+  final ({String? servingOptionId, double amount}) portion;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<PinnedFood> pins =
+        ref.watch(pinnedFoodsProvider).value ?? const <PinnedFood>[];
+    final bool pinned = pins.any((PinnedFood p) => p.foodId == food.id);
+    return TextButton.icon(
+      onPressed: !enabled
+          ? null
+          : () async {
+              await ref
+                  .read(pinnedFoodRepositoryProvider)
+                  .togglePin(
+                    food.id,
+                    servingOptionId: portion.servingOptionId,
+                    amount: portion.amount,
+                  );
+              ref.invalidate(pinnedFoodsProvider);
+            },
+      icon: Icon(
+        pinned ? Icons.push_pin : Icons.push_pin_outlined,
+        size: 18,
+        // Never colour alone (non-negotiable 6): the filled-versus-outline
+        // icon and the label both carry the state.
+        semanticLabel: pinned ? 'Pinned' : 'Not pinned',
+      ),
+      label: Text(
+        pinned
+            // Past tense and future place. "Pinned" alone names the state and
+            // leaves somebody hunting for what changed, and a snackbar cannot
+            // say it from in here: a modal sheet draws over it.
+            ? 'Pinned to the top of this sheet. Unpin'
+            : 'Pin for one-tap logging',
+      ),
+    );
+  }
+}
+
+/// A food kept to hand, at the portion it is always logged at (review N13).
+///
+/// Shaped like [_RecentRow] on purpose — same one-tap action, same Edit
+/// portion — because N13 asks for a frequent food to be as convenient as a
+/// favourite recipe, and a different shape for the same act would be a second
+/// thing to learn.
+///
+/// One fact under the title, not two. [_RecentRow] says "1 serving · same as
+/// last time" because a recent needs to explain *why* that portion; the
+/// section heading above this one has already said "Pinned", so the second
+/// half would be the heading repeated. N10's rule is labelled context over
+/// chains, and the shortest way to honour it here was to drop the redundant
+/// half rather than find a nicer separator for it.
+class _PinnedRow extends StatelessWidget {
+  const _PinnedRow({
+    required this.name,
+    required this.portion,
+    required this.planning,
+    required this.onTap,
+    required this.onReview,
+    required this.onUnpin,
+  });
+
+  final String name;
+  final String portion;
+  final bool planning;
+  final VoidCallback? onTap;
+  final VoidCallback? onReview;
+  final VoidCallback? onUnpin;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final HearthTextStyles text = context.text;
+    final String action = planning ? 'Plan' : 'Log';
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(name, style: text.listTitle),
+                const SizedBox(height: HearthSpacing.xxs),
+                Text(
+                  portion,
+                  style: text.body.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: HearthSpacing.xxs),
+                Row(
+                  children: <Widget>[
+                    // Named with the food, like every other control here:
+                    // three rows of "Edit portion" say which portion only by
+                    // where they sit.
+                    _PinnedRowLink(
+                      label: 'Edit portion',
+                      spoken: 'Edit $name portion',
+                      onTap: onReview,
+                    ),
+                    const SizedBox(width: HearthSpacing.md),
+                    _PinnedRowLink(
+                      label: 'Unpin',
+                      // Says what it stops rather than what it removes: a pin
+                      // is not the food, and "Remove" on a food row is one
+                      // keystroke from a far worse act.
+                      spoken: 'Unpin $name, keeping the food',
+                      onTap: onUnpin,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.md),
+          Padding(
+            padding: const EdgeInsets.only(top: HearthSpacing.xs),
+            child: Tooltip(
+              message: '$action $name',
+              child: FilledButton(
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, HearthTouch.androidTarget),
+                ),
+                child: Text(action, semanticsLabel: '$action $name, $portion'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of [_PinnedRow]'s two inline actions, at a real touch height.
+class _PinnedRowLink extends StatelessWidget {
+  const _PinnedRowLink({
+    required this.label,
+    required this.spoken,
+    required this.onTap,
+  });
+
+  final String label;
+  final String spoken;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Tooltip(
+      message: spoken,
+      child: Semantics(
+        button: true,
+        label: spoken,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          excludeFromSemantics: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: context.text.body.copyWith(
+                  color: colors.accent,
+                  decoration: TextDecoration.underline,
+                  decorationColor: colors.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a just-saved restaurant order says above its portion (S30).
+///
+/// Saving the reusable order and logging a portion of it are two acts, and
+/// the sheet that does the second has to say the first already happened —
+/// otherwise cancelling here reads as throwing the order away.
+class _SavedOrderNote extends StatelessWidget {
+  const _SavedOrderNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      ),
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              // An icon as well as the words, never colour alone (§6.3).
+              ExcludeSemantics(
+                child: Icon(Icons.check, size: 18, color: colors.accent),
+              ),
+              const SizedBox(width: HearthSpacing.xs),
+              Flexible(child: Text('Order saved', style: context.text.label)),
+            ],
+          ),
+          const SizedBox(height: HearthSpacing.xs),
+          Text('Review how much you ate.', style: context.text.body),
+          const SizedBox(height: HearthSpacing.xs),
+          Text(
+            'Leaving now keeps your saved order and adds nothing to this '
+            'meal.',
+            style: context.text.metadata.copyWith(color: colors.textMuted),
           ),
         ],
       ),

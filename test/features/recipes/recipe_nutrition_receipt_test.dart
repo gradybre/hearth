@@ -88,6 +88,7 @@ Future<HearthDatabase> openReceiptRecipe(
   final Recipe chosen = recipe ?? beansRecipe();
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     recipes: <Recipe>[chosen],
     foods: foods ?? <Food>[beansFood()],
     size: size,
@@ -96,6 +97,15 @@ Future<HearthDatabase> openReceiptRecipe(
     viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
   );
   await pumpFrames(tester);
+  // A restaurant order is in the library's other half (S22). Asked of the
+  // recipe, not of the screen: at three times the text an absent title
+  // means "below the fold" at least as often as "in the other half".
+  if (chosen.kind == RecipeKind.eatenOut) {
+    await pressReceiptTarget(
+      tester,
+      find.byKey(const Key('recipe-scope-Restaurant orders')),
+    );
+  }
   await pressReceiptTarget(tester, find.text(chosen.title));
   // The reader ends on a closed "Nutrition per serving" now, which is
   // what board B draws. Every test in this file is about what is behind
@@ -243,7 +253,7 @@ void main() {
       await pressReceiptTarget(tester, find.byKey(_openKey));
       await reachReceiptTarget(tester, ingredient(0));
       expect(
-        inIngredient(0, 'Serving basis: one portion (100 g) · 200 kcal'),
+        inIngredient(0, 'Serving basis: one portion (100 g)'),
         findsOneWidget,
       );
     },
@@ -283,7 +293,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      inIngredient(0, 'Serving basis: one portion (100 g) · 200 kcal'),
+      inIngredient(0, 'Serving basis: one portion (100 g)'),
       findsOneWidget,
     );
     expect(inIngredient(0, '2 kcal'), findsOneWidget);
@@ -306,9 +316,9 @@ void main() {
       inIngredient(0, 'Matched food: Cannellini beans'),
     );
     expect(inIngredient(0, 'As written: 2 cans'), findsOneWidget);
-    expect(inIngredient(0, 'Serving basis: 1 can · 400 kcal'), findsOneWidget);
+    expect(inIngredient(0, 'Serving basis: 1 can'), findsOneWidget);
     expect(inIngredient(0, 'Calculation amount: 2 × 1 can'), findsOneWidget);
-    expect(inIngredient(0, 'Included · Per serving'), findsOneWidget);
+    expect(inIngredient(0, 'Included, per serving'), findsOneWidget);
     expect(inIngredient(0, '200 kcal'), findsOneWidget);
     expect(inIngredient(0, 'Fiber: 0 g'), findsOneWidget);
     expect(inIngredient(0, 'Sodium: not stated'), findsOneWidget);
@@ -339,17 +349,18 @@ void main() {
       await pressReceiptTarget(tester, find.text('2×'));
       await pressReceiptTarget(tester, find.text('Whole dish'));
       await pressReceiptTarget(tester, find.byKey(_openKey));
-      expect(find.text('Displayed yield: 8 servings.'), findsOneWidget);
+      expect(find.text('8 servings'), findsOneWidget);
+      // The scaling sentence moved into "How this was worked out" with the
+      // rest of the calculation's vocabulary (review N14). It is still
+      // exact, and still says Per serving is unchanged.
+      await pressReceiptTarget(tester, find.text('How this was worked out'));
       expect(
         find.textContaining(
           'Whole dish is scaled to 8 servings; Per serving is unchanged.',
         ),
         findsOneWidget,
       );
-      await reachReceiptTarget(
-        tester,
-        inIngredient(0, 'Included · Whole dish'),
-      );
+      await reachReceiptTarget(tester, inIngredient(0, 'Included, whole dish'));
       expect(inIngredient(0, 'As written: 2 cans'), findsOneWidget);
       expect(inIngredient(0, 'Displayed amount: 4 cans'), findsOneWidget);
       expect(inIngredient(0, 'Calculation amount: 4 × 1 can'), findsOneWidget);
@@ -358,14 +369,52 @@ void main() {
       await pressReceiptTarget(tester, find.text('Per serving'));
       await pressReceiptTarget(tester, find.byKey(_openKey));
       await reachReceiptTarget(tester, inIngredient(0, '200 kcal'));
-      expect(inIngredient(0, 'Included · Per serving'), findsOneWidget);
-      await reachReceiptTarget(
-        tester,
-        find.text('Displayed yield: 8 servings.'),
-      );
-      expect(find.text('Displayed yield: 8 servings.'), findsOneWidget);
+      expect(inIngredient(0, 'Included, per serving'), findsOneWidget);
+      await reachReceiptTarget(tester, find.text('8 servings'));
+      expect(find.text('8 servings'), findsOneWidget);
     },
   );
+
+  testWidgets('the coverage line is there whether or not anything is missing', (
+    WidgetTester tester,
+  ) async {
+    // It used to appear only when something was missing, which meant a
+    // recipe whose every ingredient was counted and a recipe nobody had
+    // ever checked looked exactly alike (S15). The count is a fact about
+    // the figure above it, not a warning.
+    await openReceiptRecipe(tester);
+
+    expect(find.byKey(_coverageKey), findsOneWidget);
+    expect(find.textContaining('ingredients counted'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(_coverageKey),
+        matching: find.byIcon(Icons.error_outline),
+      ),
+      findsNothing,
+      reason: 'nothing is missing, so nothing is flagged',
+    );
+  });
+
+  testWidgets('and when something is, it says so in words and in an icon', (
+    WidgetTester tester,
+  ) async {
+    // Never colour alone (§6.3).
+    await openReceiptRecipe(tester, recipe: beansRecipe(partial: true));
+
+    expect(
+      find.descendant(
+        of: find.byKey(_coverageKey),
+        matching: find.byIcon(Icons.error_outline),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Known totals stay visible'),
+      findsOneWidget,
+      reason: 'an incomplete figure is still a figure worth reading',
+    );
+  });
 
   testWidgets(
     'coverage opens the same receipt and separates missing from optional',
@@ -374,7 +423,7 @@ void main() {
       await pressReceiptTarget(tester, find.byKey(_coverageKey));
       expect(find.byType(RecipeNutritionReceiptScreen), findsOneWidget);
       expect(
-        find.text('Known contributions · 1 of 2 ingredients counted'),
+        find.text('Known contributions, from 1 of 2 ingredients'),
         findsOneWidget,
       );
       await reachReceiptTarget(tester, ingredient(1));
@@ -529,10 +578,7 @@ void main() {
     await pressReceiptTarget(tester, find.byKey(_openKey));
     expect(find.text('600 kcal'), findsOneWidget);
     await reachReceiptTarget(tester, ingredient(1));
-    expect(
-      inIngredient(1, 'Included adjustment · Per serving'),
-      findsOneWidget,
-    );
+    expect(inIngredient(1, 'Included adjustment, per serving'), findsOneWidget);
     expect(inIngredient(1, '−200 kcal'), findsOneWidget);
     expect(inIngredient(1, 'Calculation amount: −0.5 × 1 can'), findsOneWidget);
   });
@@ -555,7 +601,7 @@ void main() {
       await pressReceiptTarget(tester, find.text('Whole dish'));
       await pressReceiptTarget(tester, find.byKey(_openKey));
       expect(find.text('Current editor preview'), findsOneWidget);
-      expect(find.text('Displayed yield: 8 servings.'), findsOneWidget);
+      expect(find.text('8 servings'), findsOneWidget);
       await reachReceiptTarget(tester, ingredient(0));
       expect(inIngredient(0, '800 kcal'), findsOneWidget);
       await pressReceiptTarget(tester, find.byKey(_backKey));
@@ -733,6 +779,88 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await pumpFrames(tester, frames: 12);
     expect(find.byType(RecipeDetailScreen), findsOneWidget);
+  });
+
+  group('review N14 — the summary leads, the vocabulary folds', () {
+    testWidgets('the basis and the yield are labelled facts, up front', (
+      WidgetTester tester,
+    ) async {
+      await openReceiptRecipe(tester, recipe: beansRecipe());
+      await pressReceiptTarget(tester, find.byKey(_openKey));
+
+      await reachReceiptTarget(tester, find.text('Basis'));
+      expect(find.text('Basis'), findsOneWidget);
+      expect(find.text('Per serving'), findsWidgets);
+      expect(find.text('Recipe yield'), findsOneWidget);
+    });
+
+    testWidgets('what needs matching is a count, with a way to fix it', (
+      WidgetTester tester,
+    ) async {
+      await openReceiptRecipe(tester, recipe: beansRecipe(partial: true));
+      await pressReceiptTarget(tester, find.byKey(_openKey));
+
+      final Finder action = find.byKey(
+        const ValueKey<String>('receipt-review-missing'),
+      );
+      await reachReceiptTarget(tester, action);
+      expect(action, findsOneWidget);
+      final Finder label = find.text('1 ingredient needs matching');
+      expect(label, findsOneWidget);
+      expect(
+        tester.widget<Text>(label).semanticsLabel,
+        startsWith('Review missing information'),
+        reason: "The review's own words go to a screen reader.",
+      );
+    });
+
+    testWidgets('nothing missing means no fix to offer', (
+      WidgetTester tester,
+    ) async {
+      await openReceiptRecipe(tester, recipe: beansRecipe());
+      await pressReceiptTarget(tester, find.byKey(_openKey));
+
+      expect(
+        find.byKey(const ValueKey<String>('receipt-review-missing')),
+        findsNothing,
+        reason: 'An action that cannot help is noise on a summary.',
+      );
+    });
+
+    testWidgets('the calculation vocabulary is folded away, not dropped', (
+      WidgetTester tester,
+    ) async {
+      await openReceiptRecipe(tester, recipe: beansRecipe());
+      await pressReceiptTarget(tester, find.byKey(_openKey));
+
+      final Finder multipliers = find.textContaining(
+        'Ingredient amounts and serving multipliers',
+      );
+      expect(
+        multipliers,
+        findsNothing,
+        reason: 'Four paragraphs above the number is what N14 objected to.',
+      );
+
+      await pressReceiptTarget(tester, find.text('How this was worked out'));
+      await reachReceiptTarget(tester, multipliers);
+      expect(multipliers, findsOneWidget);
+    });
+
+    testWidgets('and no centred dot survives on the screen', (
+      WidgetTester tester,
+    ) async {
+      await openReceiptRecipe(tester, recipe: beansRecipe(partial: true));
+      await pressReceiptTarget(tester, find.byKey(_openKey));
+
+      for (final Text text in tester.widgetList<Text>(find.byType(Text))) {
+        expect(
+          text.data ?? '',
+          isNot(contains(' · ')),
+          reason: 'The brief rules out centred-dot separators.',
+        );
+      }
+    });
   });
 }
 

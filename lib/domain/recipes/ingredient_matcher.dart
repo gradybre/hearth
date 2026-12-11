@@ -8,15 +8,22 @@ import '../text/text_normaliser.dart';
 /// Where a suggested food came from, so the UI can say why (spec §5.3).
 enum MatchOrigin {
   /// A food the household marked as one of the things it actually buys, whose
-  /// name says the same thing the line does. Trusted outright, and ranked
-  /// above a remembered match: marking a default is a deliberate act, while a
-  /// remembered match is recorded automatically every time anybody picks
-  /// anything. When the two disagree the deliberate one is the newer, broader
-  /// statement of what this household eats.
+  /// name says the same thing the line does. Trusted outright.
+  ///
+  /// Ranked *below* [remembered], and the reason changed. This used to lead,
+  /// on the argument that marking a default is deliberate while a remembered
+  /// match is recorded automatically every time anybody picks anything. The
+  /// second half of that stopped being true when remembering became an
+  /// unchecked opt-in: a remembered row now means somebody ticked a box
+  /// saying it would be shared with the household. Both are deliberate, so
+  /// the more specific one leads — a default says what this household buys,
+  /// a remembered match says what *this wording* means.
   defaultFood,
 
-  /// A correction this household made before. Trusted outright — the whole
-  /// point of remembering is that the same fix is never made twice.
+  /// A correction this household made before, deliberately kept. Trusted
+  /// outright — the whole point of remembering is that the same fix is never
+  /// made twice, and a remembered wording that a default could overrule would
+  /// be exactly that fix made again.
   remembered,
 
   /// A food already attached to another line with the same name, in this
@@ -68,13 +75,19 @@ class MatchSuggestion {
 }
 
 /// Resolves an ingredient string to a food, in the order spec §5.3 lays out:
-/// remembered matches, then previously-used foods, then a best guess.
+/// a remembered match, then an unambiguous household default, then a
+/// previously-used food, then a best guess.
 ///
 /// The order matters because the signals differ in strength. A remembered
-/// match is a decision the household already made and is applied silently; a
-/// best guess is the parser's opinion and is offered, not assumed. Getting
-/// this backwards would quietly attach the wrong food to an ingredient, and a
-/// wrong macro is worse than a missing one.
+/// match and a default are both decisions the household made on purpose and
+/// are applied silently; a best guess is the parser's opinion and is offered,
+/// not assumed. Getting this backwards would quietly attach the wrong food to
+/// an ingredient, and a wrong macro is worse than a missing one.
+///
+/// Where a remembered wording and a default disagree the remembered one wins:
+/// it was recorded about this exact phrase, while a default is a standing
+/// statement about the shelf. See [MatchOrigin.defaultFood] for why that is
+/// the other way round from how this shipped.
 ///
 /// The automatic match across Open Food Facts and USDA is Phase 3; this
 /// resolves against the household's own library.
@@ -108,6 +121,16 @@ abstract final class IngredientMatcher {
     // meant nothing while this path went around it.
     final Set<String> known = candidates.map((Food f) => f.id).toSet();
 
+    // First, because it was recorded about this exact wording and because
+    // recording it is now a deliberate, shared act (spec §5.3).
+    final String? rememberedId = remembered[key];
+    if (rememberedId != null && known.contains(rememberedId)) {
+      return MatchSuggestion(
+        foodId: rememberedId,
+        origin: MatchOrigin.remembered,
+      );
+    }
+
     // Only when the household has said exactly one thing. Several defaults
     // answering the same line is not a tie to break — a recipe asking for
     // "milk" against a fridge holding whole, 2% and non-fat has genuinely not
@@ -118,14 +141,6 @@ abstract final class IngredientMatcher {
       return MatchSuggestion(
         foodId: defaults.single.id,
         origin: MatchOrigin.defaultFood,
-      );
-    }
-
-    final String? rememberedId = remembered[key];
-    if (rememberedId != null && known.contains(rememberedId)) {
-      return MatchSuggestion(
-        foodId: rememberedId,
-        origin: MatchOrigin.remembered,
       );
     }
 
@@ -206,16 +221,23 @@ abstract final class IngredientMatcher {
   static List<Food> matchable(
     List<Food> library, {
     RecipeKind kind = RecipeKind.cooked,
-  }) {
-    final bool wantRestaurant = kind == RecipeKind.eatenOut;
-    return <Food>[
-      for (final Food food in library)
-        if (!food.isDeleted &&
-            !food.isModifier &&
-            (food.source == FoodSource.restaurant) == wantRestaurant)
-          food,
-    ];
-  }
+  }) => <Food>[
+    for (final Food food in library)
+      if (canMatch(food, kind: kind)) food,
+  ];
+
+  /// [matchable] for one food, for callers holding something other than a
+  /// plain list of them.
+  ///
+  /// Bulk review gets its candidates back from the nutrition chain as
+  /// `NutritionMatch`es, and had no way to apply this rule without unwrapping
+  /// and rewrapping every one — so it applied no rule at all, and a cooking
+  /// recipe's "chicken" could be answered there by a restaurant's chicken,
+  /// which is precisely what [matchable] exists to prevent one screen over.
+  static bool canMatch(Food food, {RecipeKind kind = RecipeKind.cooked}) =>
+      !food.isDeleted &&
+      !food.isModifier &&
+      (food.source == FoodSource.restaurant) == (kind == RecipeKind.eatenOut);
 
   static MatchSuggestion? _bestGuess(
     String key,

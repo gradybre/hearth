@@ -14,7 +14,7 @@ import 'package:hearth/domain/planning/week.dart';
 import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/recipes/eat_out_screen.dart';
 import 'package:hearth/features/recipes/recipe_detail_screen.dart';
-import 'package:hearth/features/recipes/recipe_editor_screen.dart';
+import 'package:hearth/features/recipes/restaurant_order_review_screen.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
@@ -122,7 +122,7 @@ void main() {
         await pumpFrames(tester);
         await _tap(tester, find.byKey(const Key('usual-continue-review')));
         expect(
-          find.byType(RecipeEditorScreen),
+          find.byType(RestaurantOrderReviewScreen),
           findsNothing,
           reason: 'Continue reviewed the previous menu facts, not these changed facts.',
         );
@@ -181,7 +181,7 @@ void main() {
       await tester.idle();
       await held.up();
       await pumpFrames(tester);
-      expect(find.byType(RecipeEditorScreen), findsNothing);
+      expect(find.byType(RestaurantOrderReviewScreen), findsNothing);
       expect(find.byType(EatOutScreen), findsOneWidget);
       expect(find.textContaining('Menu portions changed'), findsWidgets);
       expect(await db.select(db.recipes).get(), hasLength(1));
@@ -207,7 +207,11 @@ void main() {
     await pumpFrames(tester);
     await _tap(tester, find.text('Discard choices'));
     expect(find.byType(EatOutScreen), findsNothing);
-    expect(find.text('Add'), findsOneWidget);
+    // Back to the ways in, not to the library: the method chooser is a
+    // screen now (S11), so it stays on the stack behind what it opened —
+    // which is what makes "‹ Back" mean "a different way in" rather than
+    // "give up".
+    expect(find.text('Add a recipe'), findsOneWidget);
     expect(await db.select(db.recipes).get(), hasLength(1));
     expect(await db.select(db.mealPlanEntries).get(), isEmpty);
     expect(tester.takeException(), isNull);
@@ -283,7 +287,7 @@ void main() {
     await _tap(tester, find.byKey(const Key('usual-customize-saved-usual')));
     await _tap(tester, find.byKey(const Key('usual-review-variation')));
     expect(find.text('Review ingredient names'), findsOneWidget);
-    expect(find.byType(RecipeEditorScreen), findsNothing);
+    expect(find.byType(RestaurantOrderReviewScreen), findsNothing);
     await _tap(tester, find.text('View saved details'));
     expect(find.byType(RecipeDetailScreen), findsOneWidget);
     expect(
@@ -298,13 +302,14 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: const Size(390, 1000),
       foods: usualMenuFoods(),
       recipes: <Recipe>[savedUsual()],
     );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Corner Kitchen'));
     await pumpFrames(tester, frames: 12);
@@ -325,7 +330,7 @@ void main() {
 
       expect(find.text('Our usual dinner'), findsWidgets);
       expect(
-        find.text('Dinner · ${weekdayName(date)} ${shortDate(date)}'),
+        find.text('Dinner on ${weekdayName(date)} ${shortDate(date)}'),
         findsOneWidget,
       );
       expect(find.textContaining('Your portion · 750 kcal'), findsOneWidget);
@@ -384,7 +389,7 @@ void main() {
       await _tap(tester, find.byTooltip('Next day'));
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Lunch'));
       await _tap(tester, find.text('Review portion'));
-      expect(find.text('Lunch · Tomorrow'), findsOneWidget);
+      expect(find.text('Lunch tomorrow'), findsOneWidget);
       await _tap(tester, find.text('Add to plan'));
       final MealPlanEntryRow entry =
           (await db.select(db.mealPlanEntries).get()).single;
@@ -463,7 +468,7 @@ void main() {
           await _tap(tester, find.text('Cancel'));
         } else {
           await _tap(tester, find.text('Continue to review'));
-          expect(find.text('Lunch · Tomorrow'), findsOneWidget);
+          expect(find.text('Lunch tomorrow'), findsOneWidget);
           expect(
             find.textContaining('Your portion · 694 kcal'),
             findsOneWidget,
@@ -631,13 +636,16 @@ void main() {
     expect(find.textContaining('can be applied only once'), findsOneWidget);
   });
 
-  testWidgets('changing restaurants asks before discarding a variation', (
+  testWidgets('leaving the builder asks before discarding a variation', (
     WidgetTester tester,
   ) async {
+    // Two stages back now: the builder returns to the chain's menu, and the
+    // menu to the restaurants (S17–S19). The question is asked on the first
+    // of those, because that is where the choices would be lost.
     await _openMenu(tester);
     await _tap(tester, find.byKey(const Key('usual-customize-saved-usual')));
     await _tap(tester, find.text('Lettuce wrap'));
-    await tester.tap(find.byTooltip('Back to restaurants'));
+    await tester.tap(find.byTooltip('Back to the menu'));
     await pumpFrames(tester);
     await tester.tap(find.text('Keep choosing'));
     await pumpFrames(tester);
@@ -645,12 +653,10 @@ void main() {
       find.byKey(const Key('usual-customization-receipt')),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Back to restaurants'));
+    await tester.tap(find.byTooltip('Back to the menu'));
     await pumpFrames(tester);
     await tester.tap(find.text('Discard choices'));
-    await pumpFrames(tester);
-    await tester.tap(find.text('Corner Kitchen'));
-    await pumpFrames(tester);
+    await pumpFrames(tester, frames: 12);
     expect(find.byKey(const Key('usual-customization-receipt')), findsNothing);
     expect(find.byKey(const Key('usual-log-saved-usual')), findsOneWidget);
   });
@@ -939,7 +945,7 @@ void main() {
           find.byKey(const Key('usual-review-variation')),
           scrollBy: -200,
         );
-        expect(find.byType(RecipeEditorScreen), findsOneWidget);
+        expect(find.byType(RestaurantOrderReviewScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -959,6 +965,7 @@ Future<HearthDatabase> _openMenu(
 }) async {
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: size,
     textScale: textScale,
     brightness: brightness,
@@ -973,9 +980,9 @@ Future<HearthDatabase> _openMenu(
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
     await _tap(tester, find.text('Add'));
-    await _tap(tester, find.text('Eat out'));
+    await _tap(tester, find.text('Build what you ordered'));
   } else {
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     await _tap(tester, find.byTooltip('Add to dinner').first);
     // At the foot of the sheet now, as a row with the favorites —

@@ -134,6 +134,13 @@ test-report.json
 test-report*.json
 render-report.json
 
+# The review galleries. `HEARTH_RENDER_DIR` points here when the pictures
+# are the deliverable, and one pass writes 56 MB of PNG — 56 times the
+# packet's own committed reference images. The note above about a8d6302 is
+# the same mistake one size larger, so the pictures stay on disk and get
+# looked at, and anything worth keeping is chosen and added by name.
+docs/reviews/*/implemented/
+
 # Rollback copies of phone-facing builds, kept by tool/install_to_phones.sh.
 # Outside build/ on purpose - flutter clean wipes that - but still output.
 releases/

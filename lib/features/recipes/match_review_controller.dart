@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../data/adapters/nutrition_lookup.dart';
 import '../../data/adapters/nutrition_source.dart';
 import '../../data/adapters/recipe_ai.dart';
 import '../../domain/models/food.dart';
+import '../../domain/models/recipe.dart';
 import '../../domain/parsing/ingredient_parser.dart';
 import '../../domain/recipes/ingredient_matcher.dart';
 import '../../domain/text/text_normaliser.dart';
@@ -106,8 +108,22 @@ class MatchReviewSearching extends MatchReviewState {
 }
 
 class MatchReviewReady extends MatchReviewState {
-  const MatchReviewReady(this.rows);
+  const MatchReviewReady(this.rows, {this.unreachable = const <String>[]});
   final List<IngredientMatchRow> rows;
+
+  /// The sources that could not be reached during this search, by display
+  /// name (review F04).
+  ///
+  /// This used to be thrown away at the call site — `.matches` on a
+  /// `SearchOutcome`, with a comment arguing that an unmatched row is visible
+  /// enough on its own. It is visible; what it cannot say is *why*. "Nothing
+  /// found" and "USDA was down, so this is not the whole story" call for
+  /// different actions, and the single-pick path has told the difference all
+  /// along (`external_food_results.dart`). Bulk review saying less than the
+  /// sheet beside it was the inconsistency.
+  final List<String> unreachable;
+
+  bool get isPartial => unreachable.isNotEmpty;
 
   Iterable<IngredientMatchRow> get accepted =>
       rows.where((IngredientMatchRow r) => r.resolved);
@@ -153,6 +169,7 @@ class MatchReviewController extends Notifier<MatchReviewState> {
   Future<void> findMatches(
     List<ParsedIngredient> ingredients, {
     List<AiEstimate> estimates = const <AiEstimate>[],
+    RecipeKind kind = RecipeKind.cooked,
   }) async {
     final int run = ++_run;
     final grouped = <String, List<ParsedIngredient>>{};
@@ -172,23 +189,35 @@ class MatchReviewController extends Notifier<MatchReviewState> {
 
     state = MatchReviewSearching(0, wanted.length);
     final List<IngredientMatchRow> rows = <IngredientMatchRow>[];
+    // Union across the whole run. One ingredient reaching USDA while the
+    // next one cannot is still "USDA was flaky during this search", and that
+    // is the thing worth saying once at the top.
+    final Set<String> unreachable = <String>{};
 
     // One at a time rather than all at once: a dozen ingredients firing
     // together is a dozen simultaneous calls to services that are free to
     // rate-limit us, and the progress count is honest this way.
     for (int i = 0; i < wanted.length; i++) {
       final ParsedIngredient ingredient = wanted[i].first;
-      // Only the matches. A source being down means fewer candidates for this
-      // ingredient, which this screen already handles — every ingredient it
-      // cannot match is shown unmatched for the user to resolve by hand, so
-      // the gap is visible here without a message of its own.
-      final List<NutritionMatch> found =
-          (await ref
-                  .read(nutritionLookupProvider)
-                  .search(ingredient.name, limit: 8))
-              .matches;
+      final SearchOutcome outcome = await ref
+          .read(nutritionLookupProvider)
+          .search(ingredient.name, limit: 8);
+      unreachable.addAll(outcome.unreachable);
 
       if (_run != run) return;
+
+      // Scoped to this recipe's own kitchen, the same way the matcher and
+      // the picker scope theirs (spec §5.2, review F04). The chain asks the
+      // household library first and answers with whatever the words fit, so
+      // without this a chilli's "chicken" could be answered here by
+      // Chipotle's — the one case `IngredientMatcher.matchable` exists to
+      // prevent, reached by a path that went around it. It also drops
+      // modifiers, which this screen previously caught only at apply time,
+      // as a generic "no longer available" error.
+      final List<NutritionMatch> found = <NutritionMatch>[
+        for (final NutritionMatch match in outcome.matches)
+          if (IngredientMatcher.canMatch(match.food, kind: kind)) match,
+      ];
 
       final CandidateGuess? guess = CandidateMatcher.best(
         ingredientName: ingredient.name,
@@ -225,7 +254,10 @@ class MatchReviewController extends Notifier<MatchReviewState> {
     }
 
     if (_run != run) return;
-    state = MatchReviewReady(rows);
+    state = MatchReviewReady(
+      rows,
+      unreachable: unreachable.toList(growable: false),
+    );
   }
 
   void setAccepted(int index, {required bool accepted}) {
@@ -238,7 +270,10 @@ class MatchReviewController extends Notifier<MatchReviewState> {
           current.rows[i].copyWith(accepted: accepted, skipped: false)
         else
           current.rows[i],
-    ]);
+      // Carried, not recomputed. Ticking one row says nothing about whether
+      // USDA answered ten seconds ago, and rebuilding the state without it
+      // would make the warning vanish on the first interaction.
+    ], unreachable: current.unreachable);
   }
 
   void replaceWithSavedFood(int index, Food food) {
@@ -274,7 +309,7 @@ class MatchReviewController extends Notifier<MatchReviewState> {
     state = MatchReviewReady([
       for (int i = 0; i < current.rows.length; i++)
         if (i == index) change(current.rows[i]) else current.rows[i],
-    ]);
+    ], unreachable: current.unreachable);
   }
 
   /// The estimate whose line this ingredient came from.

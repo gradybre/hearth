@@ -1,0 +1,7 @@
+Work in /Users/brendan/Developer/hearth.
+
+Read CLAUDE.md, then docs/reviews/2026-12-10-food-creation/CLAUDE_CODE_HANDOFF.md and the referenced plan. Inspect the latest PNG mockups before implementing. I want to carry out this food/recipe creation redesign in Claude Code, using the existing Flutter app and the phased implementation in the handoff.
+
+Use the latest structured metadata design throughout: restaurant/brand identity on its own line, a labeled date-and-meal panel, calories beside their serving basis, and restrained status badges. Do not use centered-dot separators or comma-joined metadata strings.
+
+Preserve the current checkout's work and the untracked review packet. Start with the first milestone, follow the repository's planning and regression-test requirements, and surface only unresolved material product/schema decisions before dependent work. Implement real context-aware behavior rather than copying the prototype's fixed fixtures or placeholder navigation. Follow the repository's shipping rules before any shared release steps.

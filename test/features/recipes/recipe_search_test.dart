@@ -59,7 +59,7 @@ Future<void> pickFilter(WidgetTester tester, String label) async {
 void main() {
   group('search', () {
     testWidgets('narrows the library as you type', (WidgetTester tester) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
       expect(find.byType(RecipeCard), findsNWidgets(2));
 
@@ -74,7 +74,7 @@ void main() {
     ) async {
       // An empty list with three chips lit is how people conclude their
       // recipes have been deleted.
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await type(tester, 'zzzz');
 
       expect(find.text('No recipes match'), findsOneWidget);
@@ -83,7 +83,7 @@ void main() {
     });
 
     testWidgets('clearing brings everything back', (WidgetTester tester) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await type(tester, 'zzzz');
       await tester.tap(find.text('Clear search and filters'));
       await pumpFrames(tester);
@@ -94,7 +94,7 @@ void main() {
     testWidgets('the search bar stays on screen when nothing matches', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await type(tester, 'zzzz');
 
       expect(
@@ -109,7 +109,7 @@ void main() {
     testWidgets('a cuisine chip keeps only that cuisine', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
 
       await pickFilter(tester, 'Thai');
@@ -121,7 +121,7 @@ void main() {
     testWidgets('chips from different dimensions narrow together', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
 
       await pickFilter(tester, 'Thai');
@@ -137,7 +137,7 @@ void main() {
     testWidgets('a lit chip can be tapped off again', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
 
       await pickFilter(tester, 'Thai');
@@ -152,7 +152,7 @@ void main() {
     ) async {
       // The button this replaced was all-or-nothing and said only how many:
       // undoing one of three meant clearing all three and setting two again.
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
 
       await pickFilter(tester, 'Thai');
@@ -168,6 +168,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         collections: <CollectionSummary>[
           // Deliberately not 'Weeknight': that is also a tag in this
@@ -194,6 +195,7 @@ void main() {
     testWidgets('favourites sort above the rest', (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         favorites: <String>{'padseeew'},
       );
@@ -210,6 +212,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         favorites: <String>{'padseeew'},
       );
@@ -229,6 +232,7 @@ void main() {
       final SemanticsHandle handle = tester.ensureSemantics();
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         favorites: <String>{'padseeew'},
       );
@@ -249,7 +253,7 @@ void main() {
       // Every recipe in this fixture library has unmatched ingredients, so a
       // calorie chip empties the screen. Without a word of explanation that
       // reads as the library having broken.
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await pumpFrames(tester);
 
       await pickFilter(tester, 'Under 600 kcal');
@@ -261,7 +265,7 @@ void main() {
     testWidgets('say nothing about matching when no macro chip is lit', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: library());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: library());
       await type(tester, 'zzzz');
 
       expect(find.textContaining('not all matched to foods'), findsNothing);

@@ -25,7 +25,7 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.text('Diary').last);
       await pumpFrames(tester, frames: 12);
       final List<MealPlanEntryRow> before = await db
           .select(db.mealPlanEntries)
@@ -67,7 +67,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // The separate logging control must preserve the missing portion, never

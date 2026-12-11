@@ -21,8 +21,8 @@ import 'package:hearth/domain/planning/week.dart';
 import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/plan/log_sheet.dart';
 import 'package:hearth/features/recipes/recipe_draft.dart';
-import 'package:hearth/features/recipes/recipe_editor_args.dart';
-import 'package:hearth/features/recipes/recipe_editor_screen.dart';
+import 'package:hearth/features/recipes/restaurant_order_args.dart';
+import 'package:hearth/features/recipes/restaurant_order_review_screen.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_photo_storage.dart';
@@ -298,7 +298,7 @@ void main() {
         final RecipePhotoRow photoBefore =
             (await db.select(db.recipePhotos).get()).single;
         await _saveWithPhotoIo(tester, photos);
-        expect(find.byType(RecipeEditorScreen), findsOneWidget);
+        expect(find.byType(RestaurantOrderReviewScreen), findsOneWidget);
         expect(find.textContaining('could not keep its photo'), findsOneWidget);
         expect(tester.takeException(), isNull);
         final List<RecipeRow> firstRows = await db.select(db.recipes).get();
@@ -311,9 +311,21 @@ void main() {
         RecipePhotoRow? chosenPhotoBefore;
         final String chosenUrl = 'fixture-household/$variationId/chosen.png';
         if (chooseOwnPhoto) {
-          final Finder addPhoto = find.text('Add a photo');
-          await _backTo(tester, addPhoto);
-          await _tapWithPhotoIo(tester, photos, addPhoto);
+          // Driven through the store rather than a picker, because the order
+          // review has no photo field: a restaurant order is a receipt, not
+          // a recipe, and the editor's optional half went with the editor
+          // (S20, review F15). The property under test is
+          // `retainVariationPhoto`'s — a photo the variation already owns
+          // survives the retry — and it is the same property either way.
+          await tester.runAsync(
+            () => photos.save(
+              recipeId: variationId,
+              bytes: _chosenHero,
+              extension: 'png',
+              now: DateTime.utc(2026, 10, 3),
+            ),
+          );
+          await pumpFrames(tester);
           if (retryPhoto == 'uploaded choice') {
             final container = ProviderScope.containerOf(
               tester.element(find.byType(Scaffold).first),
@@ -341,7 +353,7 @@ void main() {
         }
 
         await _saveWithPhotoIo(tester, photos);
-        expect(find.byType(RecipeEditorScreen), findsNothing);
+        expect(find.byType(RestaurantOrderReviewScreen), findsNothing);
         final List<RecipeRow> finalRows = await db.select(db.recipes).get();
         expect(finalRows.map((RecipeRow row) => row.id).toSet(), <String>{
           'saved-usual',
@@ -392,7 +404,7 @@ void main() {
         );
         expect(source!.readAsBytesSync(), _localHero);
         expect(photos.copyAttempts, 2);
-        expect(picker.selections, chooseOwnPhoto ? 1 : 0);
+        expect(picker.selections, 0);
         expect(icons.titles, isEmpty);
         expect(await db.select(db.mealPlanEntries).get(), isEmpty);
         expect(tester.takeException(), isNull);
@@ -481,7 +493,17 @@ void main() {
         final RecipeRow before = (await db.select(db.recipes).get()).single;
         expect(await db.select(db.mealPlanEntries).get(), isEmpty);
         final SweepTools tools = SweepTools(tester);
-        await tools.reach(find.text('Save new variation and review portion'));
+        // The review's action is [LoggingIntent.action], shared with the
+        // recipe editor — so a meal in the future is *added to* dinner and
+        // one in the past is *logged*. The variation screen no longer has a
+        // wording of its own, which is why the two cases differ here.
+        await tools.reach(
+          find.text(
+            scenario.days > 0
+                ? 'Save and add to dinner'
+                : 'Save and log dinner',
+          ),
+        );
         // The new recipe lands before photo preservation and its portion
         // review. Assert the completed user-visible handoff, not that first
         // intermediate database write.
@@ -535,7 +557,7 @@ void main() {
         updates.add(<Recipe>[original, variation]);
         await pumpFrames(tester, frames: 16);
         expect(
-          find.text('Dinner · ${weekdayName(date)} ${shortDate(date)}'),
+          find.text('Dinner on ${weekdayName(date)} ${shortDate(date)}'),
           findsOneWidget,
         );
         expect(find.textContaining('Your portion · 660 kcal'), findsOneWidget);
@@ -584,7 +606,7 @@ void main() {
       final _NoDrawing icons = _NoDrawing();
       final HearthDatabase db = await _openVariation(tester, icons: icons);
       final RecipeRow before = (await db.select(db.recipes).get()).single;
-      await SweepTools(tester).reach(find.text('Save new variation'));
+      await SweepTools(tester).reach(find.text('Save order'));
       await _waitForHandoff(tester);
       final List<RecipeRow> rows = await db.select(db.recipes).get();
       expect(rows, hasLength(2));
@@ -599,15 +621,49 @@ void main() {
     },
   );
 
-  testWidgets('cancelling variation review preserves only the original usual', (
+  group('what the variation says it will inherit', () {
+    // The old path through the recipe editor said this in its artwork
+    // section. The order review has no artwork section -- a chain's bowl is
+    // not photographed in the app -- and the sentence went with it, so the
+    // variation came back carrying a picture nobody had been told about.
+    const String kept = 'The photo from your saved usual will be kept.';
+
+    testWidgets('a photographed usual says its photo is kept', (
+      WidgetTester tester,
+    ) async {
+      await _openVariation(
+        tester,
+        icons: _NoDrawing(),
+        original: savedUsual().copyWith(
+          photoUrl: 'fixture-household/saved-usual/hero.jpg',
+        ),
+      );
+      await SweepTools(tester).bring(find.text(kept));
+      expect(find.text(kept), findsOneWidget);
+    });
+
+    testWidgets('an unphotographed one promises nothing', (
+      WidgetTester tester,
+    ) async {
+      // A promise about a photograph that does not exist is worse than
+      // silence: it is the screen telling you something was carried over.
+      await _openVariation(tester, icons: _NoDrawing());
+      expect(find.text(kept), findsNothing);
+    });
+  });
+
+  testWidgets('leaving variation review preserves only the original usual', (
     WidgetTester tester,
   ) async {
+    // "Edit components" rather than Cancel and a discard prompt: the review
+    // holds nothing the builder behind it has not got, so going back loses
+    // nothing and needs no warning (S20). What it must not do is write.
     final _NoDrawing icons = _NoDrawing();
     final HearthDatabase db = await _openVariation(tester, icons: icons);
     final RecipeRow before = (await db.select(db.recipes).get()).single;
     final SweepTools tools = SweepTools(tester);
-    await tools.reach(find.text('Cancel'));
-    await tools.reach(find.text('Discard'));
+    await tools.reach(find.byKey(const Key('edit-components')));
+    expect(find.byType(RestaurantOrderReviewScreen), findsNothing);
     expect(
       (await db.select(db.recipes).get()).single.toJson(),
       before.toJson(),
@@ -636,18 +692,19 @@ void main() {
       unawaited(
         tester
             .element(find.byType(Scaffold).first)
-            .push<String>(
-              '/recipe/new',
-              extra: RecipeEditorArgs(
+            .push<bool>(
+              '/recipe/order',
+              extra: RestaurantOrderArgs(
                 draft: RecipeDraft.fromRecipe(original),
+                restaurant: 'Corner Kitchen',
                 variationOf: original.title,
                 variationPhotoUrl: original.photoUrl,
               ),
             ),
       );
       await pumpFrames(tester, frames: 12);
-      await tester.enterText(find.byType(TextField).first, 'Tuesday dinner');
-      await SweepTools(tester).reach(find.text('Save new variation'));
+      await _nameOrder(tester, 'Tuesday dinner');
+      await SweepTools(tester).reach(find.text('Save order'));
       await _waitForHandoff(tester);
       final List<RecipeRow> rows = await db.select(db.recipes).get();
       expect(rows, hasLength(2));
@@ -690,14 +747,12 @@ void main() {
         await tester.tap(find.byType(TextField).first);
         tester.view.viewInsets = const FakeViewPadding(bottom: 220);
         await pumpFrames(tester);
-        await tools.bring(find.byKey(const Key('variation-save')));
-        final Finder action = find.text(
-          'Save new variation and review portion',
-        );
+        await tools.bring(find.byKey(const Key('save-order')));
+        final Finder action = find.text('Save and log dinner');
         expect(action, findsOneWidget);
         expect(tester.widget<Text>(action).maxLines, isNull);
         expect(tester.takeException(), isNull);
-        await tools.reach(find.byKey(const Key('variation-save')));
+        await tools.reach(find.byKey(const Key('save-order')));
         await _waitForHandoff(tester, portionReview: true);
         expect(await db.select(db.recipes).get(), hasLength(2));
         expect(await db.select(db.mealPlanEntries).get(), isEmpty);
@@ -740,9 +795,9 @@ Future<HearthDatabase> _openVariation(
   if (date == null) {
     await tools.tab('Recipes');
     await tools.reach(find.text('Add'));
-    await tools.reach(find.text('Eat out'));
+    await tools.reach(find.text('Build what you ordered'));
   } else {
-    await tools.tab('Plan');
+    await tools.tab('Diary');
     await tools.reach(find.byTooltip('Add to dinner'));
     await tools.reach(
       find.text(
@@ -757,7 +812,7 @@ Future<HearthDatabase> _openVariation(
   await tools.reach(find.text('Lettuce wrap'));
   await _backTo(tester, find.byKey(const Key('usual-review-variation')));
   await tools.reach(find.byKey(const Key('usual-review-variation')));
-  expect(find.byType(RecipeEditorScreen), findsOneWidget);
+  expect(find.byType(RestaurantOrderReviewScreen), findsOneWidget);
   expect(tester.takeException(), isNull);
   return db;
 }
@@ -766,7 +821,7 @@ Future<void> _saveWithPhotoIo(
   WidgetTester tester,
   _VariationPhotoStore photos,
 ) async {
-  final Finder action = find.byKey(const Key('variation-save'));
+  final Finder action = find.byKey(const Key('save-order'));
   await _tapWithPhotoIo(tester, photos, action);
 }
 
@@ -776,7 +831,7 @@ Future<void> _waitForHandoff(
 }) async {
   bool completed() => portionReview
       ? find.byType(BottomSheet).evaluate().isNotEmpty
-      : find.byType(RecipeEditorScreen).evaluate().isEmpty;
+      : find.byType(RestaurantOrderReviewScreen).evaluate().isEmpty;
   for (int frame = 0; frame < 60 && !completed(); frame++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 5)),
@@ -819,5 +874,21 @@ Future<void> _backTo(WidgetTester tester, Finder target) async {
     );
   }
   await tester.ensureVisible(target);
+  await pumpFrames(tester);
+}
+
+/// Types the order's name into the review (S20).
+///
+/// Named rather than the first field on the screen: the review leads with
+/// the restaurant and the name is the only thing on it there is to type, so
+/// a positional finder would be describing the layout rather than the field.
+Future<void> _nameOrder(WidgetTester tester, String name) async {
+  await tester.enterText(
+    find.descendant(
+      of: find.byKey(const Key('order-name')),
+      matching: find.byType(TextField),
+    ),
+    name,
+  );
   await pumpFrames(tester);
 }

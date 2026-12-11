@@ -11,15 +11,29 @@ import 'package:hearth/features/foods/food_draft.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import 'editor_navigation.dart';
 
-/// The food editor's "Package & nutrition" section (spec R4, R9-R10).
+/// "Package & nutrition", now a section of the "Serving & package" screen
+/// (spec R4, R9-R10; S07).
 ///
-/// The field's move out of the Walmart-specific area, the weight display
-/// control, the live preview, and -- the part that matters most -- that a
-/// package relationship is only ever used once somebody has confirmed it.
+/// It used to sit at the bottom of the food editor, below the Walmart fields.
+/// S06 moved it a tap away, which changes where these fields are and nothing
+/// about what they do: the live preview, the weight display control, and --
+/// the part that matters most -- that a package relationship is only ever
+/// used once somebody has confirmed it.
 void main() {
   Future<void> reveal(WidgetTester tester, Finder target) async {
-    final list = find.byType(Scrollable).first;
+    // The list on the screen in front. The editor's own scroll view is still
+    // mounted underneath a pushed route and comes first in the tree, so
+    // `.first` scrolled the wrong one -- silently, because scrolling a list
+    // that does not contain the target simply never finds it.
+    final Finder package = find.descendant(
+      of: find.byKey(const Key('serving-package-scroll')),
+      matching: find.byType(Scrollable),
+    );
+    final list = package.evaluate().isNotEmpty
+        ? package.first
+        : find.byType(Scrollable).first;
     if (target.evaluate().isEmpty) {
       await tester.drag(list, const Offset(0, 3000));
       await pumpFrames(tester);
@@ -48,6 +62,7 @@ void main() {
     await pumpFrames(tester);
     await tapVisible(tester, find.text('Enter it by hand'));
     await pumpFrames(tester);
+    await openServingAndPackage(tester);
     await reveal(tester, find.text('Package & nutrition'));
     return db;
   }
@@ -58,6 +73,7 @@ void main() {
     await pumpFrames(tester);
     await tapVisible(tester, find.text(food.name));
     await pumpFrames(tester);
+    await openServingAndPackage(tester);
     await reveal(tester, find.text('Package & nutrition'));
   }
 
@@ -80,6 +96,10 @@ void main() {
   /// Fills in a cup serving and a complete package entry, which is the
   /// state every confirm test starts from.
   Future<void> fillCupPackage(WidgetTester tester) async {
+    // Back to the editor for the name and the serving, which is where they
+    // are now, and forward again for the package.
+    await tester.pageBack();
+    await pumpFrames(tester, frames: 12);
     await enterLabeled(tester, 'Name', 'Shredded cheddar');
     await enterLabeled(tester, 'Amount', '1');
     // The starter row opens in grams; a package relationship needs a volume
@@ -89,6 +109,7 @@ void main() {
     await tapVisible(tester, find.text('cup').last);
     await pumpFrames(tester, frames: 4);
 
+    await openServingAndPackage(tester);
     await enterLabeled(tester, 'Package amount', '10 oz');
     await enterLabeled(tester, 'Servings per package', '2');
 
@@ -121,14 +142,17 @@ void main() {
   }
 
   testWidgets(
-    'the package amount field lives in its own section, not under Walmart',
+    'the package amount field lives on its own screen, not under Walmart',
     (WidgetTester tester) async {
       await openNewFoodEditor(tester);
 
       expect(find.text('Package & nutrition'), findsOneWidget);
       expect(find.text('Package amount'), findsOneWidget);
-      await reveal(tester, find.text('Buying it at Walmart'));
-      expect(find.text('Buying it at Walmart'), findsOneWidget);
+      // And the Walmart fields are not here at all: they went the other way,
+      // into the editor's preferences fold. The two were only ever adjacent
+      // because the package field grew out of the shopping one, and that
+      // adjacency is what F14 called setup standing in front of the task.
+      expect(find.text('Buying it at Walmart'), findsNothing);
       // One field, not two independently editable copies (spec R10).
       expect(find.text('Sold in'), findsNothing);
     },
@@ -219,6 +243,8 @@ void main() {
     await openFoodFromLibrary(tester, cheddarWithRelation());
 
     await enterLabeled(tester, 'Package amount', '12 oz');
+    // Back to the editor, where the name and Save are.
+    await useThesePortions(tester);
     await enterLabeled(tester, 'Name', 'Sharp cheddar');
 
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
@@ -234,6 +260,7 @@ void main() {
     final db = await openNewFoodEditor(tester);
     await fillCupPackage(tester);
     await tapVisible(tester, find.text('Use package servings'));
+    await useThesePortions(tester);
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));
     await pumpFrames(tester, frames: 16);
     final rows = await tester.runAsync(() => db.select(db.foods).get());

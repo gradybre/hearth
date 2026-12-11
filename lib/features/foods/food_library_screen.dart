@@ -11,6 +11,7 @@ import '../../app/widgets/centred_message.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
 import 'add_food_sheet.dart';
@@ -160,8 +161,20 @@ class _FoodLibraryScreenState extends ConsumerState<FoodLibraryScreen> {
         child: ReadingColumn(
           child: library.when(
             loading: () => const Center(child: CircularProgressIndicator()),
+            // The exception used to be printed here. It is a sentence for
+            // whoever wrote the code, and it came with no way to try again
+            // (review N07).
             error: (Object error, StackTrace stack) => Center(
-              child: Text('The food library could not be read.\n$error'),
+              child: Padding(
+                padding: const EdgeInsets.all(HearthSpacing.lg),
+                child: UnreadableNotice(
+                  what: 'Your food library could not be read.',
+                  onRetry: () {
+                    ref.invalidate(foodLibraryProvider);
+                    ref.invalidate(scopedLibraryProvider);
+                  },
+                ),
+              ),
             ),
             data: (List<Food> visible) {
               // The unfiltered library *in this scope*, for the "nothing here
@@ -363,6 +376,13 @@ class _MaintenanceMenu extends StatelessWidget {
     tooltip: 'More',
     onSelected: (String path) => context.push(path),
     itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+      // First, because it is the only one of the four that is about a
+      // decision rather than a defect: the other three are lists of things
+      // to put right.
+      PopupMenuItem<String>(
+        value: '/food/preferences',
+        child: Text('Household preferences', style: context.text.body),
+      ),
       PopupMenuItem<String>(
         value: '/food/merge',
         child: Text('Duplicate foods', style: context.text.body),

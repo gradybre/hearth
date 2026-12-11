@@ -35,6 +35,7 @@ class SupabaseRemoteGateway implements RemoteGateway {
   static const Map<String, List<String>> deleteKeys = <String, List<String>>{
     'recipe_favorites': <String>['user_id', 'recipe_id'],
     'recipe_collections': <String>['collection_id', 'recipe_id'],
+    'pinned_foods': <String>['user_id', 'food_id'],
     // The pair its upsert resolves on, and for the same reason: a row written
     // by an older build carries a random id rather than the derived one, so
     // filtering a delete on the id misses it. The write then succeeds against
@@ -55,6 +56,10 @@ class SupabaseRemoteGateway implements RemoteGateway {
     // No timestamp at all on these two, so the pair is all they have.
     'recipe_favorites': <String>['user_id', 'recipe_id'],
     'recipe_collections': <String>['collection_id', 'recipe_id'],
+    // This one has an `updated_at`, and still pages by the pair: it is
+    // fetched whole rather than changed-since, so the order only has to be
+    // unique and stable.
+    'pinned_foods': <String>['user_id', 'food_id'],
   };
 
   /// Tables that record a deletion rather than removing the row (spec §7.1).

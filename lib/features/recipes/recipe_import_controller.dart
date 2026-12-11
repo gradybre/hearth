@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -173,6 +174,46 @@ class RecipeImportController extends Notifier<RecipeImportState> {
   void removePhoto(int index) {
     if (index < 0 || index >= _images.length) return;
     _images.removeAt(index);
+    state = _idle();
+  }
+
+  /// Moves one picture up or down the queue.
+  ///
+  /// The order is not decoration. A recipe that runs over two screens is read
+  /// as one document in the order the pictures are sent, so a directions
+  /// screenshot picked before the ingredients one produces a recipe that
+  /// reads backwards. The picker returns what the OS gives it, which on a
+  /// photo library is whatever order they were tapped in -- so this is the
+  /// only place that order can be corrected.
+  void movePhoto(int index, int to) {
+    if (index < 0 || index >= _images.length) return;
+    if (to < 0 || to >= _images.length || to == index) return;
+    final PickedPhoto moved = _images.removeAt(index);
+    _images.insert(to, moved);
+    state = _idle();
+  }
+
+  /// Swaps one picture for another, keeping its place in the queue.
+  ///
+  /// Remove-then-add would send it to the end, which for a two-page recipe
+  /// means re-picking a blurry first page puts it after the second.
+  Future<void> replacePhoto(int index, PhotoOrigin origin) async {
+    if (index < 0 || index >= _images.length) return;
+    final PhotoPicker picker = ref.read(photoPickerProvider);
+    final PickedPhoto? picked = origin == PhotoOrigin.camera
+        ? await picker.pick(origin)
+        : (await picker.pickMultiple(max: 1)).firstOrNull;
+    if (picked == null) return;
+    if (picked.bytes.lengthInBytes > maxImageBytes) {
+      state = _failed(
+        'That image is too big to send. A screenshot or a photo from your '
+        'phone will be fine.',
+        canRetry: false,
+      );
+      return;
+    }
+    if (index >= _images.length) return;
+    _images[index] = picked;
     state = _idle();
   }
 

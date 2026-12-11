@@ -10,6 +10,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/hearth_sketch.dart';
 import '../../app/widgets/recipe_art.dart';
+import '../../app/widgets/screen_title.dart';
 import '../recipes/timer_bar.dart';
 
 /// The way into the house (spec §6.2, and the November 2026 templates).
@@ -236,7 +237,7 @@ class _SectionHero extends ConsumerWidget {
           // A page heading. On A1 "Nutrition" is the second-largest
           // thing on the screen, under the wordmark and over
           // everything else; `recipeTitle` is for a recipe's name.
-          child: Text(section.label, style: context.text.screenTitle),
+          child: ScreenTitle(section.label),
         ),
         const SizedBox(height: HearthSpacing.xs),
         Text(

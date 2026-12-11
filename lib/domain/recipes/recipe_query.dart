@@ -47,6 +47,21 @@ enum RecipeSort {
   final String label;
 }
 
+/// Which half of the recipe library is being looked at (screen S22).
+///
+/// Named rather than boolean so both halves read as places in the app — the
+/// switch prints these words — and so a third, if one is ever needed, does
+/// not arrive as a second flag contradicting the first.
+enum RecipeScope {
+  homemade('Homemade'),
+  restaurant('Restaurant orders');
+
+  const RecipeScope(this.label);
+
+  /// What the switch says.
+  final String label;
+}
+
 /// The library's combinable filter chips (spec §5.2).
 ///
 /// Dimensions combine with AND — "Italian" *and* "under 30 min" *and*
@@ -58,7 +73,7 @@ class RecipeFilter {
   const RecipeFilter({
     this.text = '',
     this.favoritesOnly = false,
-    this.eatenOutOnly = false,
+    this.scope = RecipeScope.homemade,
     this.tags = const <String>{},
     this.cuisines = const <String>{},
     this.collectionIds = const <String>{},
@@ -71,12 +86,26 @@ class RecipeFilter {
   final String text;
   final bool favoritesOnly;
 
-  /// Narrows to meals eaten out (spec §5.2).
+  /// Which half of the library is on screen (screen S22, spec §5.2).
   ///
-  /// Only ever narrows. Restaurant meals are in the library by default,
-  /// because they are recipes and this is the recipe list — a chip that hid
-  /// them unless asked would make the tab lie about what it holds.
-  final bool eatenOutOnly;
+  /// This was a filter chip, 'Eaten out', reached through the filters sheet,
+  /// and its comment argued that restaurant meals belong in the library by
+  /// default because "a chip that hid them unless asked would make the tab
+  /// lie about what it holds". That objection was to a *hidden* chip, and it
+  /// was right about one.
+  ///
+  /// A scope is the other shape, and the Foods library already uses it: both
+  /// halves are named on screen at once and either is one tap away, so
+  /// nothing is hidden and the heading always says which half you are
+  /// looking at. Cooking at home and eating out are two different tasks with
+  /// two different vocabularies — one has prep times and servings, the other
+  /// has a restaurant and an order — and a single list interleaving them
+  /// serves neither well.
+  ///
+  /// Not counted by [isEmpty] or [activeCount]: a scope is where you are,
+  /// not a narrowing you applied, so "clear filters" must not throw you into
+  /// the other half.
+  final RecipeScope scope;
   final Set<String> tags;
   final Set<String> cuisines;
   final Set<String> collectionIds;
@@ -93,7 +122,6 @@ class RecipeFilter {
   bool get isEmpty =>
       text.trim().isEmpty &&
       !favoritesOnly &&
-      !eatenOutOnly &&
       tags.isEmpty &&
       cuisines.isEmpty &&
       collectionIds.isEmpty &&
@@ -104,7 +132,6 @@ class RecipeFilter {
   /// How many chips are lit — for the "3 filters" badge and the clear button.
   int get activeCount =>
       (favoritesOnly ? 1 : 0) +
-      (eatenOutOnly ? 1 : 0) +
       tags.length +
       cuisines.length +
       collectionIds.length +
@@ -115,7 +142,7 @@ class RecipeFilter {
   RecipeFilter copyWith({
     String? text,
     bool? favoritesOnly,
-    bool? eatenOutOnly,
+    RecipeScope? scope,
     Set<String>? tags,
     Set<String>? cuisines,
     Set<String>? collectionIds,
@@ -129,7 +156,7 @@ class RecipeFilter {
   }) => RecipeFilter(
     text: text ?? this.text,
     favoritesOnly: favoritesOnly ?? this.favoritesOnly,
-    eatenOutOnly: eatenOutOnly ?? this.eatenOutOnly,
+    scope: scope ?? this.scope,
     tags: tags ?? this.tags,
     cuisines: cuisines ?? this.cuisines,
     collectionIds: collectionIds ?? this.collectionIds,
@@ -242,7 +269,9 @@ abstract final class RecipeSearch {
   }) {
     if (recipe.isDeleted) return false;
     if (filter.favoritesOnly && !context.isFavorite) return false;
-    if (filter.eatenOutOnly && !recipe.isEatenOut) return false;
+    if ((filter.scope == RecipeScope.restaurant) != recipe.isEatenOut) {
+      return false;
+    }
     if (!matchesText(recipe, filter.text)) return false;
 
     if (filter.tags.isNotEmpty) {

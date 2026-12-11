@@ -10,6 +10,7 @@ import 'package:hearth/domain/units/unit.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
+import '../foods/editor_navigation.dart';
 import '../foods/label_scan_test.dart' show FakeCamera, FakeLabelReader;
 
 /// In-recipe barcode capture (spec §5.5, §10 phase 2).
@@ -65,7 +66,7 @@ Future<void> openIngredientPicker(
     photoPicker: FakeCamera(),
   );
 
-  await addRecipeVia(tester, 'Write a recipe');
+  await addRecipeVia(tester, 'Write or paste a recipe');
   await pumpFrames(tester);
 
   // The visible label sits above the field, so the field is found by its hint.
@@ -119,6 +120,10 @@ void main() {
       },
     );
 
+    // The capture methods moved below the foods (S16, review F18): the
+    // commonest outcome is that the food is already in the list, and three
+    // buttons used to sit between the search box and the first result.
+    await openPickerCapture(tester);
     await tester.tap(find.byIcon(Icons.qr_code_scanner).last);
     await pumpFrames(tester);
 
@@ -178,10 +183,16 @@ void main() {
       },
     );
 
+    // The capture methods moved below the foods (S16, review F18): the
+    // commonest outcome is that the food is already in the list, and three
+    // buttons used to sit between the search box and the first result.
+    await openPickerCapture(tester);
     await tester.tap(find.byIcon(Icons.qr_code_scanner).last);
     await pumpFrames(tester);
 
     await tester.enterText(find.byType(TextField).last, '8002210111110');
+    await pumpFrames(tester);
+    await tester.ensureVisible(find.text('Look it up'));
     await tester.tap(find.text('Look it up'));
     await pumpFrames(tester);
 
@@ -316,7 +327,7 @@ void main() {
       expect(find.text('Add a serving in tbsp'), findsOneWidget);
       expect(find.text('Match a different food'), findsOneWidget);
       expect(find.text('Scan the packet instead'), findsOneWidget);
-      expect(find.text('Unmatch this line'), findsOneWidget);
+      expect(find.text('Remove from this recipe'), findsOneWidget);
     });
 
     testWidgets('reading the packet is offered above picking another food', (
@@ -354,14 +365,23 @@ void main() {
       // That food's own editor, with the grams it had and the units the label
       // states — and nothing saved until it is (CLAUDE.md rule 4).
       expect(find.text('Edit food'), findsOneWidget);
-      // Scrolled to rather than assumed on screen: these are two serving rows
-      // in a lazy ListView, so whether both are built at once depends on how
-      // tall the form above them happens to be, not on the servings.
+      // On "Serving & package" since S06: the editor leads with the one
+      // serving its figures describe, and the whole list is a tap away.
+      // Scrolled to rather than assumed on screen, because two serving rows
+      // is more than a phone shows at once.
+      await openServingAndPackage(tester);
       for (final String unit in <String>['g', 'cup']) {
         await tester.scrollUntilVisible(
           find.text(unit),
           200,
-          scrollable: find.byType(Scrollable).first,
+          // That screen's own list: the editor's is still mounted underneath
+          // a pushed route and comes first in the tree.
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('serving-package-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
         );
         expect(find.text(unit), findsOneWidget);
       }
@@ -394,7 +414,7 @@ void main() {
     ) async {
       await openFixSheet(tester);
 
-      await tester.tap(find.text('Unmatch this line'));
+      await tester.tap(find.text('Remove from this recipe'));
       await pumpFrames(tester, frames: 12);
 
       expect(find.text('tap to match a food'), findsWidgets);

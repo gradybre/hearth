@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 
 import '../../support/app_harness.dart';
+import 'editor_navigation.dart';
 
 /// Telling Hearth which product a food is, at the shop (spec §5.7).
 void main() {
@@ -21,13 +22,16 @@ void main() {
   /// field rather than a descendant of it, so widgetWithText cannot see it.
   Future<Finder> field(WidgetTester tester, String hint) async {
     final Finder finder = find.widgetWithText(TextField, hint);
-    // The editor is a ListView and this section sits below the fold, so at
-    // any text size the field has to be scrolled to before it is built.
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // Inside the editor's preferences fold since S06, and below the fold of
+    // the screen on top of that, so it has to be opened and then scrolled to.
+    await revealPreference(tester, finder);
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     return finder;
   }
 
@@ -38,6 +42,13 @@ void main() {
     String? pack,
   }) async {
     await tester.enterText(find.byType(TextField).first, name);
+    // Settled before the next field is touched. Two `enterText` calls in one
+    // frame leave the second acting on an element tree the first has already
+    // dirtied, and what comes out is a draft whose name holds the link while
+    // both fields on screen show the right thing — a disagreement between
+    // what is displayed and what is stored that reads like an editor bug and
+    // is a missing pump.
+    await pumpFrames(tester);
     if (link != null) {
       await tester.enterText(
         await field(tester, 'walmart.com/ip/…/10450479'),
@@ -46,7 +57,12 @@ void main() {
       await pumpFrames(tester);
     }
     if (pack != null) {
+      // The package amount is on "Serving & package" now (S07), not at the
+      // foot of the editor under the Walmart fields.
+      await openServingAndPackage(tester);
       await tester.enterText(await field(tester, '10 oz'), pack);
+      await pumpFrames(tester);
+      await useThesePortions(tester);
     }
     await pumpFrames(tester);
   }
@@ -80,13 +96,11 @@ void main() {
     await openNewFood(tester);
 
     await fill(tester, name: 'Ground beef', link: 'ground beef');
-    // The section sits at the foot of the editor — below the servings, which
-    // are what the screen is actually for — so the warning has to be scrolled
-    // to before a ListView has built it.
-    await tester.scrollUntilVisible(
+    // In the preferences fold, which filling the link above has already
+    // opened; it still has to be scrolled to.
+    await revealPreference(
+      tester,
       find.textContaining('No item number in that'),
-      200,
-      scrollable: find.byType(Scrollable).first,
     );
 
     expect(find.textContaining('No item number in that'), findsOneWidget);

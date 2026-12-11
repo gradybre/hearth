@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/planning/week.dart';
@@ -74,4 +74,34 @@ class LoggingIntent {
 
   @override
   String toString() => 'LoggingIntent($date, $slot, eaten: $eaten)';
+}
+
+/// The meal a screen's work belongs to, for the screens below the one that
+/// knew it (spec §5.2, S01–S05).
+///
+/// Food creation is three or four screens deep: the log sheet offers a
+/// barcode, the scanner finds nothing, the miss offers to add by hand, and
+/// the editor saves. Threading an intent through each of those as a
+/// constructor parameter means four call sites that can each forget it, and
+/// forgetting it is silent — the food saves and the meal does not.
+///
+/// So each route that carries an intent in its extra puts it here, and
+/// `IngredientFoodCaptureScope.routeExtra` reads it back when building the
+/// next extra. Exactly the mechanism the ingredient capture beside it uses,
+/// for exactly the same reason.
+class LoggingIntentScope extends InheritedWidget {
+  const LoggingIntentScope({
+    required this.intent,
+    required super.child,
+    super.key,
+  });
+
+  final LoggingIntent intent;
+
+  static LoggingIntent? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LoggingIntentScope>()?.intent;
+
+  @override
+  bool updateShouldNotify(LoggingIntentScope oldWidget) =>
+      intent != oldWidget.intent;
 }

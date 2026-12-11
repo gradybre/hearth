@@ -122,7 +122,7 @@ class _CookTimerBarState extends ConsumerState<CookTimerBar>
                   Text(
                     anyRinging ? 'now' : countdown(soonest.remainingAt(now)),
                     style: context.text.ingredient.copyWith(
-                      fontSize: 16,
+                      fontSize: 14.5,
                       color: anyRinging ? colors.onAccent : colors.textPrimary,
                     ),
                   ),

@@ -1,5 +1,6 @@
 import '../../domain/models/food.dart';
 import 'quantity_mapper.dart';
+import 'stated_nutrients_codec.dart';
 
 /// A food as the `upsert_food` RPC expects it, built without touching Flutter.
 ///
@@ -62,6 +63,10 @@ abstract final class FoodPayload {
         // (the user having removed it). Writing the key is how this build says
         // which of the two it means (spec R13).
         'mass_display_mode': food.massDisplayMode.toStorage(),
+        // Stated for the same reason, and with the same meaning: an omitted
+        // key is an older client with nothing to say, an explicit null is
+        // somebody having cleared the preference (spec §4, contract 1).
+        'preferred_serving_id': food.preferredServingId,
         // A record this build already knows the server would refuse is left out
         // rather than pushed. An absent key means 'nothing to say about this',
         // so the stored relationship is preserved server-side and the rest of
@@ -91,6 +96,13 @@ abstract final class FoodPayload {
               'sodium_mg': food.servingOptions[i].macros.sodiumMg,
               'cholesterol_mg': food.servingOptions[i].macros.cholesterolMg,
               'sort_order': i,
+              // Null here is "no record kept", which the server stores as
+              // null and every build reads as all four stated. It is not the
+              // empty string, which would claim the serving states none of
+              // them (spec §4, contract 3).
+              'stated_nutrients': encodeStatedNutrients(
+                food.servingOptions[i].statedNutrients,
+              ),
             },
         ],
       };

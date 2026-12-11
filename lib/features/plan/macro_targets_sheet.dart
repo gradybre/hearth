@@ -5,6 +5,8 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/error_summary.dart';
+import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/planning/day_format.dart';
 import '../../domain/planning/day_progress.dart';
@@ -26,6 +28,21 @@ Future<void> showMacroTargetsSheet(
   final PlanRepository repository = container.read(planRepositoryProvider);
   final bool isCurrentWeek =
       week == startOfWeek(clock?.call() ?? DateTime.now());
+  // A sheet is a screen, not part of the card it was opened from
+  // (review N10).
+  //
+  // The action that opens this lives inside the day's `InkCard`, which
+  // swaps the theme for its subtree — deliberately, and that swap is the
+  // whole mechanism by which one dark card works in both modes.
+  // `showModalBottomSheet` then captures the launching context's inherited
+  // themes, also deliberately, so that a menu looks like the thing it came
+  // from. Neither piece is wrong, and together they drew this entire sheet
+  // in ink on a light-mode phone.
+  //
+  // The navigator's own context sits above every card, so its theme is the
+  // app's. Taken here rather than inside the builder, whose context is the
+  // one already carrying the capture.
+  final ThemeData appTheme = Theme.of(Navigator.of(context).context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -34,12 +51,15 @@ Future<void> showMacroTargetsSheet(
       maxHeight: MediaQuery.sizeOf(context).height * 0.9,
     ),
     backgroundColor: Colors.transparent,
-    builder: (BuildContext context) => _MacroTargetsSheet(
-      week: week,
-      userId: userId,
-      repository: repository,
-      openedOnCurrentWeek: isCurrentWeek,
-      clock: clock,
+    builder: (BuildContext context) => Theme(
+      data: appTheme,
+      child: _MacroTargetsSheet(
+        week: week,
+        userId: userId,
+        repository: repository,
+        openedOnCurrentWeek: isCurrentWeek,
+        clock: clock,
+      ),
     ),
   );
 }
@@ -58,11 +78,15 @@ class TargetSourceAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => showMacroTargetsSheet(context),
+    // "Change ongoing targets" rather than "Using ongoing targets ·
+    // Change": the dot was carrying a state and a verb at once, and this
+    // is a button, so the verb belongs at the front where a screen reader
+    // reaches it first. The brief rules out the dot either way.
     child: Text(
       resolution?.source == TargetSource.ongoing
-          ? 'Using ongoing targets · Change'
+          ? 'Change ongoing targets'
           : hasTargets
-          ? 'This week’s targets · Change'
+          ? 'Change this week’s targets'
           : 'Set targets',
     ),
   );
@@ -108,6 +132,19 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
   bool _saving = false;
   String? _error;
 
+  /// What a refused save objected to, and where (review N07).
+  ///
+  /// It used to be one sentence — "Enter a number of zero or more for each
+  /// target" — drawn below the fields, which on a phone is below the fold.
+  /// Pressing Save appeared to do nothing, and finding the offending field
+  /// was the reader's job. [FormErrorSummary] is the app's existing answer
+  /// to exactly that (F01); this is the third form to use it.
+  List<FormProblem> _problems = <FormProblem>[];
+
+  final Map<String, FocusNode> _focus = <String, FocusNode>{};
+
+  FocusNode _focusFor(String label) => _focus.putIfAbsent(label, FocusNode.new);
+
   List<TextEditingController> get _controllers => <TextEditingController>[
     _kcal,
     _protein,
@@ -144,6 +181,9 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
 
   @override
   void dispose() {
+    for (final FocusNode node in _focus.values) {
+      node.dispose();
+    }
     for (final TextEditingController controller in _controllers) {
       controller.dispose();
     }
@@ -216,21 +256,57 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
     return _initial != null;
   }
 
+  /// The fields, paired with what they are called on screen.
+  ///
+  /// The same order and the same labels the sheet draws them in, so a
+  /// problem can name the field rather than the position.
+  List<(TextEditingController, String)> get _labelled =>
+      <(TextEditingController, String)>[
+        (_kcal, 'kcal'),
+        (_protein, 'Protein'),
+        (_carbs, 'Carbs'),
+        (_fat, 'Fat'),
+        (_fiber, 'Fiber g'),
+        (_sodium, 'Sodium mg'),
+        (_cholesterol, 'Chol. mg'),
+      ];
+
+  /// Every field that cannot be saved, in the order they are read.
+  ///
+  /// A blank optional nutrient is not one of them: blank means the Daily
+  /// Value, which is documented behaviour and must not become an error.
+  List<FormProblem> _validate() => <FormProblem>[
+    for (final (TextEditingController controller, String label) in _labelled)
+      if (controller.text.trim().isNotEmpty)
+        if (double.tryParse(controller.text.trim()) case final double? value
+            when value == null || !value.isFinite || value < 0)
+          FormProblem(
+            // NaN and infinity parse: `double.tryParse('NaN')` returns a
+            // double, not null. They are not numbers anybody can be asked
+            // to eat, so they read as the same mistake as a word.
+            message: value == null || !value.isFinite
+                ? '$label needs a number. Leave an optional nutrient blank '
+                      'to use its Daily Value.'
+                : '$label must be zero or more.',
+            fieldLabel: label,
+            goTo: () => _focusFor(label).requestFocus(),
+          ),
+  ];
+
   Future<void> _save() async {
     if (!_canWrite(ongoing: _useOngoing)) return;
-    for (final TextEditingController controller in _controllers) {
-      final String text = controller.text.trim();
-      if (text.isEmpty) continue;
-      final double? value = double.tryParse(text);
-      if (value == null || !value.isFinite || value < 0) {
-        setState(
-          () => _error =
-              'Enter a number of zero or more for each '
-              'target. Optional nutrients can be left blank.',
-        );
-        return;
-      }
+    final List<FormProblem> problems = _validate();
+    if (problems.isNotEmpty) {
+      setState(() {
+        _problems = problems;
+        _error = null;
+      });
+      // The first blocking field takes focus, which is also what scrolls it
+      // into view. Working down from there is the reader's own order.
+      problems.first.goTo();
+      return;
     }
+    setState(() => _problems = <FormProblem>[]);
     final MacroTargets targets = _enteredTargets();
     await _write(
       () => _useOngoing
@@ -305,12 +381,16 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(HearthSpacing.lg),
             children: <Widget>[
-              Text('Weekly targets', style: context.text.sectionHeader),
+              // "Daily targets", because that is what the numbers are
+              // (review N15). "Weekly targets" described daily figures: the
+              // week is the span they apply to, not the quantity they
+              // measure, and the span now says so on its own line.
+              Text('Daily targets', style: context.text.sectionHeader),
               const SizedBox(height: HearthSpacing.xs),
-              Text(_weekRange, style: context.text.body),
+              Text('Applies to $_weekRange', style: context.text.body),
               const SizedBox(height: HearthSpacing.xxs),
               Text(
-                'Your daily targets, private to you.',
+                'Private to you.',
                 style: context.text.metadata.copyWith(color: colors.textMuted),
               ),
               if (_initial == null && sameAccount) ...<Widget>[
@@ -326,6 +406,13 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
                   const Center(child: CircularProgressIndicator()),
               ],
               if (_initial != null && sameAccount) ...<Widget>[
+                // Above the fields, which is the only place an explanation
+                // of a refused save can be read — the old one sat under
+                // them, below the fold on a phone (review N07, defect F01).
+                if (_problems.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: HearthSpacing.lg),
+                  FormErrorSummary(problems: _problems),
+                ],
                 const SizedBox(height: HearthSpacing.lg),
                 if (_openedOnCurrentWeek && !_hasOngoing)
                   CheckboxListTile(
@@ -423,10 +510,26 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
                 spacing: HearthSpacing.sm,
                 overflowSpacing: HearthSpacing.sm,
                 children: <Widget>[
+                  // `_dirty` was already tracked, for whether the ongoing
+                  // boundary may be stopped — it just was not consulted on
+                  // the way out, so seven typed targets went to one tap on
+                  // Cancel or one back gesture (review N07, defect F01).
                   TextButton(
                     onPressed: _saving
                         ? null
-                        : () => Navigator.of(context).pop(),
+                        : () async {
+                            if (!_dirty) {
+                              Navigator.of(context).pop();
+                              return;
+                            }
+                            if (await UnsavedWorkGuard.confirm(
+                                  context,
+                                  'these targets',
+                                ) &&
+                                context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
                     child: const Text('Cancel'),
                   ),
                   FilledButton(
@@ -482,8 +585,12 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
               child: _TargetField(
                 controller: controller,
                 label: label,
+                focusNode: _focusFor(label),
                 enabled: editable,
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: (_) => setState(() {
+                  _error = null;
+                  _problems = <FormProblem>[];
+                }),
               ),
             ),
         ],
@@ -496,12 +603,14 @@ class _TargetField extends StatelessWidget {
   const _TargetField({
     required this.controller,
     required this.label,
+    required this.focusNode,
     required this.enabled,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final String label;
+  final FocusNode focusNode;
   final bool enabled;
   final ValueChanged<String> onChanged;
 
@@ -523,6 +632,7 @@ class _TargetField extends StatelessWidget {
         child: TextField(
           key: ValueKey<String>('target-$label'),
           controller: controller,
+          focusNode: focusNode,
           enabled: enabled,
           onChanged: onChanged,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

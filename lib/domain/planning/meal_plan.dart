@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 import '../models/macros.dart';
+import 'cooked_batch.dart';
 import 'logged_portion.dart';
 import 'nutrient_coverage.dart';
 
@@ -52,6 +53,7 @@ class MacroSnapshot {
     this.coverage = const NutrientCoverage.notRecorded(),
     this.usesApproximatePackageNutrition = false,
     this.loggedPortion,
+    this.cookedBatch,
     this.unreadFields = const <String, Object?>{},
   });
 
@@ -100,6 +102,25 @@ class MacroSnapshot {
   LoggedPortion? get usableLoggedPortion =>
       loggedPortion?.matchesServings(servings) == true ? loggedPortion : null;
 
+  /// The measured pot this portion was a share of, when one was weighed
+  /// (review N12).
+  ///
+  /// Frozen here with everything else, and for the same reason: the recipe's
+  /// yield can be rescaled tomorrow and this batch still weighed what it
+  /// weighed. Null is the ordinary state and means servings were entered
+  /// directly — which is every meal logged before this existed, and still the
+  /// default when nobody weighed the pot.
+  final CookedBatch? cookedBatch;
+
+  /// The basis only when it still explains the stored count.
+  ///
+  /// Check this before showing or converting it, exactly as
+  /// [usableLoggedPortion] requires: an older client can correct the portion
+  /// while preserving this object, and a pot that no longer accounts for the
+  /// count is not evidence of it.
+  CookedBatch? get usableCookedBatch =>
+      cookedBatch?.matchesServings(servings) == true ? cookedBatch : null;
+
   /// Keys this version does not understand, carried so it cannot destroy them.
   ///
   /// A snapshot is frozen history, and a *newer* client may have written
@@ -123,6 +144,7 @@ class MacroSnapshot {
       other.usesApproximatePackageNutrition ==
           usesApproximatePackageNutrition &&
       other.loggedPortion == loggedPortion &&
+      other.cookedBatch == cookedBatch &&
       // In the comparison because a round-trip test written as
       // `roundTrip(x) == x` is the natural way to guard this, and without it
       // that test passes while the fields are being lost.
@@ -233,6 +255,11 @@ class MealPlanEntry {
     // and a caller that has nothing new to say should not have to restate it.
     bool? usesApproximatePackage,
     LoggedPortion? loggedPortion,
+    // The measured pot, when this portion was weighed out of one (N12).
+    // Optional for the same reason as the two above: a caller correcting a
+    // portion has nothing new to say about the batch, and must not have to
+    // restate it to avoid losing it.
+    CookedBatch? cookedBatch,
   }) {
     final double logged = portion ?? servings;
     final MacroSnapshot? previous = isLogged ? macroSnapshot : null;
@@ -241,6 +268,7 @@ class MealPlanEntry {
         : servings;
     final LoggedPortion? savedBasis = previous?.usableLoggedPortion;
     LoggedPortion? evidence = loggedPortion;
+    CookedBatch? batch = cookedBatch;
     Map<String, Object?> unread =
         previous?.unreadFields ?? const <String, Object?>{};
     if (previous != null) {
@@ -256,6 +284,32 @@ class MealPlanEntry {
       evidence = entered?.matchesServings(logged) == true
           ? entered
           : savedBasis?.withServings(logged);
+      // The pot is a measurement, and a corrected count means the share of
+      // it was different from what was entered. Rather than deriving a gram
+      // figure nobody weighed, the record is kept as invalidated evidence —
+      // the same answer, by the same mechanism, that a stale portion receipt
+      // gets just below.
+      final CookedBatch? savedBatch = previous.usableCookedBatch;
+      batch = cookedBatch ?? savedBatch;
+      if (batch != null && !batch.matchesServings(logged)) {
+        unread = <String, Object?>{
+          ...unread,
+          'cooked_batch': <String, Object?>{
+            ...batch.toJson(),
+            'invalidated': true,
+          },
+        };
+        batch = null;
+      }
+      if (savedBatch == null && previous.cookedBatch != null) {
+        unread = <String, Object?>{
+          ...unread,
+          'cooked_batch': <String, Object?>{
+            ...previous.cookedBatch!.toJson(),
+            'invalidated': true,
+          },
+        };
+      }
       if (savedBasis == null && previous.loggedPortion != null) {
         // Preserve the old receipt, but never revive it if a generic
         // correction happens to land on the same count it once described.
@@ -294,6 +348,7 @@ class MealPlanEntry {
         capturedAt: previous?.capturedAt ?? at,
         label: previous?.label ?? label,
         loggedPortion: evidence,
+        cookedBatch: batch,
         // Required, not defaulted. Defaulting to `ofOne(liveMacros)` looked
         // harmless and was the whole bug wearing a hat: a recipe's summed
         // total is non-null whenever *any* ingredient stated the nutrient, so

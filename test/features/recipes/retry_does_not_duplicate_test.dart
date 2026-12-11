@@ -5,6 +5,7 @@ import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/data/repositories/plan_repository.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/planning/cooked_batch.dart';
 import 'package:hearth/domain/planning/logged_portion.dart';
 import 'package:hearth/domain/planning/meal_plan.dart';
 import 'package:hearth/domain/planning/nutrient_coverage.dart';
@@ -47,7 +48,7 @@ void main() {
       extraOverrides: <Object>[planRepositoryProvider.overrideWithValue(plans)],
     );
 
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     // Scrolled to first: the day screen's primary "Log food" button sits
     // between the summary and the meals, so a meal near the bottom of the
@@ -58,11 +59,10 @@ void main() {
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text("Freddy's").last);
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, "Freddy's");
     await tester.tap(find.text('Steakburger').last);
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 16);
     await tester.enterText(find.byType(TextField).first, 'Dinner out');
     await pumpFrames(tester, frames: 8);
@@ -115,6 +115,7 @@ class _FailingPlans implements PlanRepository {
     bool usesApproximatePackage = false,
     String? label,
     String? servingOptionId,
+    CookedBatch? cookedBatch,
   }) async {
     if (fail) throw StateError('the entry could not be written');
     return MealPlanEntry(

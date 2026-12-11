@@ -8,6 +8,7 @@ import 'package:hearth/data/auth/local_auth_gateway.dart';
 import '../features/foods/label_scan_test.dart' show FakeLabelReader;
 import '../support/app_harness.dart';
 import '../support/fixtures.dart';
+import '../support/swept_surfaces.dart';
 import 'gallery.dart';
 
 const _scenes = <Scene>[
@@ -24,10 +25,11 @@ const _scenes = <Scene>[
 ];
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
-  await tester.ensureVisible(target);
-  await tester.pump();
-  await tester.tap(target);
-  await pumpFrames(tester, frames: 20);
+  // Scrolled to, not merely ensured visible. S14 moved the recipe editor's
+  // essentials to the top and folded the rest, so on a 320pt window the
+  // ingredient line this repairs is below the fold and a lazy list has not
+  // built it -- which `ensureVisible` reports as a widget that is not there.
+  await SweepTools(tester).reach(target);
 }
 
 void main() {
@@ -52,7 +54,7 @@ void main() {
           ).withHousehold(LocalAuthGateway.account.householdId),
         ],
       );
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       final ingredients = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
@@ -73,7 +75,10 @@ void main() {
         "Read the packet's label",
         'Match a different food',
         'Scan the packet instead',
-        'Unmatch this line',
+        // N20 split one unmatch into two actions: removing the line's
+        // match, and forgetting the household rule it taught. This sheet
+        // offers the first.
+        'Remove from this recipe',
         "Nothing to match — it's a seasoning",
       ];
       for (var index = 0; index < choices.length; index++) {

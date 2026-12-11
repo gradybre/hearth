@@ -69,14 +69,14 @@ void main() {
     testWidgets('says so plainly rather than showing a fake recipe', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
 
       expect(find.text('Your library is empty'), findsOneWidget);
       expect(find.byType(RecipeCard), findsNothing);
     });
 
     testWidgets('still offers a way to add one', (WidgetTester tester) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       expect(find.text('Add'), findsOneWidget);
     });
   });
@@ -85,6 +85,7 @@ void main() {
     testWidgets('renders a card per recipe', (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           shortRibs(),
           aRecipe(id: 'recipe-2', title: 'Weeknight pasta'),
@@ -98,7 +99,11 @@ void main() {
     });
 
     testWidgets('summarises yield and time', (WidgetTester tester) async {
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       expect(find.textContaining('Serves 4'), findsOneWidget);
     });
 
@@ -107,6 +112,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'r', title: 'Tagged', sections: <RecipeSection>[]),
         ],
@@ -128,7 +134,11 @@ void main() {
     testWidgets('each card is one labelled button for a screen reader', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       final SemanticsHandle handle = tester.ensureSemantics();
 
       expect(
@@ -142,7 +152,11 @@ void main() {
     testWidgets('the library meets the tap-target guidelines', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       final SemanticsHandle handle = tester.ensureSemantics();
 
       // iOS's 44, not Android's 48. Hearth ships iOS, macOS and Windows, and
@@ -169,6 +183,7 @@ void main() {
       // light, on a background already fully light, at 3.52:1.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         brightness: Brightness.dark,
         recipes: <Recipe>[shortRibs()],
       );
@@ -199,7 +214,7 @@ void main() {
       // shell's own Settings button now (#58, #61) rather than a second door
       // in this corner called "Household" — so what this guards is that an
       // empty library still has one.
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       await pumpFrames(tester);
 
       expect(find.text('Your library is empty'), findsOneWidget);
@@ -207,7 +222,11 @@ void main() {
     });
 
     testWidgets('and from a populated one', (WidgetTester tester) async {
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       await pumpFrames(tester);
 
       expect(find.byTooltip('Settings'), findsWidgets);
@@ -225,6 +244,7 @@ void main() {
       // this household opens the app for.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[shortRibsWithMatchedOil()],
         foods: <Food>[oliveOilPerTbsp()],
       );
@@ -241,6 +261,7 @@ void main() {
         'as the whole pot', (WidgetTester tester) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[shortRibsWithMatchedOil()],
         foods: <Food>[oliveOilPerTbsp()],
       );
@@ -260,7 +281,11 @@ void main() {
       // "0 kcal" is a number and a lie. The row falls back to the yield
       // the templates drew rather than quoting a total nobody has given
       // it the ingredients to compute.
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       await pumpFrames(tester);
 
       expect(find.textContaining('kcal'), findsNothing);
@@ -274,6 +299,7 @@ void main() {
       // make the figure vanish, and must not let it pass as complete.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(
             id: 'recipe-1',
@@ -317,6 +343,7 @@ void main() {
       // fixed row and the list exists to be scanned.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(
             id: 'long',
@@ -346,6 +373,7 @@ void main() {
       // one thing this must not do (spec §6.3).
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         textScale: 3,
         recipes: <Recipe>[
           aRecipe(
@@ -357,6 +385,13 @@ void main() {
         ],
       );
       await pumpFrames(tester);
+      // At three times the text the chrome above the list fills a phone, so
+      // the first row is below it and a lazy list has not built it.
+      await tester.scrollUntilVisible(
+        find.byType(RecipeCard),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
 
       final Text title = tester.widget<Text>(
         find.descendant(
@@ -379,8 +414,20 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await pumpHearthApp(tester, textScale: 3, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        textScale: 3,
+        recipes: <Recipe>[shortRibs()],
+      );
       await pumpFrames(tester);
+      // At three times the text the chrome above the list fills the phone,
+      // so the row is below it and has not been built yet.
+      await tester.scrollUntilVisible(
+        find.text('Braised short ribs'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
 
       expect(find.byType(RecipeArt), findsNothing);
       expect(
@@ -397,7 +444,11 @@ void main() {
       // nothing on screen to say why; marking it partial keeps the numbers
       // honest without keeping them secret. That rule did not move with
       // the line — it lives on the recipe now.
-      await pumpHearthApp(tester, recipes: <Recipe>[shortRibs()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[shortRibs()],
+      );
       await pumpFrames(tester);
       await tester.tap(find.text('Braised short ribs'));
       await pumpFrames(tester, frames: 16);
@@ -411,6 +462,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[shortRibsWithMatchedOil()],
         foods: <Food>[oliveOilPerTbsp()],
       );
@@ -426,6 +478,7 @@ void main() {
       // was already done.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[shortRibsWithMatchedOil()],
         // Oil measured in tbsp, food knows only grams, no density.
         foods: <Food>[
@@ -464,7 +517,7 @@ void main() {
     testWidgets('opens most recent first, not alphabetically', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: byDate());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: byDate());
       await pumpFrames(tester);
 
       final List<RecipeCard> cards = tester
@@ -476,7 +529,7 @@ void main() {
     testWidgets('the control says which order the list is in', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: byDate());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: byDate());
       await pumpFrames(tester);
 
       // The order the list opens in is the one nobody has to be told, so
@@ -489,7 +542,7 @@ void main() {
     testWidgets('choosing A–Z reorders the list, and says so', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, recipes: byDate());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: byDate());
       await pumpFrames(tester);
 
       await tester.tap(find.textContaining(RegExp(r'^Filters')));
@@ -516,6 +569,7 @@ void main() {
       // the handful of recipes actually cooked every week.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: byDate(),
         favorites: <String>{'old'},
       );

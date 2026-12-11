@@ -6,6 +6,8 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/form_section.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../data/adapters/menu_reader.dart';
 import '../../data/adapters/pdf_pages.dart';
 import '../../data/adapters/photo_picker.dart';
@@ -51,6 +53,24 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
   final TextEditingController _source = TextEditingController();
   DateTime? _documentDate;
   final TextEditingController _pasted = TextEditingController();
+
+  /// One published item, typed rather than pasted (spec §5.2, Q1).
+  ///
+  /// A household may transcribe a chain's own published figures — a sheet
+  /// behind the counter, a single row off a website — and before this the
+  /// only way in was to compose the comma-separated line by hand. The fields
+  /// write that line into the paste box above, so a typed item is read,
+  /// reviewed and saved by exactly the same path as a pasted one: one
+  /// parser, one review, one set of rules about what a menu food is.
+  bool _typingItem = false;
+  final TextEditingController _itemName = TextEditingController();
+  final TextEditingController _itemSection = TextEditingController();
+  final TextEditingController _itemPortion = TextEditingController();
+  final TextEditingController _itemKcal = TextEditingController();
+  final TextEditingController _itemProtein = TextEditingController();
+  final TextEditingController _itemCarb = TextEditingController();
+  final TextEditingController _itemFat = TextEditingController();
+
   bool _saving = false;
   bool _showErrors = false;
 
@@ -105,7 +125,79 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
     _restaurant.dispose();
     _source.dispose();
     _pasted.dispose();
+    _itemName.dispose();
+    _itemSection.dispose();
+    _itemPortion.dispose();
+    _itemKcal.dispose();
+    _itemProtein.dispose();
+    _itemCarb.dispose();
+    _itemFat.dispose();
     super.dispose();
+  }
+
+  /// Whether the typed item has enough on it to be a menu row.
+  ///
+  /// A name and calories. Everything else is allowed to be missing, and the
+  /// line below leaves the gaps empty rather than writing a zero — a blank
+  /// column on a published sheet is a fact nobody recorded, and §5.5 says to
+  /// flag that rather than guess it.
+  bool get _itemIsUsable =>
+      _itemName.text.trim().isNotEmpty && _itemKcal.text.trim().isNotEmpty;
+
+  /// Writes the typed item into the paste box, where it is read and
+  /// reviewed with everything else.
+  void _addTypedItem() {
+    if (!_itemIsUsable) return;
+    final String section = _itemSection.text.trim();
+    final List<String> row = <String>[
+      _itemName.text.trim(),
+      _itemPortion.text.trim(),
+      _itemKcal.text.trim(),
+      _itemProtein.text.trim(),
+      _itemCarb.text.trim(),
+      _itemFat.text.trim(),
+    ];
+    // Trailing blanks carry no information, and a line ending in three
+    // commas reads as a row somebody half-filled rather than one whose
+    // sheet never printed those columns.
+    while (row.length > 3 && row.last.isEmpty) {
+      row.removeLast();
+    }
+    final String existing = _pasted.text.trimRight();
+    final List<String> lines = <String>[
+      if (existing.isNotEmpty) existing,
+      // A heading is a line with no numbers on it, which is how the parser
+      // already reads a menu's own sections — so a typed section needs no
+      // mechanism of its own. Written only when it is not the one the box
+      // already ends under.
+      if (section.isNotEmpty && !_endsUnderSection(existing, section)) section,
+      row.join(', '),
+    ];
+    setState(() {
+      _pasted.text = '${lines.join('\n')}\n';
+      _uncertain = const <AiUncertainty>[];
+      _itemName.clear();
+      _itemPortion.clear();
+      _itemKcal.clear();
+      _itemProtein.clear();
+      _itemCarb.clear();
+      _itemFat.clear();
+    });
+  }
+
+  /// Whether [text] is already under a heading called [section], so a second
+  /// item typed into the same section does not repeat it.
+  ///
+  /// The *last* heading in the box, not the last line: rows typed after a
+  /// heading are still under it, which is exactly the case this exists for
+  /// — two items entered into one section, one after the other.
+  static bool _endsUnderSection(String text, String section) {
+    for (final MenuImportLine line in MenuImport.read(text).reversed) {
+      if (line.isHeading) {
+        return line.name.trim().toLowerCase() == section.toLowerCase();
+      }
+    }
+    return false;
   }
 
   List<MenuImportLine> get _lines => MenuImport.read(_pasted.text);
@@ -559,7 +651,7 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
       appBar: AppBar(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
-        title: Text('Paste a menu', style: context.text.sectionHeader),
+        title: Text('Restaurant', style: context.text.sectionHeader),
         actions: <Widget>[
           Padding(
             padding: const EdgeInsets.only(right: HearthSpacing.sm),
@@ -580,7 +672,19 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
         child: ListView(
           padding: EdgeInsets.all(gutter),
           children: <Widget>[
+            const ScreenTitle('Add menu information'),
+            const SizedBox(height: HearthSpacing.xs),
+            // The scope, said where the typing happens (§5.2, Q1). A
+            // household may transcribe a published menu item; it still lands
+            // in the restaurant's menu and never in the home foods, and this
+            // is the only screen where that distinction is being chosen.
+            Text(
+              'Restaurant foods stay in Restaurant menus.',
+              style: context.text.body.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: HearthSpacing.lg),
             TextField(
+              key: const Key('menu-restaurant'),
               controller: _restaurant,
               textCapitalization: TextCapitalization.words,
               onChanged: (String _) =>
@@ -593,6 +697,18 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
               ),
             ),
             const SizedBox(height: HearthSpacing.lg),
+            if (ref.watch(menuReaderProvider) != null) ...<Widget>[
+              Text(
+                'Choose a nutrition guide',
+                style: context.text.sectionHeader,
+              ),
+              const SizedBox(height: HearthSpacing.xxs),
+              Text(
+                'Use a PDF, photo or screenshot.',
+                style: context.text.body.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: HearthSpacing.sm),
+            ],
             Text(
               'One item per line: name, portion, calories, protein, carbs, '
               'fat — then fiber, sodium and cholesterol if the sheet gives '
@@ -746,7 +862,13 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
               ),
               const SizedBox(height: HearthSpacing.sm),
             ],
+            Text(
+              'Or paste published nutrition',
+              style: context.text.label.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: HearthSpacing.xs),
             TextField(
+              key: const Key('menu-paste'),
               controller: _pasted,
               maxLines: 8,
               minLines: 4,
@@ -756,6 +878,99 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
               decoration: const InputDecoration(
                 hintText: 'Chicken, 4 oz, 180, 32, 0, 7',
               ),
+            ),
+            const SizedBox(height: HearthSpacing.md),
+            FormSection(
+              title: 'Enter a published item manually',
+              sectionKey: const Key('type-an-item'),
+              expanded: _typingItem,
+              onExpandedChanged: (bool open) =>
+                  setState(() => _typingItem = open),
+              children: <Widget>[
+                const SizedBox(height: HearthSpacing.sm),
+                Text(
+                  'The restaurant\'s own published figures, copied. Hearth '
+                  'does not estimate a menu item.',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.md),
+                TextField(
+                  key: const Key('typed-item-name'),
+                  controller: _itemName,
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (String _) => setState(() {}),
+                  style: context.text.body,
+                  decoration: const InputDecoration(
+                    labelText: 'Item',
+                    hintText: 'Nuggets (8 count)',
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                TextField(
+                  key: const Key('typed-item-section'),
+                  controller: _itemSection,
+                  textCapitalization: TextCapitalization.words,
+                  style: context.text.body,
+                  decoration: const InputDecoration(
+                    labelText: 'Menu section',
+                    hintText: 'Entrées · optional',
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                TextField(
+                  key: const Key('typed-item-portion'),
+                  controller: _itemPortion,
+                  style: context.text.body,
+                  decoration: const InputDecoration(
+                    labelText: 'Portion',
+                    hintText: '8 pieces',
+                  ),
+                ),
+                const SizedBox(height: HearthSpacing.sm),
+                Wrap(
+                  spacing: HearthSpacing.sm,
+                  runSpacing: HearthSpacing.sm,
+                  children: <Widget>[
+                    for (final (String label, Key key, TextEditingController c)
+                        in <(String, Key, TextEditingController)>[
+                          ('Calories', const Key('typed-item-kcal'), _itemKcal),
+                          (
+                            'Protein (g)',
+                            const Key('typed-item-protein'),
+                            _itemProtein,
+                          ),
+                          (
+                            'Carbs (g)',
+                            const Key('typed-item-carb'),
+                            _itemCarb,
+                          ),
+                          ('Fat (g)', const Key('typed-item-fat'), _itemFat),
+                        ])
+                      SizedBox(
+                        width: 150,
+                        child: TextField(
+                          key: key,
+                          controller: c,
+                          keyboardType: TextInputType.number,
+                          onChanged: (String _) => setState(() {}),
+                          style: context.text.body,
+                          decoration: InputDecoration(labelText: label),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HearthSpacing.md),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton(
+                    key: const Key('add-typed-item'),
+                    onPressed: _itemIsUsable ? _addTypedItem : null,
+                    child: const Text('Add to the list'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: HearthSpacing.lg),
             // Under the paste box, not above it. These are facts *about* the

@@ -974,12 +974,14 @@ final List<_Destination> _destinations = <_Destination>[
       await tools.reach(find.text(_recipeTitle));
       await tools.reach(find.widgetWithText(FilledButton, 'Start cooking'));
     },
-    arrived: find.byTooltip('Finish cooking'),
+    // Finish carries a word now (review N18) and never folds away: the
+    // one action on this screen that must not be a tap behind a menu.
+    arrived: find.byKey(const ValueKey<String>('cook-finish')),
   ),
   _Destination(
     name: 'the week',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
     },
     arrived: find.byTooltip('Previous week'),
@@ -1066,7 +1068,7 @@ final List<_Destination> _destinations = <_Destination>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Write a recipe'));
+      await tools.reach(find.text('Write or paste a recipe'));
     },
     arrived: find.text('New recipe'),
   ),
@@ -1114,7 +1116,7 @@ final List<_Destination> _destinations = <_Destination>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Eat out'));
+      await tools.reach(find.text('Build what you ordered'));
     },
     arrived: find.text('Chopt'),
   ),

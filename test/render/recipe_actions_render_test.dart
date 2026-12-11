@@ -28,8 +28,11 @@ Future<void> _open(WidgetTester tester, Scene scene) async {
     viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
     recipes: <Recipe>[packageRecipe()],
     foods: <Food>[packageCorn(approximate: true)],
+    // The library is a tab away since Nutrition lands on the diary (N09),
+    // and the tab bar is not in the day's scrollable list, so sweeping for
+    // it finds nothing at three times the text on a small phone.
+    startTab: 'Recipes',
   );
-  await _press(tester, 'Recipes');
   await _press(tester, 'Three-pack corn soup');
   await pumpFrames(tester, frames: 12);
   expect(tester.takeException(), isNull);

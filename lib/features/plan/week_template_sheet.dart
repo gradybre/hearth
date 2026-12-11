@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
+import '../../data/repositories/plan_repository.dart';
 import '../../domain/planning/week_template.dart';
 
 /// Naming a week worth having again (spec §5.6).
@@ -25,14 +28,28 @@ Future<WeekTemplate?> showApplyTemplateSheet(BuildContext context) =>
     );
 
 class _SaveSheet extends StatefulWidget {
-  const _SaveSheet();
+  const _SaveSheet({
+    this.title = 'Save this week',
+    this.note =
+        'Everything planned this week, kept by weekday so you can put it '
+        'on another week later.',
+    this.initialName = '',
+    this.actionLabel = 'Save',
+  });
+
+  final String title;
+  final String note;
+  final String initialName;
+  final String actionLabel;
 
   @override
   State<_SaveSheet> createState() => _SaveSheetState();
 }
 
 class _SaveSheetState extends State<_SaveSheet> {
-  final TextEditingController _name = TextEditingController();
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initialName,
+  );
 
   @override
   void dispose() {
@@ -42,14 +59,13 @@ class _SaveSheetState extends State<_SaveSheet> {
 
   @override
   Widget build(BuildContext context) => _Sheet(
-    title: 'Save this week',
+    title: widget.title,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Everything planned this week, kept by weekday so you can put it '
-          'on another week later.',
+          widget.note,
           style: context.text.metadata.copyWith(
             color: context.colors.textMuted,
           ),
@@ -72,7 +88,7 @@ class _SaveSheetState extends State<_SaveSheet> {
           height: HearthTouch.minTarget,
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(_name.text),
-            child: const Text('Save'),
+            child: Text(widget.actionLabel),
           ),
         ),
       ],
@@ -85,50 +101,159 @@ class _ApplySheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<WeekTemplate> templates =
-        ref.watch(weekTemplatesProvider).value ?? const <WeekTemplate>[];
+    final AsyncValue<List<WeekTemplate>> saved = ref.watch(
+      weekTemplatesProvider,
+    );
 
     return _Sheet(
       title: 'Use a saved week',
-      child: templates.isEmpty
-          ? Text(
-              'No saved weeks yet. Plan a week you like, then save it from '
-              'the bookmark button.',
-              style: context.text.body.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (final WeekTemplate template in templates)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(template.name, style: context.text.body),
-                    subtitle: Text(
-                      '${template.entries.length} '
-                      '${template.entries.length == 1 ? 'meal' : 'meals'}',
-                      style: context.text.metadata.copyWith(
-                        color: context.colors.textMuted,
-                      ),
-                    ),
-                    trailing: IconButton(
-                      onPressed: () async {
-                        await ref
-                            .read(planRepositoryProvider)
-                            .deleteTemplate(template.id);
-                        ref.invalidate(weekTemplatesProvider);
-                      },
-                      tooltip: 'Forget ${template.name}',
-                      icon: const Icon(Icons.delete_outline),
-                    ),
-                    onTap: () => Navigator.of(context).pop(template),
-                  ),
-              ],
+      // Three states, not two. `.value ?? []` turned a read failure into
+      // "no saved weeks yet" — an answer about the saved weeks given by
+      // something that never managed to ask (review N06).
+      child: switch (saved) {
+        AsyncError() => UnreadableNotice(
+          what: 'Your saved weeks could not be read.',
+          onRetry: () => ref.invalidate(weekTemplatesProvider),
+          compact: true,
+        ),
+        AsyncLoading() => const Padding(
+          padding: EdgeInsets.symmetric(vertical: HearthSpacing.xl),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        AsyncValue<List<WeekTemplate>>(:final List<WeekTemplate>? value)
+            when value == null || value.isEmpty =>
+          Text(
+            'No saved weeks yet. Plan a week you like, then save it from '
+            'this menu — “Save this week to use again”.',
+            style: context.text.body.copyWith(
+              color: context.colors.textSecondary,
             ),
+          ),
+        AsyncValue<List<WeekTemplate>>(:final List<WeekTemplate> value) =>
+          _SavedWeeks(templates: value),
+      },
     );
   }
 }
+
+/// The saved weeks, each with what it holds and what can be done to it.
+class _SavedWeeks extends ConsumerWidget {
+  const _SavedWeeks({required this.templates});
+
+  final List<WeekTemplate> templates;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Scrolls. A dozen saved weeks at three times the text ran off the
+    // bottom of the sheet with no way to reach the last of them (review
+    // N06). The height is the sheet's to decide; this only has to be
+    // scrollable within it.
+    return ListView(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      children: <Widget>[
+        for (final WeekTemplate template in templates)
+          _SavedWeekRow(template: template),
+      ],
+    );
+  }
+}
+
+class _SavedWeekRow extends ConsumerWidget {
+  const _SavedWeekRow({required this.template});
+
+  final WeekTemplate template;
+
+  /// What this week will put on the one you are looking at.
+  ///
+  /// Said before it happens rather than counted afterwards: applying is
+  /// additive and lands on days that may already have meals, so the number
+  /// and the days are the review (review N06, spec §5.3).
+  String get _summary {
+    final Set<int> weekdays = <int>{
+      for (final TemplateEntry entry in template.entries) entry.weekday,
+    };
+    final int meals = template.entries.length;
+    return '$meals ${meals == 1 ? 'meal' : 'meals'} across '
+        '${weekdays.length} ${weekdays.length == 1 ? 'day' : 'days'}';
+  }
+
+  Future<void> _rename(BuildContext context, WidgetRef ref) async {
+    final String? name = await showRenameTemplateSheet(context, template);
+    if (name == null || name.trim().isEmpty) return;
+    await ref
+        .read(planRepositoryProvider)
+        .putTemplate(
+          WeekTemplate(
+            id: template.id,
+            name: name,
+            entries: template.entries,
+            updatedAt: template.updatedAt,
+          ),
+        );
+    ref.invalidate(weekTemplatesProvider);
+  }
+
+  Future<void> _forget(BuildContext context, WidgetRef ref) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    await repository.deleteTemplate(template.id);
+    ref.invalidate(weekTemplatesProvider);
+    // A week somebody spent an evening planning, removed by one tap on an
+    // icon. `putTemplate` puts back the same week, id included, rather
+    // than a copy of it.
+    showUndoSnackBar(
+      messenger,
+      message: 'Forgot “${template.name}”.',
+      onUndo: () async {
+        await repository.putTemplate(template);
+        ref.invalidate(weekTemplatesProvider);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(template.name, style: context.text.body),
+    subtitle: Text(
+      _summary,
+      style: context.text.metadata.copyWith(color: context.colors.textMuted),
+    ),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        IconButton(
+          onPressed: () => _rename(context, ref),
+          tooltip: 'Rename ${template.name}',
+          icon: const Icon(Icons.edit_outlined),
+        ),
+        IconButton(
+          onPressed: () => _forget(context, ref),
+          tooltip: 'Forget ${template.name}',
+          icon: const Icon(Icons.delete_outline),
+        ),
+      ],
+    ),
+    onTap: () => Navigator.of(context).pop(template),
+  );
+}
+
+/// Renaming a saved week.
+Future<String?> showRenameTemplateSheet(
+  BuildContext context,
+  WeekTemplate template,
+) => showModalBottomSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  builder: (BuildContext context) => _SaveSheet(
+    title: 'Rename this saved week',
+    note: 'The meals in it do not change.',
+    initialName: template.name,
+    actionLabel: 'Rename',
+  ),
+);
 
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.title, required this.child});
@@ -153,15 +278,24 @@ class _Sheet extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(HearthSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: context.text.sectionHeader),
-              const SizedBox(height: HearthSpacing.sm),
-              child,
-              const SizedBox(height: HearthSpacing.md),
-            ],
+          // Bounded, with whatever is left over handed to the child. A
+          // sheet whose content is as tall as its content happens to be
+          // runs off the bottom of a small phone at three times the text,
+          // and a RenderFlex overflow is not a scroll bar (review N06).
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: context.text.sectionHeader),
+                const SizedBox(height: HearthSpacing.sm),
+                Flexible(child: child),
+                const SizedBox(height: HearthSpacing.md),
+              ],
+            ),
           ),
         ),
       ),

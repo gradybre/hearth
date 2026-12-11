@@ -55,7 +55,7 @@ void main() {
       foods: <Food>[yogurt()],
       entries: <MealPlanEntry>[lunch()],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     return db;
   }
@@ -121,7 +121,7 @@ void main() {
         selectedDateProvider.overrideWith(_FixedDate.new),
       ],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     await openOptions(tester);
     await tester.tap(find.text('Move to another day or meal…'));

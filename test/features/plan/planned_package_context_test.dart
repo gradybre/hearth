@@ -46,7 +46,7 @@ void main() {
       ),
     );
     final db = await pumpHearthApp(tester, foods: [food]);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     await tester.tap(find.byTooltip('Add to breakfast'));
     await pumpFrames(tester);
@@ -106,7 +106,7 @@ void main() {
     );
     await pumpFrames(tester, frames: 12);
     expect(find.textContaining('600 kcal'), findsOneWidget);
-    await tester.tap(find.text('Log as eaten · Breakfast · Today'));
+    await tester.tap(find.text('Log as eaten for breakfast today'));
     await pumpFrames(tester, frames: 12);
     final logged = PlanMapper.entryToDomain(
       (await db.select(db.mealPlanEntries).get()).single,

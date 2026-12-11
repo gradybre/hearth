@@ -116,7 +116,7 @@ void main() {
     final SemanticsHandle handle = tester.ensureSemantics();
 
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
 
     expect(
@@ -132,7 +132,7 @@ void main() {
     final SemanticsHandle handle = tester.ensureSemantics();
 
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
     await tester.tap(find.text('Week'));
     await pumpFrames(tester);
@@ -224,10 +224,9 @@ void main() {
       );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Eat out');
+      await addRecipeVia(tester, 'Build what you ordered');
       await pumpFrames(tester, frames: 12);
-      await tester.tap(find.text("Freddy's"));
-      await pumpFrames(tester, frames: 12);
+      await openRestaurantBuilder(tester, "Freddy's");
 
       // Both states of a row, because "selected" is announced in both and the
       // stepper and the take-out button only exist in one of them.
@@ -264,7 +263,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
     await tester.tap(find.byIcon(Icons.add).first);
     await pumpFrames(tester);

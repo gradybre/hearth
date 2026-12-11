@@ -36,18 +36,16 @@ void main() {
           targetsAreOngoing: ongoing,
         );
         final SweepTools tools = SweepTools(tester);
-        await tools.tab('Plan');
+        await tools.tab('Diary');
         // Where the targets came from sits with the figures it
         // explains, behind the card's disclosure since board A2.
         await tools.reach(find.text('Nutrition details'));
         await tools.reach(
           find.text(
-            ongoing
-                ? 'Using ongoing targets · Change'
-                : 'This week’s targets · Change',
+            ongoing ? 'Change ongoing targets' : 'Change this week’s targets',
           ),
         );
-        expect(find.text('Weekly targets'), findsOneWidget);
+        expect(find.text('Daily targets'), findsOneWidget);
         final String variant = ongoing ? 'ongoing' : 'enable';
         await writeScene(tester, Scene(name: '${scene.name}-$variant-top'));
         await tools.bring(find.text('Save targets'));

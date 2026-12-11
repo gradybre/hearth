@@ -48,10 +48,18 @@ Future<void> openRecipe(
   Recipe recipe, {
   List<Food> foods = const <Food>[],
 }) async {
-  await pumpHearthApp(tester, recipes: <Recipe>[recipe], foods: foods);
+  await pumpHearthApp(
+    tester,
+    startTab: 'Recipes',
+    recipes: <Recipe>[recipe],
+    foods: foods,
+  );
   await pumpFrames(tester);
-  await tester.tap(find.text(recipe.title));
-  await pumpFrames(tester, frames: 12);
+  await openRecipeNamed(
+    tester,
+    recipe.title,
+    eatenOut: recipe.kind == RecipeKind.eatenOut,
+  );
   // The reader opens with nutrition closed — board B ends on
   // "Nutrition per serving ›" rather than leading with the figures — so
   // the group below, which is entirely about those figures, opens it.
@@ -173,13 +181,13 @@ void main() {
         ],
       );
       await openRecipe(tester, recipe, foods: <Food>[oil]);
-      expect(
-        find.text('Known nutrition · 1 of 2 ingredients counted'),
-        findsOneWidget,
-      );
+      expect(find.text('1 of 2 ingredients counted'), findsOneWidget);
       expect(
         find.text(
-          '4 servings · 60 kcal each known · 240 kcal whole dish known',
+          // Was "60 kcal each known · 240 kcal whole dish known" — this
+          // file's own word for partial, said twice (review N03).
+          '4 servings · 60 kcal or more each · '
+          '240 kcal or more whole dish',
         ),
         findsOneWidget,
       );
@@ -208,10 +216,7 @@ void main() {
         tester.widget<MacroStatsRow>(find.byType(MacroStatsRow)).macros.kcal,
         480,
       );
-      expect(
-        find.text('Known nutrition · 1 of 2 ingredients counted'),
-        findsOneWidget,
-      );
+      expect(find.text('1 of 2 ingredients counted'), findsOneWidget);
     });
 
     testWidgets('an approximate package remains approximate in both bases', (

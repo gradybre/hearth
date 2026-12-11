@@ -23,6 +23,7 @@ part 'hearth_database.g.dart';
     RecipeIngredients,
     RecipeSteps,
     RecipeFavorites,
+    PinnedFoods,
     Collections,
     RecipeCollections,
     Foods,
@@ -52,11 +53,31 @@ class HearthDatabase extends _$HearthDatabase {
   HearthDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 31;
+  int get schemaVersion => 33;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (Migrator m, int from, int to) async {
+      // v33: personal pinned foods (review N13). A new table, so nothing
+      // existing is read differently — a device that upgrades has no pins,
+      // which is what every device has today.
+      if (from < 33) {
+        await m.createTable(pinnedFoods);
+      }
+      // v32: a food can say which serving to lead with, and a serving can say
+      // which of the four majors somebody actually stated (Phase 2a contracts
+      // 1 and 3). Both additive and nullable, and null is today's reading in
+      // each case: no preference, so the first row leads; no record kept, so
+      // all four count as stated. Nothing is backfilled and no historical
+      // zero is reinterpreted.
+      if (from < 32) {
+        await _addColumnIfMissing(m, foods, foods.preferredServingId);
+        await _addColumnIfMissing(
+          m,
+          foodServingOptions,
+          foodServingOptions.statedNutrients,
+        );
+      }
       // Existing exact-week targets keep their meaning. No rows are inferred
       // or backfilled: only a reviewed Save starts an ongoing schedule.
       if (from < 30) {
