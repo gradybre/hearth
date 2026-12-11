@@ -145,7 +145,55 @@ from Material, so it now asks for the higher of the two floors.
 - "Logged + planned" and "Known meal subtotal · incomplete" still join with
   centred dots. That is N10, phase F.
 
-## Phase C — plan data integrity (N01, N05) · not started
+## Phase C — plan data integrity (N01, N05) · done
+
+**N01 — a copy keeps the serving it was planned in.** `copyDay` carried the
+slot, the type, the ref and a servings *count*, while its own single-entry
+sibling `copyAsPlanned` carried the serving id. One 170 g pot copied to Friday
+arrived as one of whatever the food lists first, and the number on the day was
+wrong in the way hardest to notice: "1" still read as "1". Week templates had
+the same hole one level deeper — `TemplateEntry` had no serving at all, so a
+saved week lost it permanently.
+
+Both carry it now. The JSON writes the key only where there is one, so an
+ordinary template serialises exactly as before and two phones' copies of an
+untouched template stay identical; an absent or blank id means the default,
+never an invented serving. A serving since deleted resolves to nothing rather
+than to the first row — the resolver already did this, and it is locked rather
+than changed, because a confident wrong number is worse than a visible gap.
+
+*Tests:* nine, including the round trip through the stored text rather than
+the object in hand, a template written before the field existed, and a blank
+value.
+
+**N05 — a fan-out lands whole or not at all.** Copy day, apply template and
+meal-prep assignment each wrote one entry at a time in its own transaction. A
+failure on the fourth of six left three meals on two days and nothing on the
+third, with no record of which half had happened and a retry that doubled the
+half that had. Each is one transaction now, `add`'s own nesting as a savepoint
+inside it, and each returns what it created.
+
+That return value pays for the Undo: a copy can land four meals on four days,
+and taking it back by hand is four navigations and however many swipes. Both
+confirmations carry Undo, and it removes those entries and only those — a
+destination day that already had something on it keeps it.
+
+*Tests:* eight at the repository, forcing failure through the id factory
+(called once per entry, failing inside the per-entry transaction, which is
+where a real write would); three through the UI for the Undo and the picker.
+
+**Remaining limitations.**
+
+- The picker's double-press guard is a lock, not a regression fix. The second
+  press was expected to pop the day along with the sheet and does not: the
+  sheet's route is still topmost while it animates out. The guard stays —
+  two lines against a hazard absent only by timing — and the test says which
+  of the two it is.
+- `copyDay` and `applyTemplate` changed return type from `int` to the entries
+  they created. Three call sites and four tests moved with them; nothing else
+  reads either.
+- The Undo removes rows through the ordinary soft-delete path every other
+  delete in the app uses. Nothing here is new ground for sync.
 
 ## Phase D — Copy day (N21 and the follow-up) · not started
 
