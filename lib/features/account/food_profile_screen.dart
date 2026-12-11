@@ -87,6 +87,62 @@ class _FoodProfileScreenState extends ConsumerState<FoodProfileScreen> {
     }
   }
 
+  /// What the screen is while the profile cannot be read.
+  ///
+  /// No fields, so there is nothing to type into and nothing to save; a
+  /// plain reason, and the one action that might change the answer. Cancel
+  /// stays, because leaving must always work.
+  Widget _unreadable(HearthColors colors, double gutter) => Scaffold(
+    backgroundColor: colors.background,
+    appBar: AppBar(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      title: Text('Your food profile', style: context.text.sectionHeader),
+      leading: TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      leadingWidth: 88,
+    ),
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(gutter),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Icon(
+                Icons.error_outline,
+                size: 32,
+                color: colors.textSecondary,
+                semanticLabel: 'Could not be read',
+              ),
+              const SizedBox(height: HearthSpacing.md),
+              Text(
+                'Your profile could not be read.',
+                textAlign: TextAlign.center,
+                style: context.text.sectionHeader,
+              ),
+              const SizedBox(height: HearthSpacing.sm),
+              Text(
+                'Nothing has changed. Editing is off until it loads, so an '
+                'empty form cannot be saved over what you wrote.',
+                textAlign: TextAlign.center,
+                style: context.text.body.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: HearthSpacing.xl),
+              FilledButton(
+                onPressed: () => ref.invalidate(foodProfileProvider),
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
@@ -98,6 +154,13 @@ class _FoodProfileScreenState extends ConsumerState<FoodProfileScreen> {
     if (!_loaded) {
       if (profile.value case final FoodProfile loaded) {
         _fill(loaded);
+      } else if (profile.hasError) {
+        // A profile that could not be read is NOT an empty profile. Falling
+        // through to the form drew six empty boxes, which read exactly like
+        // a profile nobody had filled in — and Save wrote those six empty
+        // boxes over the real one. With the allergies field among them that
+        // is silent data loss, not a validation nicety (review N07).
+        return _unreadable(colors, gutter);
       } else if (profile.isLoading) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
