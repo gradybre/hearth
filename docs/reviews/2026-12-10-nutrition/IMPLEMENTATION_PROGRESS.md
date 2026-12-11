@@ -195,7 +195,52 @@ where a real write would); three through the UI for the Undo and the picker.
 - The Undo removes rows through the ordinary soft-delete path every other
   delete in the app uses. Nothing here is new ground for sync.
 
-## Phase D — Copy day (N21 and the follow-up) · not started
+## Phase D — Copy day (N21 and the follow-up) · done
+
+**The picker knows why it is open.** One range, pinned to the globally
+selected date, served all four of the sheet's jobs — copy day, meal prep,
+move meal, plan again. Right for three of them; wrong for the one where the
+day being acted on and the day on screen are the same only until somebody
+navigates. `DayPickerIntent` is how a caller says which question it is
+asking, and `dayPickerRange` in `lib/domain/planning/` owns the answer.
+
+**Copy day offers a fortnight from the day after the source.** The source is
+never one of its own destinations, is passed in rather than read from the
+screen, and the day on screen is read once at open rather than watched — so
+midnight passing, or a week view moving the selection behind an open sheet,
+cannot redirect a copy somebody is half way through choosing. Nothing is
+pre-selected.
+
+**The count moved to the footer**, beside the action: it was next to the
+title, which scrolls away exactly when the number is being changed. "2 days
+selected" beside **Copy**, "Choose a date to continue" beside the inactive
+one, wrapping rather than shrinking at 3×.
+
+**"Choose other dates"** opens the calendar for anything outside the run,
+earlier days included — the run is what is likely, not what is allowed.
+Dates from either route are deduplicated, sorted and merged into one list;
+the source day is refused by both.
+
+**The sheet says what copying does before it is done:** copies arrive
+planned, not logged, and anything already on those days stays.
+
+*Tests:* fifteen unit tests on the range (Thursday→Friday, Sunday→Monday
+across the week boundary, 31 December→1 January, a leap day, both
+daylight-saving nights, distinctness and order); thirteen on the sheet,
+four of which hold move meal and meal prep exactly where they were — a
+Monday still offers yesterday, move still takes one day, meal prep still
+starts from the day on screen and still takes several.
+
+**Remaining limitations.**
+
+- `relativeDay` still joins the date and "tomorrow" with a centred dot in
+  the day rows. That is N10's one metadata language, phase F; changing it
+  here would make the picker disagree with every other list for a phase.
+- "Choose other dates" uses the Material date picker rather than a Hearth
+  one. It is reached rarely and by deliberate choice, and a bespoke calendar
+  is a screen, not a detail — worth raising before building.
+- The copy's confirmation and its Undo were built in phase C; this phase did
+  not revisit them.
 
 ## Phase E — recovery and honest promises (N04, N06, N07, N08, N20) · not started
 
