@@ -13,7 +13,7 @@ all three additive data contracts land in Phase 2.
 | 1 | Correct misleading behaviour (F01–F07) | **Done** |
 | 2a | Data contracts + migration | Not started |
 | 2b | Serving-first editor, create-from-log | Not started |
-| 3 | Homemade creation and matching | Not started |
+| 3 | Homemade creation and matching | **Done** |
 | 4 | Restaurant tasks | Not started |
 | 5 | Fit, acceptance, full suite | Not started |
 
@@ -335,3 +335,97 @@ defect, and the same fix, as S34.
 
 **Verified:** 6714 green, 466 suites loaded, suite-coverage audit clean.
 `flutter analyze` clean but for one import that predates this work.
+
+
+---
+
+## Phase 3 — Homemade creation and matching · complete
+
+S11–S16, S22, S24, S27. Eight screens, one of which did not exist at all.
+
+### S11 — the method is chosen before any field is shown
+
+`add_recipe_sheet.dart` is gone; `/recipe/add` is a screen with four ways to
+make one and, under a rule, the way to record what you ordered. Each row says
+what it will ask you for before it asks, which is F18's whole point: a sheet
+of mixed inputs makes you work out which three of the seven fields apply to
+the way you are actually doing it.
+
+### S12/S13 — one import screen per method, and pictures you can reorder
+
+`RecipeImportScreen` takes a `method` and asks for that method's inputs only.
+The pictures are read as one document in queue order, which the app depended
+on and had no UI for at all — so each card now says "Picture 2 of 5", "Read
+after picture 1", and carries Replace / Move up / Move down / Remove.
+`replacePhoto` keeps a picture's place, because remove-then-add sent it to
+the end and silently changed what the reading meant.
+
+### S14 — essentials lead, the rest folds
+
+The editor opens on Title, Makes, live macros, ingredients and directions.
+Photo, sketch, prep and cook times, cuisine, tags, the eaten-out switch and
+notes are behind one disclosure that names what it holds. Both blocking
+fields stay outside the fold, which is what makes folding safe under F01: a
+save can never fail for a reason you cannot see.
+
+### S16 — the picker says whose foods it is showing
+
+Phase 1 scoped the picker by `RecipeKind` and nothing on screen said so.
+There is a badge now — AT HOME FOODS ONLY / EATEN OUT FOODS ONLY — and the
+capture methods (scan, read a label, enter nutrition) moved below the
+results under "Can't find your food?", because offering them above the
+answers invites making a second copy of a food you already have.
+
+### S22 — the library has two halves, both named
+
+"Eaten out" was a filter chip two taps inside a sheet. It is a scope now,
+mirroring the Foods library: `RecipeScope.homemade` / `.restaurant`, named
+side by side above the search field, which itself says which half it
+searches. An empty half offers the full one, because Clear does not undo a
+scope and an empty list otherwise reads as lost data.
+
+### S24 — one screen for what the household has decided
+
+New: `matching_preferences_screen.dart`, reached from the Foods overflow.
+Preferred foods grouped by concept (whole and 2% milk are one entry, not two
+competing ones) and remembered wordings, each with Forget. It says the thing
+the two lists exist to distinguish — "A preferred food is what you buy. A
+remembered match answers specific recipe wording." — and the precedence F05
+fixed, plus that neither rewrites saved recipes or past logs.
+
+This screen is the other half of Phase 1's opt-in tick. An opt-in is a
+promise that there is somewhere to go and undo it; before this there was
+not, and a wording the other phone remembered was invisible here entirely.
+
+### S27 — the AI hand-off says what its numbers are worth
+
+"Nutrition is matched to food data during review. Suggested figures aren't
+confirmed nutrition", and "Nothing enters your library until you review and
+save" — CLAUDE.md rule 4 said where the hand-off happens rather than only in
+the architecture.
+
+### Not built, and why
+
+- **S15's per-line review screen.** The mockup draws Change / Choose food /
+  Skip for now on each ingredient of the nutrition receipt. The receipt now
+  always states its coverage ("4 of 5 ingredients counted", with an icon
+  when it is short) and names its way in, but it stays an audit document:
+  the editor already affords per-ingredient matching on the lines
+  themselves, and a second place to do it is two places to keep in step.
+  Worth revisiting if the receipt turns out to be where people look first.
+- **A preferred food is changed from the food's own screen**, not inline on
+  S24. The preference lives on `Food.isDefault` and the food's screen is
+  where its other facts are edited; a second editor for one flag would be
+  the same two-places problem.
+
+### Found while building
+
+The sweep guard called three new screens stale entries. It asks whether a
+declared source still opens a sheet, a dialog or a `MaterialPageRoute` — and
+a screen reached by `context.push('/route')` opens none of them, because the
+router does. `SweptSurface.isRoutedScreen` says so explicitly rather than
+borrowing `isInline`, which would also stop the file accounting for its own
+overlays.
+
+The library's new household line overflowed a 320pt phone by 133 points at
+three times the text. The rail's own accessibility test caught it.
