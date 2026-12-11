@@ -682,20 +682,24 @@ class PlanRepository {
     required double servings,
     String? servingOptionId,
   }) async {
-    final List<MealPlanEntry> created = <MealPlanEntry>[];
-    for (final DateTime date in dates) {
-      created.add(
-        await add(
-          date: date,
-          slot: slot,
-          refType: refType,
-          refId: refId,
-          servings: servings,
-          servingOptionId: servingOptionId,
-        ),
-      );
-    }
-    return created;
+    // "This batch is my dinner Mon/Tue/Wed" is one decision, so it is one
+    // transaction: three days or none (review N05).
+    return _db.transaction(() async {
+      final List<MealPlanEntry> created = <MealPlanEntry>[];
+      for (final DateTime date in dates) {
+        created.add(
+          await add(
+            date: date,
+            slot: slot,
+            refType: refType,
+            refId: refId,
+            servings: servings,
+            servingOptionId: servingOptionId,
+          ),
+        );
+      }
+      return created;
+    });
   }
 
   /// Copies everything on [from] onto each of [to] (spec §5.6's copy day).
@@ -704,28 +708,42 @@ class PlanRepository {
   /// copying Monday's dinner onto Thursday says you intend to eat it again,
   /// not that you already have. Writing a snapshot here would be inventing
   /// history (§4).
-  Future<int> copyDay({
+  /// Returns what it created, so the caller can undo exactly this copy and
+  /// nothing else on those days (review N05).
+  Future<List<MealPlanEntry>> copyDay({
     required DateTime from,
     required Iterable<DateTime> to,
   }) async {
     final List<MealPlanEntry> source = await entriesFor(from);
-    if (source.isEmpty) return 0;
+    if (source.isEmpty) return <MealPlanEntry>[];
 
-    int copied = 0;
-    for (final DateTime target in to) {
-      if (dayKey(target) == dayKey(from)) continue;
-      for (final MealPlanEntry entry in source) {
-        await add(
-          date: target,
-          slot: entry.slot,
-          refType: entry.refType,
-          refId: entry.refId,
-          servings: entry.servings,
-        );
-        copied++;
+    // One transaction around the whole fan-out. `add` opens its own, which
+    // drift nests as a savepoint, so a failure on the fourth of six rolls
+    // the first three back with it. Without this the day was left holding
+    // a plan nobody chose, and a retry doubled the half that had landed
+    // (review N05).
+    return _db.transaction(() async {
+      final List<MealPlanEntry> copied = <MealPlanEntry>[];
+      for (final DateTime target in to) {
+        if (dayKey(target) == dayKey(from)) continue;
+        for (final MealPlanEntry entry in source) {
+          copied.add(
+            await add(
+              date: target,
+              slot: entry.slot,
+              refType: entry.refType,
+              refId: entry.refId,
+              servings: entry.servings,
+              // The serving, not just the count. Without it a 170 g pot
+              // copied to Friday arrives as one of whatever the food lists
+              // first, and "1" still reads as "1" (review N01).
+              servingOptionId: entry.servingOptionId,
+            ),
+          );
+        }
       }
-    }
-    return copied;
+      return copied;
+    });
   }
 
   // ── Week templates (spec §5.6) ────────────────────────────────────────────
@@ -814,23 +832,29 @@ class PlanRepository {
   /// somebody had already planned is unrecoverable, and adding to a day is
   /// something they can see and undo. Entries arrive PLANNED, never logged —
   /// the same rule [copyDay] follows, and for the same reason (§4).
-  Future<int> applyTemplate({
+  /// Returns what it created, for the same reason [copyDay] does, and lands
+  /// in one transaction for the same reason.
+  Future<List<MealPlanEntry>> applyTemplate({
     required WeekTemplate template,
     required DateTime anchor,
   }) async {
-    int added = 0;
-    for (final ({DateTime date, TemplateEntry entry}) placed
-        in template.onWeekOf(anchor)) {
-      await add(
-        date: placed.date,
-        slot: placed.entry.slot,
-        refType: placed.entry.refType,
-        refId: placed.entry.refId,
-        servings: placed.entry.servings,
-      );
-      added++;
-    }
-    return added;
+    return _db.transaction(() async {
+      final List<MealPlanEntry> added = <MealPlanEntry>[];
+      for (final ({DateTime date, TemplateEntry entry}) placed
+          in template.onWeekOf(anchor)) {
+        added.add(
+          await add(
+            date: placed.date,
+            slot: placed.entry.slot,
+            refType: placed.entry.refType,
+            refId: placed.entry.refId,
+            servings: placed.entry.servings,
+            servingOptionId: placed.entry.servingOptionId,
+          ),
+        );
+      }
+      return added;
+    });
   }
 
   Future<void> deleteTemplate(String id) {

@@ -462,12 +462,12 @@ void main() {
       final DateTime tomorrow = today.add(const Duration(days: 1));
       final DateTime dayAfter = today.add(const Duration(days: 2));
 
-      final int copied = await repository.copyDay(
+      final List<MealPlanEntry> copied = await repository.copyDay(
         from: today,
         to: <DateTime>[tomorrow, dayAfter],
       );
 
-      expect(copied, 4);
+      expect(copied, hasLength(4));
       expect(await repository.entriesFor(tomorrow), hasLength(2));
       expect(await repository.entriesFor(dayAfter), hasLength(2));
     });
@@ -521,21 +521,21 @@ void main() {
 
     test('copying a day onto itself does nothing', () async {
       await seedSource();
-      final int copied = await repository.copyDay(
+      final List<MealPlanEntry> copied = await repository.copyDay(
         from: today,
         to: <DateTime>[today],
       );
 
-      expect(copied, 0);
+      expect(copied, hasLength(0));
       expect(await repository.entriesFor(today), hasLength(2));
     });
 
     test('copying an empty day is a no-op', () async {
-      final int copied = await repository.copyDay(
+      final List<MealPlanEntry> copied = await repository.copyDay(
         from: today,
         to: <DateTime>[today.add(const Duration(days: 1))],
       );
-      expect(copied, 0);
+      expect(copied, hasLength(0));
     });
   });
 
@@ -721,12 +721,12 @@ void main() {
       ))!;
 
       // The week after.
-      final int added = await repository.applyTemplate(
+      final List<MealPlanEntry> added = await repository.applyTemplate(
         template: saved,
         anchor: DateTime(2026, 9, 9),
       );
 
-      expect(added, 2);
+      expect(added, hasLength(2));
       final List<MealPlanEntry> onWednesday = await repository.entriesFor(
         DateTime(2026, 9, 9),
       );

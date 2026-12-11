@@ -18,6 +18,7 @@ class TemplateEntry {
     required this.refType,
     required this.refId,
     required this.servings,
+    this.servingOptionId,
   });
 
   /// 1 = Monday … 7 = Sunday, matching [DateTime.weekday] and the Monday-first
@@ -29,12 +30,24 @@ class TemplateEntry {
   final String refId;
   final double servings;
 
+  /// Which serving [servings] counts, when it is not the food's first one
+  /// (spec R12, review N01).
+  ///
+  /// Null is the ordinary state and means the default serving — which is
+  /// also what every template saved before this field existed means. An
+  /// absent id is never resolved into an invented one.
+  final String? servingOptionId;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'weekday': weekday,
     'slot': slot.name,
     'ref_type': refType.name,
     'ref_id': refId,
     'servings': servings,
+    // Written only when there is one, so a template of ordinary servings
+    // serialises exactly as it did before and the two phones' copies of an
+    // untouched template stay byte-identical.
+    if (servingOptionId != null) 'serving_option_id': servingOptionId,
   };
 
   static TemplateEntry? fromJson(Map<String, Object?> json) {
@@ -63,6 +76,10 @@ class TemplateEntry {
       servings: switch (json['servings']) {
         final num n => n.toDouble(),
         _ => 1,
+      },
+      servingOptionId: switch (json['serving_option_id']) {
+        final String id when id.isNotEmpty => id,
+        _ => null,
       },
     );
   }
@@ -107,6 +124,7 @@ class WeekTemplate {
             refType: entry.refType,
             refId: entry.refId,
             servings: entry.servings,
+            servingOptionId: entry.servingOptionId,
           ),
         );
       }
