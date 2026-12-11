@@ -115,6 +115,23 @@ abstract final class RestaurantMenu {
     required Iterable<Recipe> recipes,
     required Map<String, Food> foods,
     Set<String> favourites = const <String>{},
+  }) => allOrdersFor(
+    restaurant: restaurant,
+    recipes: recipes,
+    foods: foods,
+    favourites: favourites,
+  ).take(usualOrdersShown).toList();
+
+  /// Every saved order for [restaurant], not just the few a menu offers.
+  ///
+  /// The same question [usualOrders] asks, without the cap: a screen whose
+  /// whole subject is the saved orders (S36) must not quietly stop at three,
+  /// and a row that says how many there are cannot count a truncated list.
+  static List<Recipe> allOrdersFor({
+    required String restaurant,
+    required Iterable<Recipe> recipes,
+    required Map<String, Food> foods,
+    Set<String> favourites = const <String>{},
   }) {
     final String wanted = restaurant.trim().toLowerCase();
     if (wanted.isEmpty) return const <Recipe>[];
@@ -150,8 +167,77 @@ abstract final class RestaurantMenu {
         if (!favourites.contains(recipe.id)) recipe,
     ];
 
-    return ordered.take(usualOrdersShown).toList();
+    return ordered;
   }
+
+  /// Every saved order there is, under the restaurant it belongs to (S36).
+  ///
+  /// Restaurants in the same alphabetical order [restaurantsIn] uses, so the
+  /// orders screen and the chooser agree about where Chipotle is. A
+  /// restaurant whose menu has gone — every food deleted — still appears if
+  /// an order remembers its name, because the order is the household's and
+  /// losing sight of it would be worse than a heading with no menu behind
+  /// it.
+  static List<RestaurantOrders> groupOrders({
+    required Iterable<Recipe> recipes,
+    required Map<String, Food> foods,
+    Set<String> favourites = const <String>{},
+  }) {
+    final Set<String> names = <String>{
+      ...restaurantsIn(foods.values),
+      for (final Recipe recipe in recipes)
+        if (recipe.kind == RecipeKind.eatenOut && !recipe.isDeleted)
+          if ((recipe.notes ?? '').trim().isNotEmpty) recipe.notes!.trim(),
+    };
+    final List<String> ordered = names.toList()..sort(_byName);
+
+    final List<RestaurantOrders> groups = <RestaurantOrders>[];
+    final Set<String> placed = <String>{};
+    for (final String name in ordered) {
+      final List<Recipe> orders = allOrdersFor(
+        restaurant: name,
+        recipes: recipes,
+        foods: foods,
+        favourites: favourites,
+      );
+      // An order matched by its components can answer to two names at once
+      // only if two restaurants share a food, which they cannot: a food
+      // carries one brand. The guard is for the notes fallback, where two
+      // spellings of one restaurant would otherwise list the same order
+      // twice.
+      final List<Recipe> mine = <Recipe>[
+        for (final Recipe order in orders)
+          if (placed.add(order.id)) order,
+      ];
+      if (mine.isEmpty) continue;
+      groups.add(RestaurantOrders(restaurant: name, orders: mine));
+    }
+
+    // Anything eaten out that no restaurant claims, last.
+    //
+    // A venue is recorded in the notes and nowhere else, so an order saved
+    // before the builder existed — or one typed by hand — can have none.
+    // Grouped by restaurant and dropped when there is no restaurant, those
+    // orders vanish from the only screen that lists them: a household's
+    // saved order, present in the database and nowhere on screen. They get
+    // a group of their own rather than a guess at a name.
+    final List<Recipe> unplaced = <Recipe>[
+      for (final Recipe recipe in recipes)
+        if (recipe.kind == RecipeKind.eatenOut &&
+            !recipe.isDeleted &&
+            !placed.contains(recipe.id))
+          recipe,
+    ]..sort((Recipe a, Recipe b) => _byName(a.title, b.title));
+    if (unplaced.isNotEmpty) {
+      groups.add(
+        RestaurantOrders(restaurant: unnamedRestaurant, orders: unplaced),
+      );
+    }
+    return groups;
+  }
+
+  /// The heading for eaten-out orders with no restaurant recorded.
+  static const String unnamedRestaurant = 'No restaurant recorded';
 
   /// Sheet order, then name for anything the sheet never numbered.
   static int _bySheet(Food a, Food b) {
@@ -308,4 +394,13 @@ class MenuPick {
 
   @override
   int get hashCode => Object.hash(food.id, count);
+}
+
+/// One restaurant's saved orders, for a screen that lists them all (S36).
+@immutable
+class RestaurantOrders {
+  const RestaurantOrders({required this.restaurant, required this.orders});
+
+  final String restaurant;
+  final List<Recipe> orders;
 }

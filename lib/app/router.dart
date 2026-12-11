@@ -17,6 +17,7 @@ import '../features/home/home_screen.dart';
 import '../features/plan/logging_intent.dart';
 import '../features/recipes/add_recipe_screen.dart';
 import '../features/recipes/default_sweep_screen.dart';
+import '../features/recipes/eat_out_args.dart';
 import '../features/recipes/eat_out_screen.dart';
 import '../features/recipes/recipe_chat_screen.dart';
 import '../features/recipes/recipe_detail_screen.dart';
@@ -26,6 +27,9 @@ import '../features/recipes/recipe_editor_screen.dart';
 import '../features/recipes/recipe_import_controller.dart';
 import '../features/recipes/recipe_import_screen.dart';
 import '../features/recipes/repair_screen.dart';
+import '../features/recipes/restaurant_order_args.dart';
+import '../features/recipes/restaurant_order_review_screen.dart';
+import '../features/recipes/restaurant_orders_screen.dart';
 import 'providers.dart';
 import 'shell/app_shell.dart';
 import 'shell/destinations.dart';
@@ -198,14 +202,41 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
     ),
     GoRoute(
       path: '/recipe/eat-out',
-      builder: (BuildContext context, GoRouterState state) => EatOutScreen(
+      builder: (BuildContext context, GoRouterState state) {
         // Carried from the log sheet, which knows the day and the slot. The
         // library's own entry point sends nothing, and an ordinary Save is
-        // the right ending there (U04).
-        intent: state.extra is LoggingIntent
-            ? state.extra! as LoggingIntent
-            : null,
-      ),
+        // the right ending there (U04). The saved-orders screen sends more:
+        // which restaurant, and sometimes which order to restore (S36).
+        final EatOutArgs args = EatOutArgs.from(state.extra);
+        return EatOutScreen(
+          intent: args.intent,
+          openOn: args.restaurant,
+          customizeOrderId: args.customizeOrderId,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/recipe/order',
+      builder: (BuildContext context, GoRouterState state) {
+        final RestaurantOrderArgs args = state.extra! as RestaurantOrderArgs;
+        return RestaurantOrderReviewScreen(
+          draft: args.draft,
+          restaurant: args.restaurant,
+          intent: args.intent,
+          variationOf: args.variationOf,
+          variationPhotoUrl: args.variationPhotoUrl,
+          variationSourceRecipeId: args.variationSourceRecipeId,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/recipe/orders',
+      builder: (BuildContext context, GoRouterState state) =>
+          RestaurantOrdersScreen(
+            intent: state.extra is LoggingIntent
+                ? state.extra! as LoggingIntent
+                : null,
+          ),
     ),
     GoRoute(
       path: '/recipe/new',
@@ -230,9 +261,6 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           imported: args.imported,
           draft: args.draft,
           intent: args.intent,
-          variationOf: args.variationOf,
-          variationPhotoUrl: args.variationPhotoUrl,
-          variationSourceRecipeId: args.variationSourceRecipeId,
         );
       },
     ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/planning/day_format.dart';
+import '../../domain/planning/meal_plan.dart';
 import '../a11y/accessibility.dart';
 import '../theme/hearth_colors.dart';
 import '../theme/hearth_spacing.dart';
@@ -47,6 +49,28 @@ class ContextFact {
 /// which of three unrelated things each fragment was.
 class ContextStrip extends StatelessWidget {
   const ContextStrip({required this.facts, super.key});
+
+  /// The strip every screen reached from a meal shows: which day, which meal.
+  ///
+  /// Three screens wrote these two facts out by hand, each with its own copy
+  /// of "is this today?", and the restaurant flow was about to be the fourth.
+  /// One spelling of Tuesday, in one place.
+  factory ContextStrip.forMeal({
+    required DateTime date,
+    required MealSlot slot,
+    DateTime? today,
+    Key? key,
+  }) => ContextStrip(
+    key: key,
+    facts: <ContextFact>[
+      ContextFact(
+        icon: Icons.calendar_today,
+        label: 'Date',
+        value: relativeDay(date, today: today) ?? longDate(date),
+      ),
+      ContextFact(icon: Icons.restaurant, label: 'Meal', value: slot.label),
+    ],
+  );
 
   final List<ContextFact> facts;
 

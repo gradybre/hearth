@@ -6,6 +6,9 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/amount_action.dart';
+import '../../app/widgets/context_strip.dart';
+import '../../app/widgets/identity_line.dart';
 import '../../domain/foods/menu_provenance.dart';
 import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/foods/usual_order_projection.dart';
@@ -13,13 +16,14 @@ import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
-import '../../domain/parsing/amount_parser.dart';
+import '../../domain/planning/meal_plan.dart';
 import '../../domain/recipes/macro_calculator.dart';
 import '../../domain/text/text_normaliser.dart';
 import '../plan/log_sheet.dart';
 import '../plan/logging_intent.dart';
+import 'log_usual_order.dart';
 import 'recipe_draft.dart';
-import 'recipe_editor_args.dart';
+import 'restaurant_order_args.dart';
 import 'usual_order_destination_sheet.dart';
 import 'usual_order_receipt.dart';
 import 'usual_order_variation.dart';
@@ -34,7 +38,12 @@ import 'usual_order_variation.dart';
 /// and a look. Nothing is written here (CLAUDE.md rule 4), which is also what
 /// makes an accidental tap free.
 class EatOutScreen extends ConsumerStatefulWidget {
-  const EatOutScreen({this.intent, super.key});
+  const EatOutScreen({
+    this.intent,
+    this.openOn,
+    this.customizeOrderId,
+    super.key,
+  });
 
   /// The meal this build belongs to, when it started from one (U04).
   ///
@@ -42,12 +51,24 @@ class EatOutScreen extends ConsumerStatefulWidget {
   /// no meal in progress and an ordinary Save is the right ending.
   final LoggingIntent? intent;
 
+  /// A restaurant to open straight on, skipping the chooser (S36).
+  final String? openOn;
+
+  /// A saved order to restore into the builder, for Customize from a screen
+  /// that lists the orders rather than the menu.
+  final String? customizeOrderId;
+
   @override
   ConsumerState<EatOutScreen> createState() => _EatOutScreenState();
 }
 
 class _EatOutScreenState extends ConsumerState<EatOutScreen> {
   String? _restaurant;
+
+  /// Whether the order named in the route has been restored yet. Once, and
+  /// only after the libraries have arrived — a restore against an empty
+  /// food map would resolve nothing and silently open an empty builder.
+  bool _restoredFromRoute = false;
 
   /// What has been picked, by food id, with how many servings of each.
   ///
@@ -60,8 +81,21 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
   bool _confirmingRouteExit = false;
   bool _allowRouteExit = false;
 
-  void _choose(String restaurant) => setState(() {
+  /// Whether the chosen restaurant is being *assembled from* rather than
+  /// ordered one item off (S18/S19).
+  ///
+  /// Derived from a flag rather than from whether anything is picked: an
+  /// empty builder is a real place to be standing, and a stage that appeared
+  /// only once you had picked something would have no way back to itself.
+  bool _building = false;
+
+  /// The one menu item chosen on the direct-log stage, if any (S18).
+  String? _item;
+
+  void _choose(String restaurant, {String? item}) => setState(() {
     _restaurant = restaurant;
+    _item = item;
+    _building = false;
     _picks.clear();
     _usual = null;
     _pickBases.clear();
@@ -103,16 +137,43 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
       ) ??
       false;
 
-  Future<void> _backToRestaurants() async {
-    if (_usual != null && !await _confirmDiscard()) return;
-    if (!mounted) return;
+  /// One stage back: the builder to the menu, the menu to the restaurants,
+  /// the restaurants out of the screen.
+  ///
+  /// Three stages in one route, so the arrow and the system gesture both
+  /// walk them rather than jumping to the end. Anything picked is confirmed
+  /// before it goes — that is the only place in this screen where work can
+  /// be lost by pressing back.
+  Future<void> _back() async {
+    if (_restaurant == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    if (_building) {
+      if ((_usual != null || _picks.isNotEmpty) && !await _confirmDiscard()) {
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _building = false;
+        _picks.clear();
+        _usual = null;
+        _pickBases.clear();
+      });
+      return;
+    }
     setState(() {
       _restaurant = null;
-      _picks.clear();
-      _usual = null;
-      _pickBases.clear();
+      _item = null;
     });
   }
+
+  /// What the arrow says it will do, which is never "close" until it is.
+  String get _backLabel => _restaurant == null
+      ? 'Close'
+      : _building
+      ? 'Back to the menu'
+      : 'Back to restaurants';
 
   Future<void> _leaveRoute(Object? result) async {
     if (_confirmingRouteExit) return;
@@ -138,6 +199,9 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
     );
     setState(() {
       _usual = base;
+      // Customizing a saved order is assembling one, so it opens on the
+      // stage that assembles.
+      _building = true;
       _picks.clear();
       _pickBases.clear();
       for (final MenuPick pick in base.picks) {
@@ -178,144 +242,13 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
     return false;
   }
 
-  Future<bool> _reviewUnavailable(
-    UsualOrderProjection base, {
-    bool changed = false,
-  }) async {
-    if (!changed && base.unresolved.isEmpty) return true;
-    return await showModalBottomSheet<bool>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: context.colors.background,
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-          ),
-          builder: (BuildContext context) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(HearthSpacing.lg),
-              children: <Widget>[
-                Text(
-                  changed ? 'Review current order' : 'Review saved components',
-                  style: context.text.sectionHeader,
-                ),
-                Text(
-                  changed
-                      ? 'This order or its menu portions changed while you were choosing. '
-                            'Check the current quantities before continuing.'
-                      : 'Current menu facts cannot restore every saved component. '
-                            'The original lines stay in the recipe; missing nutrition '
-                            'is not filled in.',
-                  style: context.text.body,
-                ),
-                if (changed)
-                  Text(
-                    'Whole order · ${writeAmount(base.recipe.servings)} '
-                    '${base.recipe.servings == 1 ? 'serving' : 'servings'}',
-                    style: context.text.metadata,
-                  ),
-                for (final UsualOrderComponent component
-                    in changed ? base.components : base.unresolved)
-                  Padding(
-                    padding: const EdgeInsets.only(top: HearthSpacing.md),
-                    child: Text(
-                      '${changed && component.ingredient.quantity != null ? '${QuantityFormat.formatAsAuthored(component.ingredient.quantity!)} ' : ''}'
-                      '${component.ingredient.name}'
-                      '${component.reason == null ? '' : ': ${component.reason}'}'
-                      '${changed && component.pick != null ? ' · ${writeAmount(component.pick!.count)} × current menu portion' : ''}',
-                      style: context.text.body,
-                    ),
-                  ),
-                const SizedBox(height: HearthSpacing.md),
-                FilledButton(
-                  key: const Key('usual-continue-review'),
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text(
-                    'Continue to review',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel'),
-                ),
-              ],
-            ),
-          ),
-        ) ??
-        false;
-  }
-
-  Future<void> _logUsual(Recipe order) async {
-    FocusScope.of(context).unfocus();
-    final Recipe? current = _currentOrder(order.id);
-    if (current == null) {
-      _say('This saved order is no longer available.');
-      return;
-    }
-    UsualOrderProjection accepted = UsualOrderProjection.resolve(
-      recipe: current,
-      restaurant: _restaurant!,
-      foods: _currentFoods,
-    );
-    if (!_canLogUsual(accepted)) return;
-    if (!await _reviewUnavailable(accepted) || !mounted) return;
-    final LoggingIntent? intent =
-        widget.intent ?? await showUsualOrderDestination(context);
-    if (intent == null || !mounted) return;
-
-    // A chooser or review can stay open while another device changes the
-    // recipe/menu. Each accepted review covers only the evidence it showed.
-    // Recheck after every await; the portion sheet then owns its live guard.
-    while (mounted) {
-      final Recipe? latest = _currentOrder(order.id);
-      if (latest == null) {
-        _say('This saved order is no longer available.');
-        return;
-      }
-      final UsualOrderProjection now = UsualOrderProjection.resolve(
-        recipe: latest,
-        restaurant: _restaurant!,
-        foods: _currentFoods,
-      );
-      if (!_canLogUsual(now)) return;
-      if (!accepted.hasSamePortionBasis(now)) {
-        if (!await _reviewUnavailable(now, changed: true) || !mounted) return;
-        accepted = now;
-        continue;
-      }
-      await showLogSheet(
-        context,
-        date: intent.date,
-        slot: intent.slot,
-        initialRecipeId: latest.id,
-        initialIntent: intent,
-      );
-      return;
-    }
-  }
-
-  bool _canLogUsual(UsualOrderProjection base) {
-    if (base.nutrition.total.isBelowNothing) {
-      _say(
-        'That comes to less than nothing. Review the saved order in Details before logging.',
-      );
-      return false;
-    }
-    if (usualOrderModifierProblem(base.recipe, _currentFoods)
-        case final String problem) {
-      _say(problem);
-      return false;
-    }
-    if (base.picks.any((MenuPick p) => p.isRemoval || p.food.isModifier) &&
-        !base.picks.any((MenuPick p) => !p.food.isModifier && p.count > 0)) {
-      _say(
-        'Keep a menu item for the adjustments to apply to. Review this order in Details.',
-      );
-      return false;
-    }
-    return true;
-  }
+  Future<void> _logUsual(Recipe order) => logUsualOrder(
+    context,
+    ref,
+    restaurant: _restaurant!,
+    orderId: order.id,
+    intent: widget.intent,
+  );
 
   Future<void> _reviewConflictingNames(
     Recipe recipe,
@@ -445,14 +378,7 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
     );
   }
 
-  /// One sentence, where the tap happened, in words rather than a colour.
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
-  }
+  void _say(String message) => sayOnScreen(context, message);
 
   void _setCount(Food food, double count, List<Food> menu) => setState(() {
     _pickBases[food.id] = food;
@@ -498,7 +424,11 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
     final UsualOrderProjection? usual = _usual;
     if (usual != null) {
       bool reviewedComponents = false;
-      while (mounted && identical(_usual, usual)) {
+      while (true) {
+        // Checked as a statement rather than in the loop header: after a
+        // `continue` the body is on the far side of an await, and only a
+        // guard the analyzer can see makes the context below safe.
+        if (!mounted || !identical(_usual, usual)) return;
         // A held tap can still carry the previous frame's menu, and a
         // component review can remain open while new menu facts arrive.
         // Read one current map for every guard and the resulting draft.
@@ -549,24 +479,20 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
           return;
         }
         if (!reviewedComponents) {
-          if (!await _reviewUnavailable(current)) return;
+          final bool accepted = await reviewUsualComponents(context, current);
+          if (!accepted || !mounted) return;
           reviewedComponents = true;
           continue;
         }
         FocusScope.of(context).unfocus();
-        context.pushReplacement(
-          '/recipe/new',
-          extra: RecipeEditorArgs(
-            draft: draft,
-            intent: widget.intent,
-            variationOf: usual.recipe.title,
-            variationPhotoUrl: usual.recipe.photoUrl,
-            variationSourceRecipeId: usual.recipe.id,
-          ),
+        await _review(
+          draft: draft,
+          variationOf: usual.recipe.title,
+          variationPhotoUrl: usual.recipe.photoUrl,
+          variationSourceRecipeId: usual.recipe.id,
         );
         return;
       }
-      return;
     }
     final List<MenuPick> picks = _picked(menu);
     if (picks.isEmpty) return;
@@ -588,12 +514,88 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
       );
       return;
     }
-    context.pushReplacement(
-      '/recipe/new',
-      extra: RecipeEditorArgs(
-        draft: RecipeDraft.fromMenu(restaurant: _restaurant!, picks: picks),
+    await _review(
+      draft: RecipeDraft.fromMenu(restaurant: _restaurant!, picks: picks),
+    );
+  }
+
+  /// Opens the order review, and leaves the builder behind it if it saved.
+  ///
+  /// Pushed rather than pushed-in-place, so "Edit components" comes back to
+  /// the picks exactly as they were. A saved order has nothing left here to
+  /// come back to, so the builder goes with it.
+  Future<void> _review({
+    required RecipeDraft draft,
+    String? variationOf,
+    String? variationPhotoUrl,
+    String? variationSourceRecipeId,
+  }) async {
+    final bool? saved = await context.push<bool>(
+      '/recipe/order',
+      extra: RestaurantOrderArgs(
+        draft: draft,
+        restaurant: _restaurant!,
         intent: widget.intent,
+        variationOf: variationOf,
+        variationPhotoUrl: variationPhotoUrl,
+        variationSourceRecipeId: variationSourceRecipeId,
       ),
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _allowRouteExit = true);
+    // Let PopScope publish the approved answer before leaving.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Logs one menu item, and nothing else — no recipe, no name, no save
+  /// (review F15, S18/S29).
+  ///
+  /// The whole point of the stage this ends: eight nuggets is a food, and
+  /// routing it through a recipe asked somebody to name and save a library
+  /// record for a thing they ate once.
+  Future<void> _logItem(Food food) async {
+    FocusScope.of(context).unfocus();
+    final LoggingIntent? intent =
+        widget.intent ?? await showUsualOrderDestination(context);
+    if (intent == null || !mounted) return;
+    await showLogSheet(
+      context,
+      date: intent.date,
+      slot: intent.slot,
+      initialFoodId: food.id,
+      initialIntent: intent,
+    );
+  }
+
+  /// The action at the foot of whichever stage is showing, or none.
+  Widget? _bottomBar(
+    String? chosen,
+    List<Food> menu,
+    UsualOrderProjection? usual,
+  ) {
+    if (chosen == null) return null;
+    if (!_building) {
+      final Food? item = _item == null
+          ? null
+          : menu.where((Food food) => food.id == _item).firstOrNull;
+      if (item == null) return null;
+      final ServingOption? serving = item.defaultServing;
+      return _BottomBar(
+        child: AmountAction(
+          key: const Key('restaurant-review-item'),
+          label: 'Review selected item',
+          amount: serving == null ? null : '${serving.macros.kcal.round()} cal',
+          onPressed: () => _logItem(item),
+        ),
+      );
+    }
+    if (_picks.isEmpty || usual != null) return null;
+    return _SelectedBar(
+      restaurant: chosen,
+      picks: _picked(menu),
+      onReview: () => _build(menu),
+      onOpen: () => _showPicked(menu),
     );
   }
 
@@ -603,6 +605,25 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
     final List<Food> library =
         ref.watch(foodLibraryProvider).value ?? const <Food>[];
     final List<String> restaurants = RestaurantMenu.restaurantsIn(library);
+
+    // Opened straight on a restaurant, and sometimes on one of its saved
+    // orders (S36). Here rather than in `initState` because restoring an
+    // order reads both libraries, and neither has arrived by the first
+    // frame — a restore against an empty food map resolves nothing and
+    // opens a builder with the order silently missing from it.
+    _restaurant ??= widget.openOn;
+    if (!_restoredFromRoute &&
+        _restaurant != null &&
+        library.isNotEmpty &&
+        widget.customizeOrderId != null) {
+      if (_currentOrder(widget.customizeOrderId!) case final Recipe order) {
+        _restoredFromRoute = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _restoreUsual(order);
+        });
+      }
+    }
+
     final String? chosen = _restaurant;
     final List<Food> menu = chosen == null
         ? const <Food>[]
@@ -622,24 +643,32 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
         : HearthSpacing.gutterCompact;
 
     return PopScope<Object?>(
-      canPop: _usual == null || _allowRouteExit,
+      // False for every stage past the first, so the system gesture walks
+      // them the way the arrow does instead of skipping to the end. Work
+      // that would be lost still leaves the route, because leaving is what
+      // the gesture asked for — it only asks first.
+      canPop: chosen == null || _allowRouteExit,
       onPopInvokedWithResult: (bool didPop, Object? result) async {
-        if (!didPop && _usual != null) await _leaveRoute(result);
+        if (didPop) return;
+        if (_usual != null || (_building && _picks.isNotEmpty)) {
+          await _leaveRoute(result);
+          return;
+        }
+        await _back();
       },
       child: Scaffold(
         backgroundColor: colors.background,
         appBar: AppBar(
           backgroundColor: colors.surface,
           surfaceTintColor: Colors.transparent,
-          title: Text(chosen ?? 'Eat out', style: context.text.sectionHeader),
+          // The quiet word for where you are, not the restaurant's name: the
+          // name is the screen's own title now, in the body, where it is read
+          // as the subject rather than as chrome (S17–S20).
+          title: Text('Restaurant', style: context.text.sectionHeader),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            // Back to the restaurants first, then out. Two stages in one screen
-            // means the system back gesture would otherwise skip the first.
-            tooltip: chosen == null ? 'Close' : 'Back to restaurants',
-            onPressed: () => chosen == null
-                ? Navigator.of(context).pop()
-                : _backToRestaurants(),
+            tooltip: _backLabel,
+            onPressed: _back,
           ),
         ),
         // A bar rather than a floating button. "Build (3)" was a count and a
@@ -648,28 +677,33 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
         // persistent thing the selected state had, over a menu whose first
         // pick is thirty rows above the fold by the time you make the third
         // (review §7.6).
-        bottomNavigationBar: _picks.isEmpty || chosen == null || usual != null
-            ? null
-            : _SelectedBar(
-                picks: _picked(menu),
-                onReview: () => _build(menu),
-                onOpen: () => _showPicked(menu),
-              ),
+        bottomNavigationBar: _bottomBar(chosen, menu, usual),
         body: SafeArea(
           child: chosen == null
               ? _Restaurants(
                   restaurants: restaurants,
+                  library: library,
+                  intent: widget.intent,
                   provenance:
                       ref.watch(menuProvenanceProvider).value ??
                       const <String, MenuProvenance>{},
+                  savedOrders:
+                      ref.watch(recipeLibraryProvider).value ??
+                      const <Recipe>[],
                   onPick: _choose,
                   gutter: gutter,
                 )
-              : _Menu(
-                  key: ValueKey<String>(
-                    'menu-$chosen-${usual?.recipe.id ?? 'new'}',
-                  ),
-                  sections: RestaurantMenu.sectionsFor(chosen, library),
+              : !_building
+              ? _SingleItem(
+                  key: ValueKey<String>('items-$chosen'),
+                  restaurant: chosen,
+                  intent: widget.intent,
+                  items: <Food>[
+                    for (final Food food in menu)
+                      // A modifier is a deduction. It is never a meal on its
+                      // own, so it is never offered as one (spec §5.2).
+                      if (!food.isModifier) food,
+                  ],
                   usualOrders: RestaurantMenu.usualOrders(
                     restaurant: chosen,
                     recipes:
@@ -682,9 +716,24 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
                         ref.watch(favoriteRecipeIdsProvider).value ??
                         const <String>{},
                   ),
-                  picks: _picks,
                   onLogUsual: _logUsual,
                   onCustomizeUsual: _customize,
+                  provenance: ref
+                      .watch(menuProvenanceProvider)
+                      .value?[normaliseKey(chosen)],
+                  selectedId: _item,
+                  onSelect: (String id) => setState(() => _item = id),
+                  onBuild: () => setState(() => _building = true),
+                  gutter: gutter,
+                )
+              : _Menu(
+                  key: ValueKey<String>(
+                    'menu-$chosen-${usual?.recipe.id ?? 'new'}',
+                  ),
+                  sections: RestaurantMenu.sectionsFor(chosen, library),
+                  restaurant: chosen,
+                  intent: widget.intent,
+                  picks: _picks,
                   customization: usual == null
                       ? null
                       : UsualOrderReceipt(
@@ -720,25 +769,122 @@ class _EatOutScreenState extends ConsumerState<EatOutScreen> {
   }
 }
 
-class _Restaurants extends StatelessWidget {
+/// Where a restaurant meal starts: which restaurant, and which kind of task
+/// (S17).
+///
+/// The review found the prominent restaurant route pushing everybody down the
+/// composed-order path for a box of nuggets (F15). So this screen names the
+/// destinations instead of the machinery: a restaurant's menu, or the orders
+/// this household already saved.
+class _Restaurants extends StatefulWidget {
   const _Restaurants({
     required this.restaurants,
+    required this.library,
+    required this.intent,
     required this.provenance,
+    required this.savedOrders,
     required this.onPick,
     required this.gutter,
   });
 
   final List<String> restaurants;
 
+  /// Every food, for the search that reaches past the restaurant names into
+  /// the menus themselves (review F07).
+  final List<Food> library;
+
+  /// The meal this started from, when it started from one — named at the top
+  /// so a restaurant chosen three screens from Tuesday still says Tuesday.
+  final LoggingIntent? intent;
+
   /// What is known about where each menu came from, by normalised name.
   final Map<String, MenuProvenance> provenance;
-  final ValueChanged<String> onPick;
+
+  /// Every recipe, for counting what is already saved per restaurant.
+  final List<Recipe> savedOrders;
+
+  /// Chooses a restaurant, optionally landing on one item of its menu.
+  final void Function(String restaurant, {String? item}) onPick;
+
   final double gutter;
+
+  @override
+  State<_Restaurants> createState() => _RestaurantsState();
+}
+
+class _RestaurantsState extends State<_Restaurants> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Map<String, Food> get _foods => <String, Food>{
+    for (final Food food in widget.library) food.id: food,
+  };
+
+  /// Menu items anywhere that match what has been typed.
+  ///
+  /// Restaurant foods only, and that is the scope contract rather than a
+  /// convenience: a search started on this screen can never return the
+  /// household's own groceries, whatever they are called (F03, F07). A
+  /// modifier is left out for the same reason it is left off the item
+  /// stage — "no bun" is not something anybody ate.
+  List<Food> get _items {
+    final String query = _query.text.trim().toLowerCase();
+    if (query.isEmpty) return const <Food>[];
+    final List<Food> found = <Food>[
+      for (final Food food in widget.library)
+        if (food.source == FoodSource.restaurant &&
+            !food.isDeleted &&
+            !food.isModifier &&
+            (food.brand ?? '').trim().isNotEmpty &&
+            food.name.toLowerCase().contains(query))
+          food,
+    ];
+    found.sort(
+      (Food a, Food b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+    return found;
+  }
+
+  List<String> get _shown {
+    final String query = _query.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.restaurants;
+    return <String>[
+      for (final String name in widget.restaurants)
+        if (name.toLowerCase().contains(query)) name,
+    ];
+  }
+
+  /// What this restaurant offers, counted rather than described.
+  ///
+  /// "Log an item from the menu" reads well and says the same thing under
+  /// every row. The number of items is the fact that differs, and the number
+  /// of saved orders is the reason to tap one row rather than another.
+  String _describe(String restaurant) {
+    final int items = RestaurantMenu.itemsFor(
+      restaurant,
+      widget.library,
+    ).where((Food food) => !food.isModifier).length;
+    final int orders = RestaurantMenu.allOrdersFor(
+      restaurant: restaurant,
+      recipes: widget.savedOrders,
+      foods: _foods,
+    ).length;
+    final String menu = '$items ${items == 1 ? 'item' : 'items'}';
+    if (orders == 0) return menu;
+    return '$menu · $orders saved ${orders == 1 ? 'order' : 'orders'}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
-    if (restaurants.isEmpty) {
+    final double gutter = widget.gutter;
+
+    if (widget.restaurants.isEmpty) {
       // Says how to fix it rather than just that there is nothing, because
       // "no restaurants" is a first-run state, not an error.
       return Padding(
@@ -764,83 +910,563 @@ class _Restaurants extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => context.push('/food/menu-import'),
               icon: const Icon(Icons.content_paste),
-              label: const Text('Paste a menu'),
+              label: const Text('Add menu information'),
             ),
           ],
         ),
       );
     }
 
-    return ListView.separated(
-      padding: EdgeInsets.all(gutter),
-      // One past the end: adding the next restaurant belongs with the list of
-      // them, not behind a menu you have to open one of the others to find.
-      itemCount: restaurants.length + 1,
-      separatorBuilder: (BuildContext _, int _) =>
+    final List<String> restaurants = _shown;
+    final List<Food> items = _items;
+
+    return ListView(
+      key: const Key('restaurant-list'),
+      padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
+      children: <Widget>[
+        Text(_title(widget.intent), style: context.text.screenTitle),
+        if (widget.intent case final LoggingIntent intent) ...<Widget>[
+          const SizedBox(height: HearthSpacing.md),
+          ContextStrip.forMeal(date: intent.date, slot: intent.slot),
+        ],
+        const SizedBox(height: HearthSpacing.lg),
+        TextField(
+          key: const Key('restaurant-search'),
+          controller: _query,
+          onChanged: (String _) => setState(() {}),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: 'Search restaurants or menu items',
+            suffixIcon: _query.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Clear the search',
+                    onPressed: () => setState(_query.clear),
+                  ),
+          ),
+        ),
+        const SizedBox(height: HearthSpacing.lg),
+        if (restaurants.isEmpty && items.isEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: gutter * 2),
+            child: Text(
+              'No restaurant or menu item matches "${_query.text.trim()}".',
+              style: context.text.body.copyWith(color: colors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        if (restaurants.isNotEmpty) ...<Widget>[
+          Text('Your restaurants', style: context.text.screenSection),
           const SizedBox(height: HearthSpacing.sm),
-      itemBuilder: (BuildContext context, int index) {
-        if (index == restaurants.length) {
-          return Align(
+          for (final String name in restaurants)
+            _DestinationRow(
+              key: Key('restaurant-$name'),
+              title: name,
+              icon: Icons.storefront,
+              subtitle: _describe(name),
+              // Where these numbers came from and how old they are (review
+              // N08). A menu is somebody else's arithmetic trusted for
+              // months, and nothing on it says when it was published — so
+              // the line that can say it, does.
+              note: widget.provenance[normaliseKey(name)]?.describe,
+              onTap: () => widget.onPick(name),
+            ),
+        ],
+        // Only ever a response to typing. The menus are long, and listing
+        // every item under the restaurants would bury them.
+        if (items.isNotEmpty) ...<Widget>[
+          const SizedBox(height: HearthSpacing.lg),
+          Text('Menu items', style: context.text.screenSection),
+          const SizedBox(height: HearthSpacing.sm),
+          for (final Food food in items)
+            _DestinationRow(
+              key: Key('menu-item-${food.id}'),
+              title: food.name,
+              icon: Icons.lunch_dining,
+              subtitle: food.brand!.trim(),
+              note: food.defaultServing == null
+                  ? 'No published portion'
+                  : '${food.defaultServing!.macros.kcal.round()} cal per '
+                        '${food.defaultServing!.label}',
+              onTap: () => widget.onPick(food.brand!.trim(), item: food.id),
+            ),
+        ],
+        if (_query.text.trim().isEmpty) ...<Widget>[
+          const SizedBox(height: HearthSpacing.lg),
+          _DestinationRow(
+            key: const Key('restaurant-saved-orders'),
+            title: 'Saved orders',
+            icon: Icons.bookmark_outline,
+            subtitle: 'Repeat or customize a usual',
+            onTap: () =>
+                context.push<void>('/recipe/orders', extra: widget.intent),
+          ),
+          const SizedBox(height: HearthSpacing.md),
+          Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
               height: HearthTouch.minTarget,
-              child: TextButton.icon(
+              child: TextButton(
+                key: const Key('restaurant-add-menu'),
                 onPressed: () => context.push('/food/menu-import'),
-                icon: const Icon(Icons.add, size: 18),
-                // It has taken PDFs and photographs since #52. Paste is
-                // one of three ways in, and naming the least of them sent
-                // people looking for a clipboard they did not need.
-                label: const Text('Add restaurant'),
+                child: const Text('Restaurant missing? Add menu information'),
               ),
             ),
-          );
-        }
-        final String name = restaurants[index];
-        return Material(
-          color: colors.surface,
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          Text(
+            'Restaurant items stay separate from your home foods and recipes.',
+            style: context.text.metadata.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// What this visit is for, in the words of the meal it started from.
+  ///
+  /// "Eat out" named the whole flow rather than this step of it, and the
+  /// step is a choice of restaurant (S17). Where a meal travelled here, the
+  /// meal is the better name — it is the thing that will have changed when
+  /// you leave.
+  static String _title(LoggingIntent? intent) {
+    if (intent == null) return 'Where did you eat?';
+    final String meal = intent.slot.label.toLowerCase();
+    return intent.eaten ? 'Log $meal' : 'Plan $meal';
+  }
+}
+
+/// One place this screen can send you, with what is behind it.
+class _DestinationRow extends StatelessWidget {
+  const _DestinationRow({
+    required this.title,
+    required this.icon,
+    required this.subtitle,
+    required this.onTap,
+    this.note,
+    super.key,
+  });
+
+  final String title;
+  final IconData icon;
+  final String subtitle;
+
+  /// A quieter second line — where a menu came from, what a portion costs.
+  final String? note;
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+      child: Material(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(HearthRadius.md),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(HearthRadius.md),
-          child: InkWell(
-            onTap: () => onPick(name),
-            borderRadius: BorderRadius.circular(HearthRadius.md),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(HearthRadius.md),
-                border: Border.all(color: colors.outline),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(HearthRadius.md),
+              border: Border.all(color: colors.outline),
+            ),
+            padding: const EdgeInsets.all(HearthSpacing.lg),
+            child: Row(
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Icon(icon, size: 20, color: colors.textMuted),
+                ),
+                const SizedBox(width: HearthSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(title, style: context.text.ingredient),
+                      Text(
+                        subtitle,
+                        style: context.text.metadata.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      if (note case final String said)
+                        Text(
+                          said,
+                          style: context.text.metadata.copyWith(
+                            color: colors.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: Icon(Icons.chevron_right, color: colors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One item off a menu, logged as itself (S18).
+///
+/// The stage a restaurant lands on, because it is the common case: most
+/// restaurant meals are a thing with a name on the sheet, and the review
+/// found the app routing every one of them through a recipe editor that
+/// asked for a title, a yield and cooking steps (F15). Nothing here is
+/// saved to the library — the item already exists, and what is logged is a
+/// portion of it.
+class _SingleItem extends StatefulWidget {
+  const _SingleItem({
+    required this.restaurant,
+    required this.intent,
+    required this.items,
+    required this.usualOrders,
+    required this.onLogUsual,
+    required this.onCustomizeUsual,
+    required this.selectedId,
+    required this.onSelect,
+    required this.onBuild,
+    required this.provenance,
+    required this.gutter,
+    super.key,
+  });
+
+  final String restaurant;
+  final LoggingIntent? intent;
+
+  /// This restaurant's menu, modifiers already left out by the screen.
+  final List<Food> items;
+
+  final List<Recipe> usualOrders;
+  final ValueChanged<Recipe> onLogUsual;
+  final ValueChanged<Recipe> onCustomizeUsual;
+
+  final String? selectedId;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onBuild;
+  final MenuProvenance? provenance;
+  final double gutter;
+
+  @override
+  State<_SingleItem> createState() => _SingleItemState();
+}
+
+class _SingleItemState extends State<_SingleItem> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  List<Food> get _shown {
+    final String query = _query.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.items;
+    return <Food>[
+      for (final Food food in widget.items)
+        if (food.name.toLowerCase().contains(query)) food,
+    ];
+  }
+
+  /// Where this menu came from, and how to replace it.
+  ///
+  /// A link rather than a line of standing text: on a screen whose subject
+  /// is picking an item, the publication date of the sheet is the question
+  /// you ask once, when a number looks wrong.
+  Future<void> _showSource() async {
+    final MenuProvenance? from = widget.provenance;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.colors.background,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      builder: (BuildContext sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(HearthSpacing.lg),
+          children: <Widget>[
+            Text('Menu source', style: context.text.sectionHeader),
+            const SizedBox(height: HearthSpacing.sm),
+            Text(
+              from?.describe ??
+                  'Nothing is recorded about where this menu came from.',
+              style: context.text.body,
+            ),
+            const SizedBox(height: HearthSpacing.sm),
+            Text(
+              'Published nutrition is the restaurant\'s own arithmetic. '
+              'Hearth does not check it, and a menu changes without saying so.',
+              style: context.text.metadata.copyWith(
+                color: context.colors.textMuted,
               ),
-              padding: const EdgeInsets.all(HearthSpacing.lg),
+            ),
+            const SizedBox(height: HearthSpacing.md),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(sheet).pop();
+                context.push('/food/menu-import');
+              },
+              child: const Text('Update this menu'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final double gutter = widget.gutter;
+    final List<Food> shown = _shown;
+
+    return ListView(
+      key: const Key('restaurant-items'),
+      padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
+      children: <Widget>[
+        Text(widget.restaurant, style: context.text.screenTitle),
+        const SizedBox(height: HearthSpacing.xs),
+        Text(
+          'Choose an item.',
+          style: context.text.body.copyWith(color: colors.textSecondary),
+        ),
+        if (widget.intent case final LoggingIntent intent) ...<Widget>[
+          const SizedBox(height: HearthSpacing.md),
+          ContextStrip.forMeal(date: intent.date, slot: intent.slot),
+        ],
+        const SizedBox(height: HearthSpacing.lg),
+        // What this household already orders here, above the menu: it is
+        // the fastest answer on the screen and the one most often right.
+        if (widget.usualOrders.isNotEmpty) ...<Widget>[
+          _UsualOrders(
+            orders: widget.usualOrders,
+            onLog: widget.onLogUsual,
+            onCustomize: widget.onCustomizeUsual,
+          ),
+          const SizedBox(height: HearthSpacing.lg),
+        ],
+        // The other route out of this stage, above the menu rather than
+        // under it: a chain with forty rows put it past the fold, which made
+        // the stage look like the only thing you could do here was tap one
+        // item — and it is a choice between two routes, not a footnote to
+        // one of them (S18).
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            height: HearthTouch.minTarget,
+            child: TextButton(
+              key: const Key('restaurant-build-order'),
+              onPressed: widget.onBuild,
+              child: const Text('Build an order with several items'),
+            ),
+          ),
+        ),
+        const SizedBox(height: HearthSpacing.sm),
+        if (widget.items.isEmpty)
+          Text(
+            'Nothing on this menu yet.',
+            style: context.text.body.copyWith(color: colors.textSecondary),
+          )
+        else ...<Widget>[
+          TextField(
+            key: const Key('restaurant-item-search'),
+            controller: _query,
+            onChanged: (String _) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search, size: 20),
+              hintText: 'Search ${widget.items.length} items',
+              suffixIcon: _query.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: 'Clear the search',
+                      onPressed: () => setState(_query.clear),
+                    ),
+            ),
+          ),
+          const SizedBox(height: HearthSpacing.md),
+          if (shown.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: gutter),
+              child: Text(
+                'Nothing on this menu matches "${_query.text.trim()}".',
+                style: context.text.body.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          for (final Food food in shown)
+            _ItemRow(
+              food: food,
+              selected: food.id == widget.selectedId,
+              onTap: () => widget.onSelect(food.id),
+            ),
+          const SizedBox(height: HearthSpacing.md),
+          // What the stage does, said before the button rather than after
+          // it. "Review selected item" does not say that nothing is being
+          // saved, and that is the difference between the two restaurant
+          // routes (F15).
+          const _Note(
+            title: 'Log this item directly',
+            body: 'You\'ll review the amount. No recipe to name or save.',
+          ),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            height: HearthTouch.minTarget,
+            child: TextButton(
+              key: const Key('restaurant-menu-source'),
+              onPressed: _showSource,
+              child: const Text('Menu source & details'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One menu item, chosen or not.
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
+    required this.food,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Food food;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final ServingOption? serving = food.defaultServing;
+    final String portion = serving == null
+        ? 'No published portion'
+        : '${serving.macros.kcal.round()} cal per ${serving.label}';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+      child: Material(
+        color: selected ? colors.selectedSurface : colors.surface,
+        borderRadius: BorderRadius.circular(HearthRadius.md),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(HearthRadius.md),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(HearthRadius.md),
+              border: Border.all(
+                color: selected ? colors.accent : colors.outline,
+              ),
+            ),
+            padding: const EdgeInsets.all(HearthSpacing.md),
+            child: Semantics(
+              // One node, in a list where exactly one row is chosen: the
+              // shape a screen reader already understands.
+              inMutuallyExclusiveGroup: true,
+              selected: selected,
+              label: '${food.name}, $portion',
+              excludeSemantics: true,
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.storefront, size: 20, color: colors.textMuted),
+                  // An icon as well as the fill and the border, never colour
+                  // alone (spec §6.3).
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: selected ? colors.accent : colors.textMuted,
+                  ),
                   const SizedBox(width: HearthSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(name, style: context.text.ingredient),
-                        // Where these numbers came from and how old they are
-                        // (review N08). A menu is somebody else's arithmetic
-                        // trusted for months, and nothing on it says when it
-                        // was published — so the line that can say it, does.
-                        if (provenance[normaliseKey(name)]
-                            case final MenuProvenance from)
-                          Text(
-                            from.describe,
-                            style: context.text.metadata.copyWith(
-                              color: colors.textMuted,
-                            ),
+                        Text(food.name, style: context.text.ingredient),
+                        const SizedBox(height: HearthSpacing.xxs),
+                        Text(
+                          portion,
+                          style: context.text.metadata.copyWith(
+                            color: colors.textMuted,
                           ),
+                        ),
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right, color: colors.textMuted),
                 ],
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
+}
+
+/// A quiet inset panel saying what the screen is about to do.
+class _Note extends StatelessWidget {
+  const _Note({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      ),
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: context.text.label),
+          const SizedBox(height: HearthSpacing.xs),
+          Text(body, style: context.text.body),
+        ],
+      ),
+    );
+  }
+}
+
+/// The foot of a stage: one action, on the app's own surface.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.surfaceElevated,
+      border: Border(top: BorderSide(color: context.colors.outline)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(HearthSpacing.md),
+        child: child,
+      ),
+    ),
+  );
 }
 
 /// A restaurant's menu, with a way through it (review §7.6).
@@ -859,9 +1485,8 @@ class _Restaurants extends StatelessWidget {
 class _Menu extends StatefulWidget {
   const _Menu({
     required this.sections,
-    required this.usualOrders,
-    required this.onLogUsual,
-    required this.onCustomizeUsual,
+    required this.restaurant,
+    required this.intent,
     required this.lockedReasons,
     this.customization,
     required this.picks,
@@ -876,14 +1501,12 @@ class _Menu extends StatefulWidget {
 
   final List<MenuSection> sections;
 
-  /// What this household has already ordered here (review N03).
-  ///
-  /// Ordinary recipes, surfaced where you would order one rather than left in
-  /// a library you have to remember the name of. Empty is the common first
-  /// case and shows nothing at all.
-  final List<Recipe> usualOrders;
-  final ValueChanged<Recipe> onLogUsual;
-  final ValueChanged<Recipe> onCustomizeUsual;
+  /// Named on the summary, which is where the scope of this builder is
+  /// stated out loud (F04).
+  final String restaurant;
+
+  final LoggingIntent? intent;
+
   final Widget? customization;
   final Map<String, String> lockedReasons;
 
@@ -976,6 +1599,21 @@ class _MenuState extends State<_Menu> {
       key: const Key('menu-list'),
       padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
       children: <Widget>[
+        // Whose menu this is, above the title rather than inside it — the
+        // restaurant is not part of the name of the task (S19).
+        IdentityLine(icon: Icons.storefront, name: widget.restaurant),
+        const SizedBox(height: HearthSpacing.xs),
+        Text(
+          widget.customization == null
+              ? 'Build your order'
+              : 'Adjust the order',
+          style: context.text.screenTitle,
+        ),
+        if (widget.intent case final LoggingIntent intent) ...<Widget>[
+          const SizedBox(height: HearthSpacing.md),
+          ContextStrip.forMeal(date: intent.date, slot: intent.slot),
+        ],
+        const SizedBox(height: HearthSpacing.lg),
         if (widget.customization case final Widget receipt) ...<Widget>[
           receipt,
           const SizedBox(height: HearthSpacing.lg),
@@ -1045,21 +1683,6 @@ class _MenuState extends State<_Menu> {
   /// The sections, as children of the one list everything lives in.
   List<Widget> _rows(BuildContext context, List<MenuSection> sections) {
     return <Widget>[
-      // Above the sections, because ordering starts once you have picked
-      // the place — and hidden the moment a search or a section narrows the
-      // list, where a block of recipes between the query and its results
-      // would be in the way of the thing being looked for.
-      if (widget.usualOrders.isNotEmpty &&
-          widget.customization == null &&
-          _query.text.trim().isEmpty &&
-          _only == null) ...<Widget>[
-        _UsualOrders(
-          orders: widget.usualOrders,
-          onLog: widget.onLogUsual,
-          onCustomize: widget.onCustomizeUsual,
-        ),
-        const SizedBox(height: HearthSpacing.md),
-      ],
       for (final MenuSection section in sections) ...<Widget>[
         // A section with no name is the items the sheet never grouped.
         // Shown without a heading rather than under one Hearth invented.
@@ -1187,10 +1810,16 @@ class _UsualOrders extends StatelessWidget {
 /// button said, and a running total is the fact that changes as you pick.
 class _SelectedBar extends StatelessWidget {
   const _SelectedBar({
+    required this.restaurant,
     required this.picks,
     required this.onReview,
     required this.onOpen,
   });
+
+  /// Said out loud on the bar, because the scope is the thing a builder
+  /// cannot show by omission: a list with no groceries in it looks exactly
+  /// like a list whose groceries have not loaded yet (F03, F04).
+  final String restaurant;
 
   final List<MenuPick> picks;
   final VoidCallback onReview;
@@ -1220,6 +1849,7 @@ class _SelectedBar extends StatelessWidget {
     final String said = _unknown == 0
         ? counted
         : '$counted + $_unknown unknown';
+    final String scope = 'Only foods from $restaurant are offered here.';
 
     final Widget summary = InkWell(
       onTap: onOpen,
@@ -1244,11 +1874,14 @@ class _SelectedBar extends StatelessWidget {
       ),
     );
 
-    final Widget action = FilledButton(
+    // What it opens is the review screen, and nothing is written until you
+    // get there (rule 4). "Build" named the machinery; the number says what
+    // is about to be reviewed without the bar having to be read twice.
+    final Widget action = AmountAction(
+      key: const Key('restaurant-review-order'),
+      label: 'Review order',
+      amount: _unknown == 0 ? '${_kcal.round()} cal' : null,
       onPressed: onReview,
-      // What it opens is the review screen, and nothing is written until you
-      // get there (rule 4). "Build" named the machinery.
-      child: const Text('Review meal'),
     );
 
     return DecoratedBox(
@@ -1264,29 +1897,41 @@ class _SelectedBar extends StatelessWidget {
           // times the text on a 320pt phone the summary and the button want
           // 191 points more width than the screen has, and a Row simply
           // overflows — dynamic type is honoured, not capped (spec §6.3).
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints box) {
-              final double wanted =
-                  _widthOf(context, said) + _widthOf(context, 'Review meal');
-              if (wanted + HearthSpacing.xl * 2 <= box.maxWidth) {
-                return Row(
-                  children: <Widget>[
-                    Expanded(child: summary),
-                    const SizedBox(width: HearthSpacing.md),
-                    action,
-                  ],
-                );
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  summary,
-                  const SizedBox(height: HearthSpacing.sm),
-                  action,
-                ],
-              );
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final double wanted =
+                      _widthOf(context, said) +
+                      _widthOf(context, 'Review order');
+                  if (wanted + HearthSpacing.xl * 2 <= box.maxWidth) {
+                    return Row(
+                      children: <Widget>[
+                        Expanded(child: summary),
+                        const SizedBox(width: HearthSpacing.md),
+                        Flexible(child: action),
+                      ],
+                    );
+                  }
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      summary,
+                      const SizedBox(height: HearthSpacing.sm),
+                      action,
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: HearthSpacing.xs),
+              Text(
+                scope,
+                style: context.text.metadata.copyWith(color: colors.textMuted),
+              ),
+            ],
           ),
         ),
       ),

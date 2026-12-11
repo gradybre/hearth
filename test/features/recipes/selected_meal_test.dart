@@ -68,7 +68,23 @@ void main() {
     await pumpFrames(tester);
     await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Chopt'));
+    await openRestaurantBuilder(tester, 'Chopt');
+  }
+
+  /// One stage short of [openMenu]: the chain's items, where the household's
+  /// saved orders are offered before any of them (S18).
+  Future<void> openItems(WidgetTester tester, {List<Recipe>? recipes}) async {
+    await pumpHearthApp(
+      tester,
+      foods: menu(),
+      recipes: recipes ?? const <Recipe>[],
+      size: const Size(390, 1200),
+    );
+    await tester.tap(find.text('Recipes').last);
+    await pumpFrames(tester);
+    await addRecipeVia(tester, 'Build what you ordered');
+    await pumpFrames(tester, frames: 12);
+    await tester.tap(find.text('Chopt').last);
     await pumpFrames(tester, frames: 12);
   }
 
@@ -86,7 +102,7 @@ void main() {
       await pick(tester, 'Guacamole');
 
       expect(find.text('2 items · 840 kcal'), findsOneWidget);
-      expect(find.text('Review meal'), findsOneWidget);
+      expect(find.text('Review order'), findsOneWidget);
     });
 
     testWidgets('and says nothing at all until something is picked', (
@@ -96,7 +112,7 @@ void main() {
       // summary to show and no action to offer.
       await openMenu(tester);
 
-      expect(find.text('Review meal'), findsNothing);
+      expect(find.text('Review order'), findsNothing);
       expect(find.textContaining('items ·'), findsNothing);
     });
 
@@ -130,8 +146,7 @@ void main() {
       await pumpFrames(tester);
       await addRecipeVia(tester, 'Build what you ordered');
       await pumpFrames(tester, frames: 12);
-      await tester.tap(find.text('Chopt'));
-      await pumpFrames(tester, frames: 12);
+      await openRestaurantBuilder(tester, 'Chopt');
 
       await pick(tester, 'Harvest Bowl');
       await pick(tester, 'Seasonal special');
@@ -184,7 +199,7 @@ void main() {
     );
 
     testWidgets('are offered above the menu', (WidgetTester tester) async {
-      await openMenu(tester, recipes: <Recipe>[usual()]);
+      await openItems(tester, recipes: <Recipe>[usual()]);
 
       expect(find.text('Your usual orders'), findsOneWidget);
       expect(find.text('My usual bowl'), findsOneWidget);
@@ -193,7 +208,7 @@ void main() {
     testWidgets('and are not offered when there are none', (
       WidgetTester tester,
     ) async {
-      await openMenu(tester);
+      await openItems(tester);
 
       expect(find.text('Your usual orders'), findsNothing);
     });
@@ -201,7 +216,7 @@ void main() {
     testWidgets('a cooked recipe is not one of them', (
       WidgetTester tester,
     ) async {
-      await openMenu(
+      await openItems(
         tester,
         recipes: <Recipe>[
           aRecipe(

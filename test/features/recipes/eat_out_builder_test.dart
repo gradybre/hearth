@@ -11,7 +11,7 @@ import '../../support/fixtures.dart';
 /// Building a meal from a restaurant's menu (spec §5.2).
 ///
 /// The floating "Build (n)" button is a summary bar now: it counts, it
-/// totals, and its action reads "Review meal" because what it opens is the
+/// totals, and its action reads "Review order" because what it opens is the
 /// review screen and nothing is written until you get there (review §7.6).
 /// The assertions below moved with it — a count where the count was the
 /// point, the action where the tap was.
@@ -84,8 +84,7 @@ void main() {
     await pumpHearthApp(tester, foods: twoMenus());
     await openBuilder(tester);
 
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
 
     expect(find.text('Chicken'), findsOneWidget);
     expect(find.text('Guacamole'), findsOneWidget);
@@ -97,20 +96,26 @@ void main() {
   ) async {
     final HearthDatabase db = await pumpHearthApp(tester, foods: twoMenus());
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
 
     await tester.tap(find.text('Chicken'));
     await tester.tap(find.text('Guacamole'));
     await pumpFrames(tester, frames: 12);
 
     expect(find.textContaining('2 items ·'), findsOneWidget);
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 20);
 
-    // Straight into the editor, already matched — no line asking for a food.
-    expect(find.text('New recipe'), findsOneWidget);
-    expect(find.text('tap to match a food'), findsNothing);
+    // Straight into the order review — not the recipe editor, which asked
+    // for a yield, a prep time and cooking steps a chain's bowl has not got
+    // (review F15, F16).
+    expect(find.text('Your order'), findsOneWidget);
+    expect(find.text('Chicken'), findsWidgets);
+    expect(find.text('Guacamole'), findsWidgets);
+    expect(
+      find.textContaining('From 2 selected menu components'),
+      findsOneWidget,
+    );
     // And nothing written yet (CLAUDE.md rule 4).
     expect(await db.select(db.recipes).get(), isEmpty);
   });
@@ -120,16 +125,21 @@ void main() {
   ) async {
     final HearthDatabase db = await pumpHearthApp(tester, foods: twoMenus());
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
     await tester.tap(find.text('Chicken'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 20);
 
-    await tester.enterText(find.byType(TextField).first, 'My usual bowl');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('order-name')),
+        matching: find.byType(TextField),
+      ),
+      'My usual bowl',
+    );
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byKey(const Key('save-order')));
     await pumpFrames(tester, frames: 20);
 
     final List<RecipeRow> rows = await db.select(db.recipes).get();
@@ -147,8 +157,7 @@ void main() {
     // have not said you had.
     await pumpHearthApp(tester, foods: twoMenus());
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
 
     expect(find.byTooltip('One more'), findsNothing);
 
@@ -170,18 +179,24 @@ void main() {
     // bowl arriving with somebody else's rice in it would be a quiet one.
     await pumpHearthApp(tester, foods: twoMenus());
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
     await tester.tap(find.text('Chicken'));
     await pumpFrames(tester, frames: 12);
     expect(find.textContaining('1 item ·'), findsOneWidget);
 
+    // Two stages back: the builder to the menu, the menu to the
+    // restaurants (S17–S19). Leaving the builder with something picked
+    // asks first, which is new — picks used to be cleared silently by
+    // choosing another restaurant, where the only warning was this test.
+    await tester.tap(find.byTooltip('Back to the menu'));
+    await pumpFrames(tester, frames: 12);
+    await tester.tap(find.text('Discard choices'));
+    await pumpFrames(tester, frames: 12);
     await tester.tap(find.byTooltip('Back to restaurants'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Cava'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Cava');
 
-    expect(find.text('Review meal'), findsNothing);
+    expect(find.text('Review order'), findsNothing);
   });
 
   testWidgets('the menu is laid out the way the restaurant lays it out', (
@@ -205,8 +220,7 @@ void main() {
       ],
     );
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
 
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
 
@@ -236,8 +250,7 @@ void main() {
       ],
     );
     await openBuilder(tester);
-    await tester.tap(find.text('Cava'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Cava');
 
     expect(find.text('Falafel'), findsOneWidget);
     expect(find.text('Harissa'), findsOneWidget);
@@ -260,8 +273,7 @@ void main() {
       ],
     );
     await openBuilder(tester);
-    await tester.tap(find.text('Chipotle'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chipotle');
 
     // Unpicked: the serving as the menu states it.
     expect(find.text('4 oz · 130 kcal'), findsOneWidget);
@@ -302,8 +314,7 @@ void main() {
 
     Future<void> openFreddys(WidgetTester tester) async {
       await openBuilder(tester);
-      await tester.tap(find.text("Freddy's"));
-      await pumpFrames(tester, frames: 12);
+      await openRestaurantBuilder(tester, "Freddy's");
     }
 
     testWidgets('waits off the row until it has something to come off', (
@@ -363,7 +374,7 @@ void main() {
       await tester.tap(find.text('Single Steakburger'));
       await pumpFrames(tester, frames: 12);
 
-      expect(find.text('Review meal'), findsNothing);
+      expect(find.text('Review order'), findsNothing);
       expect(find.text('Taking it out'), findsNothing);
     });
 
@@ -376,13 +387,13 @@ void main() {
       await pumpFrames(tester, frames: 12);
       await tester.tap(find.byTooltip('Take Lettuce out'));
       await pumpFrames(tester, frames: 12);
-      await tester.tap(find.text('Review meal'));
+      await tester.tap(find.text('Review order'));
       await pumpFrames(tester, frames: 20);
 
-      expect(find.text('New recipe'), findsOneWidget);
-      expect(find.text('tap to match a food'), findsNothing);
-      // The line itself carries the sign into the editor.
-      expect(find.textContaining('−1 oz Lettuce'), findsWidgets);
+      expect(find.text('Your order'), findsOneWidget);
+      // The line itself carries the sign into the review.
+      expect(find.text('Lettuce'), findsWidgets);
+      expect(find.textContaining('−1'), findsWidgets);
       expect(await db.select(db.recipes).get(), isEmpty);
     });
 
@@ -415,12 +426,18 @@ void main() {
       await pumpFrames(tester, frames: 12);
       await tester.tap(find.byTooltip('Take Lettuce out'));
       await pumpFrames(tester, frames: 12);
-      await tester.tap(find.text('Review meal'));
+      await tester.tap(find.text('Review order'));
       await pumpFrames(tester, frames: 20);
 
-      await tester.enterText(find.byType(TextField).first, 'Burger, no salad');
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const Key('order-name')),
+          matching: find.byType(TextField),
+        ),
+        'Burger, no salad',
+      );
       await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.byKey(const Key('save-order')));
       await pumpFrames(tester, frames: 20);
 
       final List<RecipeIngredientRow> rows = await db
@@ -497,7 +514,7 @@ void main() {
       await pumpFrames(tester, frames: 12);
 
       expect(find.textContaining('2 items ·'), findsOneWidget);
-      await tester.tap(find.text('Review meal'));
+      await tester.tap(find.text('Review order'));
       await pumpFrames(tester, frames: 20);
 
       // Still on the menu, and told why rather than left tapping a button
@@ -582,7 +599,7 @@ void main() {
       // There is no control to tap: with nothing picked, nothing is offered
       // to take out, so a deductions-only meal has no first step.
       expect(find.byTooltip('Take Lettuce out'), findsNothing);
-      expect(find.text('Review meal'), findsNothing);
+      expect(find.text('Review order'), findsNothing);
     });
   });
 
@@ -618,8 +635,7 @@ void main() {
 
     Future<void> openFreddys(WidgetTester tester) async {
       await openBuilder(tester);
-      await tester.tap(find.text("Freddy's"));
-      await pumpFrames(tester, frames: 12);
+      await openRestaurantBuilder(tester, "Freddy's");
     }
 
     testWidgets('a deduction reads as one, and not by colour', (
@@ -647,7 +663,7 @@ void main() {
       await pumpFrames(tester, frames: 12);
 
       // Nothing picked, so nothing to build.
-      expect(find.text('Review meal'), findsNothing);
+      expect(find.text('Review order'), findsNothing);
     });
 
     testWidgets('and once something is picked, it comes along', (
@@ -662,14 +678,17 @@ void main() {
       await pumpFrames(tester, frames: 12);
 
       expect(find.textContaining('2 items ·'), findsOneWidget);
-      await tester.tap(find.text('Review meal'));
+      await tester.tap(find.text('Review order'));
       await pumpFrames(tester, frames: 20);
 
       // Both lines are in the draft and both are matched — the deduction is
       // an ingredient like any other once it has something to apply to.
-      expect(find.text('New recipe'), findsOneWidget);
-      expect(find.text('tap to match a food'), findsNothing);
+      expect(find.text('Your order'), findsOneWidget);
       expect(find.textContaining('Lettuce Wrap'), findsWidgets);
+      expect(
+        find.textContaining('From 2 selected menu components'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('it goes when the last real thing goes', (
@@ -688,7 +707,7 @@ void main() {
       await tester.tap(find.text('Single Steakburger'));
       await pumpFrames(tester, frames: 12);
 
-      expect(find.text('Review meal'), findsNothing);
+      expect(find.text('Review order'), findsNothing);
     });
   });
 }

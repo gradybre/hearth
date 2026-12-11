@@ -11,6 +11,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/identity_line.dart';
 import '../../data/local/preference_store.dart';
 import '../../domain/foods/eatable_foods.dart';
 import '../../domain/foods/food_query.dart';
@@ -62,6 +63,7 @@ Future<void> showLogSheet(
   String? initialRecipeId,
   String? initialFoodId,
   LoggingIntent? initialIntent,
+  bool savedOrder = false,
 }) {
   if (existing != null &&
       (initialRecipeId != null ||
@@ -87,6 +89,7 @@ Future<void> showLogSheet(
       initialRecipeId: initialRecipeId,
       initialFoodId: initialFoodId,
       initialIntent: initialIntent,
+      savedOrder: savedOrder,
     ),
   );
 }
@@ -100,6 +103,7 @@ class _LogSheet extends ConsumerStatefulWidget {
     this.initialRecipeId,
     this.initialFoodId,
     this.initialIntent,
+    this.savedOrder = false,
   });
 
   final DateTime date;
@@ -117,6 +121,12 @@ class _LogSheet extends ConsumerStatefulWidget {
   /// and left to find it again.
   final String? initialFoodId;
   final LoggingIntent? initialIntent;
+
+  /// Whether the restaurant order this opens on was just saved (S30).
+  ///
+  /// Two acts, and the sheet says so: the reusable order is in the library
+  /// whatever happens here, and leaving without logging keeps it there.
+  final bool savedOrder;
 
   @override
   ConsumerState<_LogSheet> createState() => _LogSheetState();
@@ -702,6 +712,24 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// correction would rename a June meal to whatever the food has since been
   /// renamed to, which is the thing `MacroSnapshot.label` exists to prevent:
   /// once the food is soft-deleted, that name is all the row has left.
+  /// The restaurant behind what is being logged, or null for home food.
+  ///
+  /// A menu food carries its restaurant as its brand; a saved order carries
+  /// it in the recipe's notes, which is where the builder writes it.
+  String? _restaurantOf(Map<String, Food> foods, Map<String, Recipe> recipes) {
+    if (_recipeFor(recipes) case final Recipe recipe) {
+      if (recipe.kind != RecipeKind.eatenOut) return null;
+      final String said = (recipe.notes ?? '').trim();
+      return said.isEmpty ? null : said;
+    }
+    if (_foodFor(foods) case final Food food) {
+      if (food.source != FoodSource.restaurant) return null;
+      final String said = (food.brand ?? '').trim();
+      return said.isEmpty ? null : said;
+    }
+    return null;
+  }
+
   String _label(Map<String, Food> foods, Map<String, Recipe> recipes) =>
       _correctingLog &&
           (widget.existing?.entry.macroSnapshot?.label.isNotEmpty ?? false)
@@ -1361,8 +1389,21 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         controller: controller,
         padding: const EdgeInsets.all(HearthSpacing.lg),
         children: <Widget>[
+          // Whose food this is, above its name (S29, S30). A restaurant is
+          // not part of what the thing is called, and a portion review that
+          // says "Nuggets" without saying whose is a number from nowhere.
+          if (_restaurantOf(foods, recipes) case final String restaurant)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HearthSpacing.xs),
+              child: IdentityLine(icon: Icons.storefront, name: restaurant),
+            ),
           Text(_label(foods, recipes), style: context.text.sectionHeader),
           const SizedBox(height: HearthSpacing.xs),
+          if (widget.savedOrder) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            const _SavedOrderNote(),
+            const SizedBox(height: HearthSpacing.sm),
+          ],
           // Where this is going, before what it costs. The sheet named the
           // food and its macros and never said which day or meal it was
           // about — fine on today, and the whole question on a day you have
@@ -1609,6 +1650,19 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               serving: standard,
             ),
           const SizedBox(height: HearthSpacing.lg),
+          // What this logging *is*, for a menu item picked off a restaurant
+          // screen (S29). The route that used to reach a restaurant meal
+          // built a recipe for it, so saying that this one does not is the
+          // difference between the two (review F15).
+          if (!_isExisting &&
+              _restaurantOf(foods, recipes) != null &&
+              _foodFor(foods) != null) ...<Widget>[
+            Text(
+              'Logs the menu item directly. No recipe will be created.',
+              style: context.text.metadata.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: HearthSpacing.md),
+          ],
           if (!_isExisting) ...<Widget>[
             Align(
               alignment: Alignment.centerLeft,
@@ -2584,6 +2638,51 @@ class _RecentRow extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a just-saved restaurant order says above its portion (S30).
+///
+/// Saving the reusable order and logging a portion of it are two acts, and
+/// the sheet that does the second has to say the first already happened —
+/// otherwise cancelling here reads as throwing the order away.
+class _SavedOrderNote extends StatelessWidget {
+  const _SavedOrderNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      ),
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              // An icon as well as the words, never colour alone (§6.3).
+              ExcludeSemantics(
+                child: Icon(Icons.check, size: 18, color: colors.accent),
+              ),
+              const SizedBox(width: HearthSpacing.xs),
+              Flexible(child: Text('Order saved', style: context.text.label)),
+            ],
+          ),
+          const SizedBox(height: HearthSpacing.xs),
+          Text('Review how much you ate.', style: context.text.body),
+          const SizedBox(height: HearthSpacing.xs),
+          Text(
+            'Leaving now keeps your saved order and adds nothing to this '
+            'meal.',
+            style: context.text.metadata.copyWith(color: colors.textMuted),
           ),
         ],
       ),

@@ -67,7 +67,7 @@ void main() {
   // thing being tested.
   for (final (String label, String lands) in <(String, String)>[
     ('Write or paste a recipe', 'Title'),
-    ('Build what you ordered', 'Eat out'),
+    ('Build what you ordered', 'Restaurant'),
     ('Import from a link', 'Recipe link'),
     ('Import photos or screenshots', 'Import photos'),
   ]) {

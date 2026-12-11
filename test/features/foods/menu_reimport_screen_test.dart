@@ -74,7 +74,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Build what you ordered'),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await pumpFrames(tester);
     }
@@ -82,10 +87,13 @@ void main() {
     await pumpFrames(tester);
     await tester.tap(find.text('Build what you ordered'));
     await pumpFrames(tester, frames: 12);
-    // "Paste a menu" is the empty state's wording; once a restaurant is
-    // saved the same door is called "Add restaurant" (review §7.6).
+    // The empty restaurant list offers one thing; once a restaurant is
+    // saved, the same door sits under the list and says what it is for
+    // (S17).
     final Finder door = find.text(
-      foods.isEmpty ? 'Paste a menu' : 'Add restaurant',
+      foods.isEmpty
+          ? 'Add menu information'
+          : 'Restaurant missing? Add menu information',
     );
     if (door.evaluate().isEmpty) {
       // A lazy list has not built it yet, which is what three times the text
@@ -93,7 +101,12 @@ void main() {
       await tester.scrollUntilVisible(
         door,
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await pumpFrames(tester);
     }

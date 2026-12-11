@@ -4,7 +4,7 @@ import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/models/recipe.dart';
 import 'package:hearth/domain/units/unit.dart';
-import 'package:hearth/features/recipes/recipe_editor_screen.dart';
+import 'package:hearth/features/recipes/restaurant_order_review_screen.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fixtures.dart';
@@ -70,8 +70,10 @@ void main() {
     );
     await tools.reach(review);
     final draft = tester
-        .widget<RecipeEditorScreen>(find.byType(RecipeEditorScreen))
-        .draft!;
+        .widget<RestaurantOrderReviewScreen>(
+          find.byType(RestaurantOrderReviewScreen),
+        )
+        .draft;
     expect(
       draft.parsedIngredients.single.quantity!.amountIn(Units.gram),
       closeTo(100, 1e-9),

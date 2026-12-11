@@ -73,13 +73,12 @@ void main() {
     await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
 
-    await tester.tap(find.text("Freddy's").last);
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, "Freddy's");
     await tester.tap(find.text('Steakburger').last);
     await pumpFrames(tester, frames: 12);
 
     // The builder's own button, which counts what you have picked.
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 16);
 
     expect(
@@ -116,11 +115,10 @@ void main() {
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Restaurant meal'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text("Freddy's").last);
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, "Freddy's");
     await tester.tap(find.text('Steakburger').last);
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Review meal'));
+    await tester.tap(find.text('Review order'));
     await pumpFrames(tester, frames: 16);
 
     // The editor is a review step, and a recipe needs a name — the builder

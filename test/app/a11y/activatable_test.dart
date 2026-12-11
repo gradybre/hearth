@@ -226,8 +226,7 @@ void main() {
       await pumpFrames(tester);
       await addRecipeVia(tester, 'Build what you ordered');
       await pumpFrames(tester, frames: 12);
-      await tester.tap(find.text("Freddy's"));
-      await pumpFrames(tester, frames: 12);
+      await openRestaurantBuilder(tester, "Freddy's");
 
       // Both states of a row, because "selected" is announced in both and the
       // stepper and the take-out button only exist in one of them.

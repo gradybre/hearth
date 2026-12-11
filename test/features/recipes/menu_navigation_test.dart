@@ -54,8 +54,7 @@ void main() {
     await pumpFrames(tester);
     await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Chopt'));
-    await pumpFrames(tester, frames: 12);
+    await openRestaurantBuilder(tester, 'Chopt');
   }
 
   Future<void> search(WidgetTester tester, String query) async {
@@ -308,11 +307,17 @@ void main() {
     await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
 
-    expect(find.text('Eat out'), findsWidgets);
+    // S17 titles the stage by where you are rather than by the act: the
+    // first question is which restaurant, and "Eat out" named the whole
+    // flow rather than this step of it.
+    expect(find.text('Restaurant'), findsWidgets);
     expect(find.text('Ate out'), findsNothing);
     // It has taken PDFs and photographs since #52; paste is one of three
     // ways in, and naming the least of them was never right.
-    expect(find.text('Add restaurant'), findsOneWidget);
+    expect(
+      find.text('Restaurant missing? Add menu information'),
+      findsOneWidget,
+    );
     expect(find.text('Paste another menu'), findsNothing);
   });
 

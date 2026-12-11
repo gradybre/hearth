@@ -824,3 +824,65 @@ Future<void> openRecipeNamed(
   await tester.tap(find.text(title).first);
   await pumpFrames(tester, frames: 12);
 }
+
+/// Chooses a restaurant and opens the stage that assembles an order (S19).
+///
+/// The restaurant flow lands on its item stage now — one thing off the menu,
+/// logged as itself, which is what most restaurant meals are (S18). The
+/// builder is one named tap further in, and every test that assembles a meal
+/// takes it the way a person does.
+Future<void> openRestaurantBuilder(
+  WidgetTester tester,
+  String restaurant,
+) async {
+  await _tapInList(tester, find.text(restaurant));
+  await pumpFrames(tester, frames: 12);
+  await _tapInList(tester, find.byKey(const Key('restaurant-build-order')));
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Taps [base] in the screen's own list, scrolling to it if it is past the
+/// fold.
+///
+/// At three times the text a restaurant's name, or the stage's second route
+/// out, can sit below the window on its own — and a lazy list has not built
+/// what is below the window, so a plain tap reports a widget that "cannot
+/// receive pointer events" rather than one that is simply further down.
+///
+/// [base] is asked without `.last` first, because `.last` on a finder with
+/// no matches throws rather than reporting empty — and nothing built yet is
+/// the ordinary case here. Once something is built, the *last* match is the
+/// one wanted: a restaurant's name can also be a food's brand on a recents
+/// row behind the list, and the list is what was pushed on top.
+Future<void> _tapInList(WidgetTester tester, Finder base) async {
+  if (base.evaluate().isEmpty) {
+    await _scrollTo(tester, base);
+  }
+  final Finder target = base.last;
+  if (target.hitTestable().evaluate().isEmpty) {
+    await _scrollTo(tester, target);
+  }
+  await tester.tap(target);
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  // The last `ListView` where there is one: its scrollable moves the page,
+  // while a text field's own scrollable moves one line inside the field.
+  final bool hasList = find.byType(ListView).evaluate().isNotEmpty;
+  final int scrollers = find.byType(Scrollable).evaluate().length;
+  if (!hasList && scrollers == 0) return;
+  await tester.scrollUntilVisible(
+    target,
+    200,
+    scrollable: hasList
+        ? find
+              .descendant(
+                of: find.byType(ListView).last,
+                matching: find.byType(Scrollable),
+              )
+              .first
+        : find.byType(Scrollable).at(scrollers - 1),
+    maxScrolls: 60,
+  );
+  await pumpFrames(tester);
+}

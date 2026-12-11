@@ -203,4 +203,104 @@ void main() {
       isEmpty,
     );
   });
+
+  group('grouped for the library and the saved-orders screen (S36)', () {
+    test('every restaurant with an order gets a group, named and sorted', () {
+      final List<RestaurantOrders> groups = RestaurantMenu.groupOrders(
+        recipes: <Recipe>[
+          order('Chopt usual', kind: RecipeKind.eatenOut, notes: 'Chopt'),
+          order('Cava usual', kind: RecipeKind.eatenOut, notes: 'Cava'),
+        ],
+        foods: library(),
+      );
+
+      expect(groups.map((RestaurantOrders g) => g.restaurant), <String>[
+        'Cava',
+        'Chopt',
+      ]);
+      expect(
+        groups.map((RestaurantOrders g) => g.orders.single.title),
+        <String>['Cava usual', 'Chopt usual'],
+      );
+    });
+
+    test('a cooked recipe is in no group at all', () {
+      // The restaurant half of the library is a list of restaurant orders.
+      // A chilli that happens to mention a menu food is still a chilli.
+      final List<RestaurantOrders> groups = RestaurantMenu.groupOrders(
+        recipes: <Recipe>[
+          order(
+            'Guacamole at home',
+            kind: RecipeKind.cooked,
+            matchedFoodId: guac.id,
+          ),
+        ],
+        foods: library(),
+      );
+
+      expect(groups, isEmpty);
+    });
+
+    test('an order with no restaurant recorded gets a group of its own', () {
+      // A venue lives in the notes and nowhere else. Dropped for want of
+      // one, such an order is in the database and on no screen — which is
+      // indistinguishable, to the household, from having been deleted.
+      final List<RestaurantOrders> groups = RestaurantMenu.groupOrders(
+        recipes: <Recipe>[
+          order('Chopt usual', kind: RecipeKind.eatenOut, notes: 'Chopt'),
+          order('That place downtown', kind: RecipeKind.eatenOut),
+        ],
+        foods: library(),
+      );
+
+      expect(groups.map((RestaurantOrders g) => g.restaurant), <String>[
+        'Chopt',
+        RestaurantMenu.unnamedRestaurant,
+      ], reason: 'the unclaimed group goes last, after every named one');
+      expect(groups.last.orders.single.title, 'That place downtown');
+    });
+
+    test('a deleted order is in no group', () {
+      final List<RestaurantOrders> groups = RestaurantMenu.groupOrders(
+        recipes: <Recipe>[
+          aRecipe(
+            id: 'r-gone',
+            title: 'Chopt usual',
+            kind: RecipeKind.eatenOut,
+            notes: 'Chopt',
+            isDeleted: true,
+          ),
+        ],
+        foods: library(),
+      );
+
+      expect(groups, isEmpty);
+    });
+
+    test('and the groups are not capped the way the three usuals are', () {
+      // The restaurant stage shows three, because it is a shortcut on the
+      // way to a menu. The library half is the list itself, so a fourth
+      // order missing from it is a bug and not a design.
+      final List<Recipe> many = <Recipe>[
+        for (int i = 0; i < 5; i++)
+          order('Order $i', kind: RecipeKind.eatenOut, notes: 'Chopt'),
+      ];
+
+      expect(
+        RestaurantMenu.usualOrders(
+          restaurant: 'Chopt',
+          recipes: many,
+          foods: library(),
+        ),
+        hasLength(RestaurantMenu.usualOrdersShown),
+      );
+      expect(
+        RestaurantMenu.groupOrders(
+          recipes: many,
+          foods: library(),
+        ).single.orders,
+        hasLength(5),
+      );
+    });
+  });
 }

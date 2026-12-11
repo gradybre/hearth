@@ -12,6 +12,7 @@ import '../../app/widgets/centred_message.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/recipe_art.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/recipes/default_sweep.dart';
@@ -22,6 +23,7 @@ import 'recipe_detail_screen.dart';
 import 'recipe_filter_bar.dart';
 import 'recipe_icon.dart';
 import 'recipe_photo.dart';
+import 'restaurant_orders.dart';
 
 /// The household's recipe library (spec §5.2, and the November 2026
 /// templates).
@@ -285,6 +287,16 @@ class _LibraryList extends ConsumerWidget {
                   onClear: () =>
                       ref.read(recipeFilterProvider.notifier).clearAll(),
                 ),
+              )
+            else if (filter.scope == RecipeScope.restaurant)
+              // The restaurant half is not a list of recipes. An order is
+              // repeated, customized or read — never cooked — and it belongs
+              // under the restaurant it came from, because that is how
+              // anybody looks for one (S36). Fed the filtered list, so
+              // search, sort and the filter sheet still apply to it.
+              _SavedOrdersSliver(
+                orders: shown.value ?? const <Recipe>[],
+                gutter: gutter,
               )
             else
               _RecipeSliver(
@@ -629,6 +641,58 @@ class _NoMatches extends StatelessWidget {
 
 /// The list, as a sliver so it shares one scroll view with the chrome above
 /// it (see the comment on that scroll view).
+/// The Restaurant orders half of the library (S36).
+class _SavedOrdersSliver extends ConsumerWidget {
+  const _SavedOrdersSliver({required this.orders, required this.gutter});
+
+  final List<Recipe> orders;
+  final double gutter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Map<String, Food> foods = <String, Food>{
+      for (final Food food
+          in ref.watch(foodLibraryProvider).value ?? const <Food>[])
+        food.id: food,
+    };
+    final List<RestaurantOrders> groups = RestaurantMenu.groupOrders(
+      recipes: orders,
+      foods: foods,
+      favourites:
+          ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{},
+    );
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, gutter),
+      sliver: SliverList.list(
+        children: <Widget>[
+          for (final RestaurantOrders group in groups)
+            RestaurantOrderGroup(group: group, intent: null),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              height: HearthTouch.minTarget,
+              child: TextButton.icon(
+                key: const Key('build-new-order'),
+                onPressed: () => context.push<void>('/recipe/eat-out'),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Build a new restaurant order'),
+              ),
+            ),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          Text(
+            'Customizations save as a new variation. Current menu changes '
+            'are reviewed before logging.',
+            style: context.text.metadata.copyWith(
+              color: context.colors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RecipeSliver extends StatelessWidget {
   const _RecipeSliver({
     required this.recipes,

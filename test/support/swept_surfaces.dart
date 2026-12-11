@@ -706,6 +706,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.byKey(const Key('recipe-add')));
       await tools.reach(find.text('Build what you ordered'));
       await tools.reach(find.text('Chopt'));
+      await tools.reach(find.byKey(const Key('restaurant-build-order')));
       // Something has to be picked before there is anything to review.
       await tools.reach(find.text('Harvest Bowl'));
       await tools.reach(find.textContaining('item ·'));
@@ -736,7 +737,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await _openUsual(tools);
       await tools.reach(find.byKey(const Key('usual-customize-saved-usual')));
     },
-    arrived: find.text('Customize Our usual dinner'),
+    // The stage's own title, at the top of it. The receipt's heading names
+    // the order being changed, and on a 320pt phone at three times the text
+    // that heading is below the fold and not built — which would make
+    // "never opened" and "opened and scrolled" the same answer.
+    arrived: find.text('Adjust the order'),
     waypoints: <Finder>[
       find.text('Base'),
       find.text('Added'),
@@ -752,14 +757,17 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await _openUsual(tools);
       await tools.reach(find.byKey(const Key('usual-customize-saved-usual')));
-      await tools.reach(find.byTooltip('Back to restaurants'));
+      await tools.reach(find.byTooltip('Back to the menu'));
     },
     arrived: find.text('Leave these choices?'),
     farEnd: find.text('Discard choices'),
   ),
   SweptSurface(
     name: 'reviewing unavailable saved restaurant components',
-    opensFrom: 'lib/features/recipes/eat_out_screen.dart',
+    // The review, the refusal and the revalidation moved out of the
+    // restaurant screen when the library grew a saved-orders half: both
+    // screens log a usual, and only one copy of these guards may exist.
+    opensFrom: 'lib/features/recipes/log_usual_order.dart',
     recipes: <Recipe>[savedUsual(missing: true)],
     foods: usualMenuFoods(),
     open: (WidgetTester tester, SweepTools tools) async {
