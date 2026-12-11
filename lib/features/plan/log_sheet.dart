@@ -12,6 +12,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/fact_pair.dart';
 import '../../app/widgets/identity_line.dart';
 import '../../app/widgets/undo_snackbar.dart';
 import '../../data/local/pinned_food_store.dart';
@@ -25,6 +26,7 @@ import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/parsing/amount_parser.dart';
+import '../../domain/planning/cooked_batch.dart';
 import '../../domain/planning/day_format.dart';
 import '../../domain/planning/day_picker_range.dart';
 import '../../domain/planning/logged_portion.dart';
@@ -207,6 +209,24 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   /// hurry inside a sheet somebody is still using, and a row that vanishes
   /// mid-read is the thing being fixed.
   final Map<String, PinnedFood> _unpinned = <String, PinnedFood>{};
+
+  /// What the finished batch weighed, when somebody weighed it (review N12).
+  ///
+  /// **Theirs, never derived.** Summing raw ingredient weights does not give
+  /// a cooked yield: water leaves a braise and enters a risotto. So there is
+  /// no default here and no prefill — null means nobody weighed the pot, and
+  /// servings stay the way portions have always been entered.
+  double? _batchGrams;
+
+  /// How much of it they ate.
+  double? _eatenGrams;
+
+  /// Whether the weigh-the-batch fields are showing.
+  ///
+  /// Behind a disclosure because servings are the ordinary way in and N12
+  /// says to keep them the default. Two weight fields in front of every
+  /// recipe log would be two fields to skip past.
+  bool _weighingBatch = false;
 
   /// The sheet showing every favorite instead of the recents.
   ///
@@ -845,6 +865,9 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
         foods: foods,
         recipes: recipes,
       );
+      // Read here rather than in the builder, so what is frozen is the pot
+      // as it stood when Log was pressed. Null unless somebody weighed it.
+      final CookedBatch? weighedBatch = _weighedBatch(_recipeFor(recipes));
       // Null for a meal already logged: its numbers came from its own frozen
       // snapshot, so the qualifier frozen beside them is the one that still
       // describes them — whatever the food's package relationship says today.
@@ -864,6 +887,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               label: _label(foods, recipes),
               portion: basis.portion,
               loggedPortion: loggedPortion,
+              cookedBatch: weighedBatch,
             );
         await _recordEntryUnit(widget.existing!.entry.id, typedIn, foods);
       } else {
@@ -881,6 +905,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               usesApproximatePackage: approximate ?? false,
               label: _label(foods, recipes),
               loggedPortion: loggedPortion,
+              cookedBatch: weighedBatch,
             );
         await _recordEntryUnit(added.id, typedIn, foods);
       }
@@ -1006,6 +1031,24 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
   ({String? servingOptionId, double amount}) _pinnablePortion(
     Map<String, Food> foods,
   ) => (servingOptionId: _servingOptionId, amount: _currentServings(foods));
+
+  /// The pot, if the two weights on screen describe one (review N12).
+  ///
+  /// Null whenever they do not — missing, zero, negative, NaN — because the
+  /// only honest alternative is to leave the portion as typed. The basis is
+  /// read from the recipe's yield *at this moment* and frozen into the
+  /// snapshot, so a rescale tomorrow cannot change what this meal says.
+  CookedBatch? _weighedBatch(Recipe? recipe) {
+    if (recipe == null || !_weighingBatch) return null;
+    final double? batch = _batchGrams;
+    final double? eaten = _eatenGrams;
+    if (batch == null || eaten == null) return null;
+    return CookedBatch.tryFrom(
+      batchGrams: batch,
+      eatenGrams: eaten,
+      batchServings: recipe.servings,
+    );
+  }
 
   /// A pin, in the shape the one-tap path already understands.
   ///
@@ -1813,24 +1856,23 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               },
             ),
             const SizedBox(height: HearthSpacing.md),
-          ] else if (standard case final ServingOption only)
-            // One serving still needs saying. "1" on its own could be a
-            // slice, a loaf or 100 g (§8.2 asks for a labelled amount).
-            Padding(
-              padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
-              child: Text(
-                'Serving: ${only.label}',
-                style: context.text.metadata.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
+          ],
+          // The "Serving: 170 g pot" line that used to sit here is gone
+          // (review N11). It existed because "1" on its own could be a
+          // slice, a loaf or 100 g — and the stepper now carries the unit
+          // beside the number, which answers that in the place the eye is
+          // already looking rather than above the field. Two readouts of
+          // one fact is one too many on the screen that has to be fast.
           _PortionStepper(
             key: _portionField,
             servings: count,
             step: unit?.step ?? 0.25,
             basisId: unit?.id,
             format: unit == null ? writeAmount : unit.format,
+            // The unit's own words beside the number (review N11). A raw
+            // unit says "g"; a serving says what the serving is called, so
+            // "1" and "170 g pot" read as one amount.
+            unitLabel: unit?.label ?? standard?.label,
             onChanged: (double value) => setState(() {
               // Typing or stepping *is* the basis — the one place the unit
               // behind the macros is allowed to change.
@@ -1847,6 +1889,41 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                     );
             }),
           ),
+          // Weighing the pot, for a recipe (review N12).
+          //
+          // Only for a recipe, and only for a meal not already logged: a
+          // frozen log answers from its snapshot, and offering to re-derive
+          // its portion from a pot weighed today is exactly what §4 forbids.
+          if (selectedRecipe != null && !alreadyLogged) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            _BatchWeightField(
+              recipe: selectedRecipe,
+              showing: _weighingBatch,
+              batchGrams: _batchGrams,
+              eatenGrams: _eatenGrams,
+              onShowingChanged: (bool showing) => setState(() {
+                _weighingBatch = showing;
+                if (!showing) {
+                  // Closing it drops the weights rather than keeping them
+                  // invisibly: a hidden basis still deciding the portion is
+                  // the kind of thing nobody can debug from the kitchen.
+                  _batchGrams = null;
+                  _eatenGrams = null;
+                }
+              }),
+              onChanged: (double? batchGrams, double? eatenGrams) =>
+                  setState(() {
+                    _batchGrams = batchGrams;
+                    _eatenGrams = eatenGrams;
+                    final CookedBatch? weighed = _weighedBatch(selectedRecipe);
+                    // The portion follows the pot while the pot is valid.
+                    // Incomplete or impossible numbers leave the servings
+                    // alone rather than resetting them to something nobody
+                    // typed.
+                    if (weighed != null) _servings = weighed.servings;
+                  }),
+            ),
+          ],
           // What an amount in grams actually comes to, before it is
           // committed. The stored number is a count of the default serving
           // whatever typed it, so this is the one line that says so.
@@ -2454,6 +2531,7 @@ class _PortionStepper extends StatefulWidget {
     this.step = 0.25,
     this.basisId,
     this.format = writeAmount,
+    this.unitLabel,
   });
 
   /// How much is being logged, counted in whatever unit [basisId] names.
@@ -2473,6 +2551,18 @@ class _PortionStepper extends StatefulWidget {
   /// fractions — a third of a batch reads "1/3" — and a weight does not:
   /// 125.5 g wrote itself "125 1/2" until this was a choice.
   final String Function(double) format;
+
+  /// What the number counts, in the unit's own words (review N11).
+  ///
+  /// Beside the field rather than only on a chip above it. A field labelled
+  /// "Portion" holding "1", with "170 g" sitting somewhere else, asks the
+  /// reader to work out that the one means one of those — which is the whole
+  /// of N11's complaint. "1 pot (170 g)" and "125 g" each read as one
+  /// amount, because the number and its unit are in the same phrase.
+  ///
+  /// Null falls back to the generic word, which is still right when nothing
+  /// has named the unit yet.
+  final String? unitLabel;
 
   @override
   State<_PortionStepper> createState() => _PortionStepperState();
@@ -2560,8 +2650,11 @@ class _PortionStepperState extends State<_PortionStepper> {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
+    // "Amount", not "Portion" (review N11). The number is an amount of
+    // something, and the something is now beside it — "Portion" named the
+    // concept while leaving the reader to supply the unit.
     final Widget label = Text(
-      'Portion',
+      'Amount',
       style: context.text.metadata.copyWith(color: colors.textSecondary),
     );
 
@@ -2622,6 +2715,20 @@ class _PortionStepperState extends State<_PortionStepper> {
             ),
           ),
         ),
+        // Immediately right of the field, inside the same row, so the two
+        // are read as one phrase rather than as a number and a note about it.
+        if (widget.unitLabel case final String unit) ...<Widget>[
+          const SizedBox(width: HearthSpacing.xs),
+          // Flexible rather than fixed: "170 g pot" fits, and a long serving
+          // label at three times the text would otherwise push the plus
+          // button off a small phone.
+          Flexible(
+            child: Text(
+              unit,
+              style: context.text.body.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
         IconButton(
           onPressed: () => _step(widget.step),
           tooltip: 'Larger portion',
@@ -2959,6 +3066,217 @@ class _RecentRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Weighing the pot, instead of working out a fraction of it (review N12).
+///
+/// A cook who has 320 g of chilli on a plate should not have to divide it by
+/// a 1,600 g batch in their head before they can log it. Two weights go in,
+/// the share comes out.
+///
+/// **The batch weight is the person's.** Nothing here offers to add up the
+/// raw ingredients: water leaves a braise and enters a risotto, and a derived
+/// yield would be a confident wrong answer about a number that decides the
+/// whole portion.
+///
+/// Behind a disclosure, because servings stay the default (N12) and two
+/// weight fields in front of every recipe log would be two fields to skip.
+class _BatchWeightField extends StatefulWidget {
+  const _BatchWeightField({
+    required this.recipe,
+    required this.showing,
+    required this.batchGrams,
+    required this.eatenGrams,
+    required this.onShowingChanged,
+    required this.onChanged,
+  });
+
+  final Recipe recipe;
+  final bool showing;
+  final double? batchGrams;
+  final double? eatenGrams;
+  final ValueChanged<bool> onShowingChanged;
+  final void Function(double? batchGrams, double? eatenGrams) onChanged;
+
+  @override
+  State<_BatchWeightField> createState() => _BatchWeightFieldState();
+}
+
+class _BatchWeightFieldState extends State<_BatchWeightField> {
+  final TextEditingController _batch = TextEditingController();
+  final TextEditingController _eaten = TextEditingController();
+
+  @override
+  void dispose() {
+    _batch.dispose();
+    _eaten.dispose();
+    super.dispose();
+  }
+
+  /// A typed weight, or null if it is not one.
+  ///
+  /// `double.tryParse` returns a double for 'NaN' and 'Infinity', so those
+  /// are excluded here rather than trusted downstream — the hole the macro
+  /// target validator had.
+  static double? _weight(String raw) {
+    final double? value = double.tryParse(raw.trim());
+    if (value == null || !value.isFinite || value <= 0) return null;
+    return value;
+  }
+
+  void _report() =>
+      widget.onChanged(_weight(_batch.text), _weight(_eaten.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final HearthTextStyles text = context.text;
+    if (!widget.showing) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => widget.onShowingChanged(true),
+          icon: const Icon(Icons.scale_outlined, size: 18),
+          label: const Text('I weighed the batch'),
+        ),
+      );
+    }
+
+    final double? batch = widget.batchGrams;
+    final double? eaten = widget.eatenGrams;
+    final CookedBatch? weighed = batch == null || eaten == null
+        ? null
+        : CookedBatch.tryFrom(
+            batchGrams: batch,
+            eatenGrams: eaten,
+            batchServings: widget.recipe.servings,
+          );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      ),
+      padding: const EdgeInsets.all(HearthSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // The heading and the way back out stop sharing a line before the
+          // largest text sizes: "Use servings" is a TextButton, so its own
+          // padding and minimum width are laid out before the heading gets
+          // anything, and at three times the text it came to 3.7 logical
+          // pixels more than a 320-point phone has. Same threshold and the
+          // same answer as the portion stepper below.
+          if (MediaQuery.textScalerOf(context).scale(14) > 21) ...<Widget>[
+            Text('Weighed batch', style: text.listTitle),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => widget.onShowingChanged(false),
+                child: const Text(
+                  'Use servings',
+                  semanticsLabel: 'Use servings instead of weight',
+                ),
+              ),
+            ),
+          ] else
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('Weighed batch', style: text.listTitle)),
+                TextButton(
+                  onPressed: () => widget.onShowingChanged(false),
+                  child: const Text(
+                    'Use servings',
+                    semanticsLabel: 'Use servings instead of weight',
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: HearthSpacing.xs),
+          Text(
+            // Says whose number it is, because the answer decides the whole
+            // portion and the app has no way to check it.
+            'Your measurements. Nothing is added up from the ingredients — '
+            'cooking changes what a batch weighs.',
+            style: text.metadata.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          // Stacked rather than side by side: two number fields on one line
+          // stop fitting on a 320-point phone well before the text is at its
+          // largest, and the labels are the part that would be cut.
+          _WeightField(
+            label: 'Finished batch weight',
+            hint: 'grams',
+            controller: _batch,
+            onChanged: (_) => _report(),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          _WeightField(
+            label: 'How much you ate',
+            hint: 'grams',
+            controller: _eaten,
+            onChanged: (_) => _report(),
+          ),
+          const SizedBox(height: HearthSpacing.sm),
+          if (weighed != null)
+            // Labelled context rather than a chain (N10): what the two
+            // numbers come to, in the unit the plan actually stores.
+            FactPairRow(
+              pairs: <FactPair>[
+                FactPair(
+                  label: 'Share of the batch',
+                  value: '${(weighed.fractionOfBatch * 100).round()}%',
+                ),
+                FactPair(
+                  label: 'Counts as',
+                  value: writeAmount(weighed.servings),
+                ),
+              ],
+            )
+          else if (batch != null || eaten != null)
+            Text(
+              // Says which half is missing. "Enter both weights" leaves
+              // somebody checking the one they already filled in.
+              batch == null
+                  ? 'Add the finished batch weight to work out the share.'
+                  : 'Add how much you ate to work out the share.',
+              style: text.body.copyWith(color: colors.textSecondary),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One labelled weight field, at a real touch height.
+class _WeightField extends StatelessWidget {
+  const _WeightField({
+    required this.label,
+    required this.hint,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    onChanged: onChanged,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      // The unit beside the number rather than only in the hint, which
+      // disappears the moment anything is typed.
+      suffixText: 'g',
+      border: const OutlineInputBorder(),
+      constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+    ),
+  );
 }
 
 /// Where a pin was, saying it is gone and offering it back (review N13).

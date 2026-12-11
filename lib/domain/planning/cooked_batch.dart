@@ -94,6 +94,14 @@ class CookedBatch {
   /// a pot for it would put a claim into history nobody made.
   static CookedBatch? fromJson(Object? raw) {
     if (raw is! Map<String, Object?>) return null;
+    // A pot whose share was corrected away is no longer evidence of the
+    // count, and must not come back just because it still parses. The same
+    // guard, and the same key, `LoggedPortion.fromJson` uses — without it the
+    // invalidated record written by `MealPlanEntry.log` would be read
+    // straight back as live.
+    if (raw.containsKey('invalidated') && raw['invalidated'] != false) {
+      return null;
+    }
     final double? batch = _number(raw['batch_grams']);
     final double? eaten = _number(raw['eaten_grams']);
     final double? servings = _number(raw['batch_servings']);

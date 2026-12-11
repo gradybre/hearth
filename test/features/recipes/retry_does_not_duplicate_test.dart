@@ -5,6 +5,7 @@ import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/data/repositories/plan_repository.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/planning/cooked_batch.dart';
 import 'package:hearth/domain/planning/logged_portion.dart';
 import 'package:hearth/domain/planning/meal_plan.dart';
 import 'package:hearth/domain/planning/nutrient_coverage.dart';
@@ -114,6 +115,7 @@ class _FailingPlans implements PlanRepository {
     bool usesApproximatePackage = false,
     String? label,
     String? servingOptionId,
+    CookedBatch? cookedBatch,
   }) async {
     if (fail) throw StateError('the entry could not be written');
     return MealPlanEntry(

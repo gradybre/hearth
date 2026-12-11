@@ -137,14 +137,15 @@ Core entities (Postgres tables, RLS-scoped):
 - **personal_food** — user or household scoped foods created via manual entry / failed barcode
 - **meal_plan_day** — id, user_id, date, notes
 - **meal_plan_entry** — id, meal_plan_day_id, meal_slot (preworkout/breakfast/lunch/dinner/snack), ref_type (food/recipe), ref_id, servings, serving_option_id (optional selected food serving; otherwise default), is_planned, is_logged, logged_at, **macro_snapshot** (kcal/protein/carb/fat + portion frozen at log time)
+- **pinned_food** — user_id, food_id, serving_option_id (optional preferred logging serving; otherwise the food's own preference), amount (optional; null means one), sort_order, updated_at *(review N13; see §5.6 for why this is user-scoped and not a household default, and §7.1 for how an unpin travels without a soft-delete flag)*
 - **macro_target** — id, user_id, week_start_date, kcal, protein_g, carb_g, fat_g
 - **shopping_list** — id, household_id, from_date, to_date, status
 - **shopping_list_item** — id, shopping_list_id, food_id/raw_name, three quantities (`planned` from the recipes, `wanted` if edited, `on_hand`), unit, store_tag, checked, is_manual (non-recipe item), sort_order, source_recipe_ids[]
 
-**Sharing model:** recipes and foods are **household-scoped** (shared library). Meal plans, logs, macro targets, favorites, and the AI generation chat are **user-scoped** (private). Editing a shared recipe edits the shared copy (single source of truth), not a fork.
+**Sharing model:** recipes and foods are **household-scoped** (shared library). Meal plans, logs, macro targets, favorites, pinned foods, and the AI generation chat are **user-scoped** (private). Editing a shared recipe edits the shared copy (single source of truth), not a fork.
 
 **Data integrity rules:**
-- **Frozen log history.** Every log entry snapshots its macros + portion at log time (`macro_snapshot`). Editing or deleting a recipe/food later never rewrites past days.
+- **Frozen log history.** Every log entry snapshots its macros + portion at log time (`macro_snapshot`). Editing or deleting a recipe/food later never rewrites past days. The snapshot also carries, when they apply, the portion receipt, the nutrient coverage, the approximate-package qualifier, and the **cooked batch basis** (§5.6, review N12) — each frozen for the same reason as the numbers themselves, and each read back as *not recorded* rather than as a default when a snapshot predates it. A record a build cannot interpret is carried through a round trip untouched rather than dropped, so a local portion edit cannot destroy another version's evidence of what was eaten.
 - **Soft delete.** Recipes **and foods** are soft-deleted (hidden, not physically removed) so historical logs and references stay intact.
 - **User overrides win.** If OFF/USDA macro data for a food is wrong, the user can correct it and their correction sticks (household-local) for all future use.
 - **Silent recipe updates.** Editing a shared recipe updates the single shared copy in place (no version history in v1); frozen snapshots already protect past logs.
@@ -406,6 +407,32 @@ belongs to the Nutrition section.
 
 ### 5.6 Daily / Weekly Planner + Logging
 - **Day macro columns.** Show logged protein, carbs and fat against the day's targets in the collapsed summary. Each occupied meal shows its combined kcal, protein, carbs and fat above its entries. Include planned portions in the meal only, identify mixed meals, and qualify totals when saved or planned nutrition is unavailable. Reflow the labels alongside their values at larger text sizes.
+
+- **A recipe portion may be weighed instead of counted.** *(Lifted from §12
+  and amended December 2026, review N12.)* Optionally record the **finished
+  batch weight** and how much was eaten, and the share of the pot becomes the
+  portion: 320 g of a measured 1,600 g batch is a fifth of it. **The batch
+  weight is the cook's measurement and is never derived** from summing raw
+  ingredient weights — water leaves a braise and enters a risotto, so a
+  derived yield would be a confident wrong answer about the number that
+  decides the whole portion. Servings stay the default when nothing was
+  weighed, which is every meal logged before this existed. The basis is
+  frozen into the log beside the macros (§4), carrying the recipe's yield as
+  it stood at that moment, so two batches of one recipe may weigh different
+  amounts and two people may take independent shares of one pot. A portion
+  corrected afterwards keeps the record as invalidated evidence rather than
+  deriving a weight nobody measured. This is **not** leftovers draw-down,
+  which remains deferred: nothing is carried forward between meals.
+
+- **Pinned foods are personal.** *(Review N13, December 2026.)* A food
+  somebody reaches for daily can be pinned, with the portion they log it as,
+  so it stays reachable after it drops out of recents. User-scoped, like a
+  favourite recipe, and **deliberately not a household ingredient default**
+  (§5.3): a default changes what every recipe in the house matches a wording
+  to, for both people, while a pin changes only what one person is offered
+  when they log. A pin is reconciled by whole-table replacement rather than a
+  soft-delete flag, which is how an unpin travels between devices — see the
+  note on that mechanism in §7.1.
 
 - **Combined plan + track in one view.** Each day/slot supports a *planned* state and a *logged* (actually eaten) state.
 - **Week can show meals or nutrition.** First use opens **Meals**, with seven
@@ -1090,6 +1117,19 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
   - Cache locally: recipes, personal/household food library, current week's plan.
   - Writes queue locally and sync on reconnect.
   - Conflict handling: **whole-record last-write-wins** (sufficient for a two-person household). Because logs are snapshotted, a partner editing a recipe while you've logged it offline never affects your log on reconnect.
+- **A deletion has to be able to travel, and there are two ways it does.**
+  Most records carry a soft-delete flag: the row stays, the flag turns, and
+  the ordinary changed-since pull carries it across (§7.2). Three small
+  join tables instead reconcile by **whole-table replacement** — recipe
+  favourites, cookbook memberships, and pinned foods (§5.6) — and there
+  absence *is* the removal signal, because the client fetches the whole table
+  every pass. Each table uses exactly one of the two. A flag on a
+  replaced table would be a second mechanism for one fact, and the two
+  would eventually disagree about which row is gone. A replacement is always
+  scoped to the account it was fetched for, and never deletes a row this
+  device has not yet pushed: run for the wrong account, or against a pin made
+  offline, a replacement would not write the wrong rows so much as delete the
+  right ones.
 - **Online-only** (with graceful "needs connection" states): barcode external lookups, AI import, AI generation, shopping export.
 
 ### 7.2 Sync
@@ -1513,7 +1553,7 @@ These share the household model and slot into the pillar navigation without a da
 - Auth: add social login later, or keep email/password.
 - **Partial-serving log UX** — portion stepper approach to be refined against a live draft (Brendan to guide).
 - **Distribution decisions (§13):** crash and error reporting, or none for now; the backup mechanism for the prod project; and whether an unlisted App Store release is worth App Review later, in exchange for delivery that works away from home.
-- **Lifted from this list, deliberately:** pantry quantity subtraction (phase 4); fiber, sodium and cholesterol as optional nullable nutrients (§5.6); and **bulk seeding of the household food library** (§5.5), which this list's own coverage mitigation argues for. Each was lifted by Brendan and amended here in the same change. Starter/seed *recipes* remain deferred — the seeder loads foods, not recipes. Product images for foods are **not** lifted and remain out of scope.
+- **Lifted from this list, deliberately:** pantry quantity subtraction (phase 4); fiber, sodium and cholesterol as optional nullable nutrients (§5.6); **bulk seeding of the household food library** (§5.5), which this list's own coverage mitigation argues for; and **logging a recipe portion by weighing the finished batch** (§5.6, review N12). Each was lifted by Brendan and amended here in the same change. Starter/seed *recipes* remain deferred — the seeder loads foods, not recipes. Product images for foods are **not** lifted and remain out of scope. The cooked-batch lift is **not** leftovers tracking, which stays deferred below: one records what a portion was a share of at the moment it was eaten, the other would carry an inventory forward between meals.
 - **Explicitly deferred (out of scope for v1):** micronutrients beyond the 4 macros and the three minor nutrients below; sugar tracking; water / weight / exercise logging; recipe ratings & reviews; shopping product discovery and live catalog matching (saved-package review is approved in §5.7); voice control in cook-along; "cook from what I have" generation; whole-week AI plan generation; goal presets from body stats; leftovers/batch draw-down tracking; sub-recipes (a recipe used as an ingredient in another); recipe step/gallery photos; starter/seed recipes.
 
 ---

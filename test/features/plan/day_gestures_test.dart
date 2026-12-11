@@ -125,7 +125,10 @@ void main() {
       await tester.tap(find.text('Edit portion'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Portion'), findsOneWidget);
+      // "Amount" since review N11: the field holds an amount, and the unit
+      // it counts now sits beside the number rather than on a chip the
+      // reader has to connect it to.
+      expect(find.text('Amount'), findsOneWidget);
     });
 
     testWidgets('removing takes it off the day', (WidgetTester tester) async {

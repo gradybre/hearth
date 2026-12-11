@@ -477,7 +477,186 @@ wording across 12 files. Full suite green at +7021 ~322.
   caveat set is reconstructed at the edge. Widening the stored shape is a
   schema question and belongs with phase G if at all.
 
-## Phase G — portions and two new features (N11, N12, N13) · not started
+## Phase G — portions and two new features (N11, N12, N13) · done
+
+Three commits. The plan was wrong about the shape of this phase in a way
+worth recording, and I made one design mistake the file I was editing had
+already warned me about.
+
+### The plan said two migrations. There is one.
+
+N12's batch basis is a fact about the pot, not about a unit conversion, so
+it does not belong inside `LoggedPortion` — whose `fromJson` reconstructs
+and re-checks the conversion it describes, and would have had to learn
+about weights to carry one. It belongs on `MacroSnapshot`, which is a text
+column with an `unreadFields` escape hatch built for exactly this.
+
+So the only schema change in the one phase that has any is N13's table.
+That halves the risk of the phase rather than changing what it delivers.
+
+### N13 — a pin is personal, and an unpin has to travel · `67427e0`
+
+`schemaVersion` 32 → 33, `BuildInfo.schemaVersion` with it, the v33 dump,
+the ten generated migration files regenerated and replayed from every
+historical version, `record_migrations.dart` run, and RLS enabled with its
+policy in the same migration that creates the table.
+
+**No `is_deleted` column, which is a reading of non-negotiable 3 rather
+than an exception to it.** That rule names five tables and requires a soft
+delete on each, on the grounds that an absence cannot travel. That is true
+of a table pulled by changed-since, which is every table it names. This one
+is fetched whole, like `recipe_favorites` and `recipe_collections`, so
+absence is a positive signal and does travel.
+`supabase_remote_gateway.softDeleteTables` already records why those two are
+deliberately outside that set: a flag as well would be a second mechanism
+for the same fact, and the two would eventually disagree about which row is
+gone. `pinned_food_sync_test` is what owes that reading its proof, and §7.1
+now states both mechanisms rather than leaving the second one as a comment
+in one file.
+
+**I wrote the reconciliation as a blind replacement first.**
+`replaceFavorites` is not one, and says why: "dropping that exception would
+undo a heart tapped on a train before it reached the server." A pin made
+offline has no row on the server, so its absence there is silence rather
+than a removal. The version that shipped keeps both of that function's
+exceptions — the pending write, and skipping a pin whose food this device
+has not got, which would otherwise take a whole sync pass down on a foreign
+key.
+
+The privacy guard is executed rather than asserted, because the policy is
+the only thing keeping one person's pins out of the other's list: a partner
+in the same household cannot read, change, unpin or pin on your behalf, and
+a pin can neither name a food from another household nor be reassigned. 23
+guards pass against a fresh reset. Writing that guard turned up two facts
+about the test database — `households` needs an owner, and the suite is one
+run per reset because later blocks use fixed emails — so the new block
+builds its households out of real signups and keys its users by UUID.
+
+### N13's visible half, and a snackbar this sheet cannot deliver · `ee40940`
+
+The pinned section sits **above** recents, since the whole point is a food
+that stays reachable after it drops out of them. Each row logs in one tap
+through `_logAgain`, reached by synthesising a `RecentLog` from the pin.
+That is reuse rather than laziness: `_logAgain` already resolves which
+serving a count counts, recomputes macros from the current library, and
+says plainly when the serving a portion counted has been deleted — and a
+pin outliving its serving is the *expected* case, because `upsert_food`
+rewrites every serving row on each save.
+
+**The mistake.** I gave Unpin an Undo snackbar. It is unreachable: the log
+sheet is a modal route, so a snackbar raised from inside it draws behind
+the sheet and the tap lands on the sheet. The file already said so about
+its own Remove — "no undo on this route, because the restore behind Undo is
+wired to the swipe" — and I had read that comment earlier the same day. The
+row now stays where it was, says "Skyr unpinned. The food is still in your
+library." and carries Undo itself, which is both reachable and where the
+eye already is. The pin confirmation went the same way: the button's label
+reads "Pinned to the top of this sheet. Unpin", because the snackbar that
+would have said it was behind the sheet too.
+
+### N12 — the measured pot · `ee40940`, `(this commit)`
+
+`CookedBatch` is pure Dart: two weights and the yield the recipe had at log
+time, which is the denominator the stored count was derived through. A
+rescale tomorrow cannot reach it.
+
+**The batch weight is the cook's.** Nothing offers to sum the raw
+ingredients, and the field says so on screen: water leaves a braise and
+enters a risotto, so a derived yield would be a confident wrong answer
+about the number that decides the whole portion. Servings stay the default,
+behind a disclosure, and closing it drops the weights rather than keeping
+them invisibly — a hidden basis still deciding the portion is not something
+anybody can debug from a kitchen.
+
+A corrected portion keeps the pot as invalidated evidence rather than
+deriving a gram figure nobody weighed, by the same mechanism and the same
+key a stale portion receipt uses. Writing that turned up a hole I had just
+made: `CookedBatch.fromJson` would have parsed the invalidated record
+perfectly well and revived it. `LoggedPortion.fromJson` has that guard;
+this one now does too, with the test that would have caught it.
+
+### N11 — the amount and its unit in one phrase
+
+The field read "Portion" with "1" in it while "170 g" sat somewhere else,
+which asks the reader to work out that the one means one of those. The
+label is now "Amount" and the unit's own words sit immediately right of the
+number, in the same row: "1  170 g pot", or "125  g" for a raw weight.
+`Flexible`, so a long serving label at three times the text does not push
+the plus button off a small phone.
+
+The "Serving: 170 g pot" line that used to sit above the field is gone with
+it. It existed for the same reason — "1" on its own could be a slice, a
+loaf or 100 g — and the unit beside the number answers that where the eye
+already is. Two readouts of one fact is one too many on the screen that has
+to be fast. The chip row stays: a chooser and a readout are different
+things, and what N11 objected to was the readout being absent.
+
+### The cheddar contract, as tests
+
+`cheddar_contract_test` holds the walkthrough's five promises: 28 g is the
+basis and the printed wording survives; ¼ cup inherits the approximate
+qualifier while the weighed 28 g does not; the whole bag is derived from 40
+stated servings and says so, rather than from dividing the rounded package
+weight (which would silently redefine the serving as 28.25 g); a measured
+ounce stays 28.349523125 g and is neither the label's rounded 28 nor a
+fluid ounce; and 40 × 28 = 1,120 g against a stated 1,130 g and a 2.5 lb
+that is 1,134 g does not block a save.
+
+### Spec amendments, in the same change
+
+§12's lifted list gains the cooked-batch weight, with a sentence
+distinguishing it from the leftovers tracking that stays deferred. §5.6
+gains the weighed-portion rule and the pinned-foods rule. §7.1 gains the
+two deletion mechanisms and the rule that each table uses exactly one. §4
+gains the `pinned_food` table, pinned foods in the sharing model, and what
+else the frozen snapshot now carries.
+
+### Tests
+
+`pinned_food_store_test` (7), `pinned_food_sync_test` (8),
+`pinned_foods_flow_test` (7), `cooked_batch_test` (10),
+`cooked_batch_snapshot_test` (10), `cooked_batch_flow_test` (6),
+`cheddar_contract_test` (12), `portion_amount_reads_as_amount_test` (2).
+The harness gained a `pinnedFoods` parameter that writes real rows rather
+than overriding the provider, so the store, the repository and the user
+scoping are all under test.
+
+**Three test traps, all mine, all recorded because they will recur.** A
+`ListView` builds lazily, so the confirm button below the weigh fields does
+not exist for a finder until the list is dragged to it —
+`scrollUntilVisible` does not help either, because its own scrollable
+lookup cannot resolve a single target inside a modal sheet. `SweepTools`
+sweeps the screen *behind* a modal, so a control inside the sheet needs its
+own drag. And a 320-point phone at three times the text renders neither the
+nav label nor the day screen's Add button without scrolling to them.
+
+Two of my expectations were wrong rather than the code: the app writes 1.5
+as "1 1/2", which §5.6 requires, and a pin cannot reference a missing food
+locally because the foreign key forbids it — the real case is a
+soft-deleted food, which is how Hearth deletes.
+
+### Remaining limitations
+
+- **Weights are grams only.** N12 says "grams or ounces eaten". The field
+  takes grams and labels itself in grams, which is honest but half the ask.
+  An ounce entry wants the same unit chips the food portion path already
+  has, and that is N11's menu work rather than another field here.
+- **N11 is the entry field, not the whole finding.** The amount and unit now
+  read as one phrase. "Common choices visible, rare units in a menu" is
+  untouched: every unit this food can answer is still a chip in one row.
+  The missing weight/volume bridge already explains itself and offers to add
+  the serving information (Phase E), so that half of N11 was already true.
+- **`_nutritionBasis` still joins its macros with dots** — "Per serving ·
+  200 kcal · P 16 g · C 32 g · F 2 g". Recorded in Phase F as N10's
+  named-macro-columns work, and still waiting on it.
+- **The migration is not pushed.** Local only. `20261210120000` from the
+  first packet is local-only too, so a dev push carries both. Prod is the
+  phones and gets a `tool/backup_prod.sh` dump first, at release — not in
+  this branch.
+- Two Phase E limitations were deferred here because they needed a column:
+  N06's unavailable sources and N20's legacy pre-opt-in rows. Neither is
+  done. The column this phase added is for pins, and widening either of
+  those is its own additive change rather than a rider on this one.
 
 ## Phase H — the rest (N14–N19) · not started
 

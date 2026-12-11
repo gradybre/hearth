@@ -69,7 +69,11 @@ void main() {
     await openPicker(tester);
 
     expect(find.text('Serving'), findsOneWidget);
-    expect(find.text('170 g pot'), findsOneWidget);
+    // Twice: the chip that chooses it, and the unit beside the number that
+    // says which was chosen (review N11). A chooser and a readout are
+    // different things; what N11 objected to was the readout being absent,
+    // leaving "1" to be interpreted against a chip somewhere else.
+    expect(find.text('170 g pot'), findsNWidgets(2));
     expect(find.text('100 g'), findsOneWidget);
   });
 
@@ -111,7 +115,7 @@ void main() {
     // something else (§5.5: a figure nobody stated is not invented).
     await openPicker(tester);
 
-    expect(find.text('170 g pot'), findsOneWidget);
+    expect(find.text('170 g pot'), findsNWidgets(2));
     expect(find.text('100 g'), findsOneWidget);
     expect(
       find.text('1 tbsp'),

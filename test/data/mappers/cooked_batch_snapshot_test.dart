@@ -5,6 +5,7 @@ import 'package:hearth/data/mappers/plan_mapper.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/planning/cooked_batch.dart';
 import 'package:hearth/domain/planning/meal_plan.dart';
+import 'package:hearth/domain/planning/nutrient_coverage.dart';
 
 /// Review N12, against spec §4: the batch basis is frozen history. It travels
 /// with the snapshot, a reader that cannot use it must not delete it, and
@@ -149,6 +150,111 @@ void main() {
       isNull,
       reason: '0.8 servings was the pot\'s share; 2 is not.',
     );
+  });
+
+  group('a correction keeps the pot as invalidated evidence', () {
+    test('rather than deriving a gram figure nobody weighed', () {
+      const MealPlanEntry planned = MealPlanEntry(
+        id: 'e1',
+        dayId: 'd1',
+        slot: MealSlot.dinner,
+        refType: PlanRefType.recipe,
+        refId: 'chilli',
+        servings: 0.8,
+      );
+      final MealPlanEntry logged = planned.log(
+        liveMacros: const Macros(kcal: 500),
+        at: at,
+        label: 'Chilli',
+        coverage: const NutrientCoverage.notRecorded(),
+        cookedBatch: batch,
+      );
+      expect(logged.macroSnapshot!.cookedBatch, batch);
+
+      // Somebody corrects the portion to two servings.
+      final MealPlanEntry corrected = logged.log(
+        liveMacros: const Macros(kcal: 500),
+        at: at.add(const Duration(hours: 1)),
+        label: 'Chilli',
+        portion: 2,
+        coverage: const NutrientCoverage.notRecorded(),
+      );
+
+      expect(
+        corrected.macroSnapshot!.cookedBatch,
+        isNull,
+        reason: 'The pot no longer accounts for the count.',
+      );
+      expect(
+        corrected.macroSnapshot!.unreadFields['cooked_batch'],
+        isA<Map<String, Object?>>().having(
+          (Map<String, Object?> m) => m['invalidated'],
+          'invalidated',
+          isTrue,
+        ),
+        reason: 'Kept, because §4 forbids a round trip destroying evidence.',
+      );
+    });
+
+    test('and an invalidated record is not read back as live', () {
+      // The hole this nearly left: `fromJson` would parse the invalidated
+      // record perfectly well, and revive it.
+      expect(
+        CookedBatch.fromJson(<String, Object?>{
+          ...batch.toJson(),
+          'invalidated': true,
+        }),
+        isNull,
+      );
+      expect(
+        CookedBatch.fromJson(<String, Object?>{
+          ...batch.toJson(),
+          'invalidated': false,
+        }),
+        batch,
+        reason: 'An explicit false is not an invalidation.',
+      );
+    });
+
+    test('a correction back to the same count does not revive it', () {
+      final MealPlanEntry logged =
+          const MealPlanEntry(
+            id: 'e1',
+            dayId: 'd1',
+            slot: MealSlot.dinner,
+            refType: PlanRefType.recipe,
+            refId: 'chilli',
+            servings: 0.8,
+          ).log(
+            liveMacros: const Macros(kcal: 500),
+            at: at,
+            label: 'Chilli',
+            coverage: const NutrientCoverage.notRecorded(),
+            cookedBatch: batch,
+          );
+      final MealPlanEntry away = logged.log(
+        liveMacros: const Macros(kcal: 500),
+        at: at,
+        label: 'Chilli',
+        portion: 2,
+        coverage: const NutrientCoverage.notRecorded(),
+      );
+      final MealPlanEntry back = away.log(
+        liveMacros: const Macros(kcal: 500),
+        at: at,
+        label: 'Chilli',
+        portion: 0.8,
+        coverage: const NutrientCoverage.notRecorded(),
+      );
+
+      expect(
+        back.macroSnapshot!.cookedBatch,
+        isNull,
+        reason:
+            'Landing on the old number again does not prove the pot was '
+            'measured for it — the same rule the portion receipt follows.',
+      );
+    });
   });
 
   test('two batches of one recipe freeze different yields', () {

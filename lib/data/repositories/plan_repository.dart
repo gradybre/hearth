@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/models/macros.dart';
+import '../../domain/planning/cooked_batch.dart';
 import '../../domain/planning/day_progress.dart';
 import '../../domain/planning/log_state_change.dart';
 import '../../domain/planning/logged_portion.dart';
@@ -64,6 +65,7 @@ class PlanRepository {
     NutrientCoverage? liveCoverage,
     bool usesApproximatePackage = false,
     LoggedPortion? loggedPortion,
+    CookedBatch? cookedBatch,
   }) async {
     if (!_scopeApplies(scope) || expected.isLogged == logged) return null;
     if (logged &&
@@ -92,6 +94,7 @@ class PlanRepository {
                 coverage: liveCoverage!,
                 usesApproximatePackage: usesApproximatePackage,
                 loggedPortion: loggedPortion,
+                cookedBatch: cookedBatch,
               )
             : current.unlog();
         await _store.upsertEntry(after, updatedAt: now);
@@ -264,6 +267,7 @@ class PlanRepository {
     double? portion,
     String? label,
     LoggedPortion? loggedPortion,
+    CookedBatch? cookedBatch,
   }) => add(
     date: date,
     slot: slot,
@@ -279,6 +283,7 @@ class PlanRepository {
     // The caller may supply a newly captured current basis. The recent log
     // itself carries no historical amount evidence into this new meal.
     loggedPortion: loggedPortion,
+    cookedBatch: cookedBatch,
     // Macros are recomputed from the current library rather than copied from
     // the old snapshot: repeating a meal should record what that food is
     // today, not what it was when first logged.
@@ -318,6 +323,10 @@ class PlanRepository {
     bool usesApproximatePackage = false,
     String? label,
     LoggedPortion? loggedPortion,
+    // The measured pot this portion was a share of (review N12). Null is
+    // the ordinary state: nobody weighed anything, and servings were
+    // entered the way they always have been.
+    CookedBatch? cookedBatch,
   }) async {
     assert(
       loggedCoverage != null ||
@@ -361,6 +370,7 @@ class PlanRepository {
           coverage: loggedCoverage ?? NutrientCoverage.ofOne(loggedMacros),
           usesApproximatePackage: usesApproximatePackage,
           loggedPortion: loggedPortion,
+          cookedBatch: cookedBatch,
         );
       }
 
@@ -391,6 +401,7 @@ class PlanRepository {
     // correction to the portion is not a statement about the basis.
     bool? usesApproximatePackage,
     LoggedPortion? loggedPortion,
+    CookedBatch? cookedBatch,
   }) async {
     final DateTime now = _now();
 
@@ -419,6 +430,7 @@ class PlanRepository {
         coverage: liveCoverage,
         usesApproximatePackage: usesApproximatePackage,
         loggedPortion: loggedPortion,
+        cookedBatch: cookedBatch,
       );
       await _store.upsertEntry(logged, updatedAt: now);
       await _queueEntry(logged, now);
