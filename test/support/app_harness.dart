@@ -30,6 +30,7 @@ import 'package:hearth/data/local/collection_store.dart';
 import 'package:hearth/data/local/food_store.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/data/local/pending_write_store.dart';
+import 'package:hearth/data/local/pinned_food_store.dart';
 import 'package:hearth/data/local/plan_store.dart';
 import 'package:hearth/data/local/recipe_store.dart';
 import 'package:hearth/data/local/shopping_store.dart';
@@ -115,6 +116,13 @@ Future<HearthDatabase> pumpHearthApp(
   /// Uses one-shot reads; the harness still suppresses SQLite subscriptions.
   bool readPlanEntriesFromStore = false,
   List<RecentLog> recentLogs = const <RecentLog>[],
+
+  /// Foods this user has pinned (review N13).
+  ///
+  /// Written to the real table rather than overriding the provider, so the
+  /// store, the repository and the user scoping are all under test — a pin is
+  /// personal, and an override would be the one thing that cannot prove it.
+  List<PinnedFood> pinnedFoods = const <PinnedFood>[],
 
   /// A whole week, for the screen that compares seven days.
   ///
@@ -229,6 +237,17 @@ Future<HearthDatabase> pumpHearthApp(
   // never hits, so the rows go in as well.
   for (final Food food in foods) {
     await FoodStore(db).upsert(food, updatedAt: DateTime(2026));
+  }
+
+  // After the foods, because the pin references one.
+  for (final PinnedFood pin in pinnedFoods) {
+    await PinnedFoodStore(db).put(
+      // The same id the app resolves to in a test, so the repository and the
+      // store agree about whose pins these are.
+      userId: LocalAuthGateway.account.userId,
+      pin: pin,
+      at: pin.updatedAt,
+    );
   }
 
   // Same reasoning as foods: the library list reads from the stream override
@@ -454,6 +473,16 @@ Future<HearthDatabase> pumpHearthApp(
         ),
         collectionsProvider.overrideWith(
           (Ref ref) => Stream<List<CollectionSummary>>.value(collections),
+        ),
+        // Pinned foods are a sqlite stream too, and the same treatment —
+        // except read from the real store rather than from a captured list,
+        // so a pin written by the UI is what the next read sees. The UI
+        // invalidates this after a change, which is what makes the re-read
+        // happen; a live subscription is what a widget test cannot drive.
+        pinnedFoodsProvider.overrideWith(
+          (Ref ref) => Stream<List<PinnedFood>>.fromFuture(
+            PinnedFoodStore(db).pins(userId: LocalAuthGateway.account.userId),
+          ),
         ),
         // The shell's timer bar watches this, and it is DB-backed.
         cookTimersProvider.overrideWith(() => FakeCookTimers(timers)),

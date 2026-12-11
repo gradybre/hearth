@@ -52,6 +52,7 @@ import '../data/local/food_store.dart';
 import '../data/local/hearth_database.dart';
 import '../data/local/ingredient_match_store.dart';
 import '../data/local/pending_write_store.dart';
+import '../data/local/pinned_food_store.dart';
 import '../data/local/plan_store.dart';
 import '../data/local/preference_store.dart';
 import '../data/local/recipe_photo_store.dart';
@@ -67,6 +68,7 @@ import '../data/repositories/food_profile_repository.dart';
 import '../data/repositories/food_repository.dart';
 import '../data/repositories/ingredient_match_repository.dart';
 import '../data/repositories/menu_import_repository.dart';
+import '../data/repositories/pinned_food_repository.dart';
 import '../data/repositories/plan_repository.dart';
 import '../data/repositories/recipe_repository.dart';
 import '../data/repositories/shopping_repository.dart';
@@ -614,6 +616,34 @@ final Provider<CollectionRepository> collectionRepositoryProvider =
         householdId: ref.watch(currentHouseholdIdProvider),
         userId: ref.watch(currentUserIdProvider),
       ),
+    );
+
+/// Foods this person keeps to hand (review N13).
+///
+/// Its own store and repository rather than a flag on [foodRepositoryProvider]
+/// because a pin is personal and a food is the household's. N13 asks for
+/// pinned foods and household ingredient defaults to stay apart; two scopes
+/// sharing one repository is how they would quietly converge.
+final Provider<PinnedFoodStore> pinnedFoodStoreProvider =
+    Provider<PinnedFoodStore>(
+      (Ref ref) => PinnedFoodStore(ref.watch(databaseProvider)),
+    );
+
+final Provider<PinnedFoodRepository> pinnedFoodRepositoryProvider =
+    Provider<PinnedFoodRepository>(
+      (Ref ref) => PinnedFoodRepository(
+        database: ref.watch(databaseProvider),
+        store: ref.watch(pinnedFoodStoreProvider),
+        queue: ref.watch(pendingWriteStoreProvider),
+        userId: ref.watch(currentUserIdProvider),
+      ),
+    );
+
+/// This person's pinned foods, in their order. Personal — never the
+/// household's.
+final StreamProvider<List<PinnedFood>> pinnedFoodsProvider =
+    StreamProvider<List<PinnedFood>>(
+      (Ref ref) => ref.watch(pinnedFoodRepositoryProvider).watchPins(),
     );
 
 /// The recipes this user has hearted. Personal — never the household's.

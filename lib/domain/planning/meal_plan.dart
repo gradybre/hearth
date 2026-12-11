@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 import '../models/macros.dart';
+import 'cooked_batch.dart';
 import 'logged_portion.dart';
 import 'nutrient_coverage.dart';
 
@@ -52,6 +53,7 @@ class MacroSnapshot {
     this.coverage = const NutrientCoverage.notRecorded(),
     this.usesApproximatePackageNutrition = false,
     this.loggedPortion,
+    this.cookedBatch,
     this.unreadFields = const <String, Object?>{},
   });
 
@@ -100,6 +102,25 @@ class MacroSnapshot {
   LoggedPortion? get usableLoggedPortion =>
       loggedPortion?.matchesServings(servings) == true ? loggedPortion : null;
 
+  /// The measured pot this portion was a share of, when one was weighed
+  /// (review N12).
+  ///
+  /// Frozen here with everything else, and for the same reason: the recipe's
+  /// yield can be rescaled tomorrow and this batch still weighed what it
+  /// weighed. Null is the ordinary state and means servings were entered
+  /// directly — which is every meal logged before this existed, and still the
+  /// default when nobody weighed the pot.
+  final CookedBatch? cookedBatch;
+
+  /// The basis only when it still explains the stored count.
+  ///
+  /// Check this before showing or converting it, exactly as
+  /// [usableLoggedPortion] requires: an older client can correct the portion
+  /// while preserving this object, and a pot that no longer accounts for the
+  /// count is not evidence of it.
+  CookedBatch? get usableCookedBatch =>
+      cookedBatch?.matchesServings(servings) == true ? cookedBatch : null;
+
   /// Keys this version does not understand, carried so it cannot destroy them.
   ///
   /// A snapshot is frozen history, and a *newer* client may have written
@@ -123,6 +144,7 @@ class MacroSnapshot {
       other.usesApproximatePackageNutrition ==
           usesApproximatePackageNutrition &&
       other.loggedPortion == loggedPortion &&
+      other.cookedBatch == cookedBatch &&
       // In the comparison because a round-trip test written as
       // `roundTrip(x) == x` is the natural way to guard this, and without it
       // that test passes while the fields are being lost.

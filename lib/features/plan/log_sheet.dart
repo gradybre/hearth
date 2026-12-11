@@ -14,6 +14,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/identity_line.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../data/local/pinned_food_store.dart';
 import '../../data/local/preference_store.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/foods/eatable_foods.dart';
@@ -190,6 +191,22 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
       GlobalKey<_PortionStepperState>();
   PlanRefType? _scope;
   bool _allRecents = false;
+
+  /// Foods unpinned on this sheet, kept so the row can offer Undo in place.
+  ///
+  /// **Not a snackbar, deliberately.** This sheet is a modal route, so a
+  /// snackbar shown from inside it draws *behind* the sheet and cannot be
+  /// tapped — the sheet's own Remove already records that ("no undo on this
+  /// route, because the restore behind Undo is wired to the swipe"). I wired
+  /// an Undo snackbar here first and it was unreachable: the row vanished,
+  /// the message sat under the sheet, and the only way back was to find the
+  /// food and pin it again.
+  ///
+  /// So the row stays where it was and says what happened, with Undo on it.
+  /// Held until the sheet closes rather than for a timed window: there is no
+  /// hurry inside a sheet somebody is still using, and a row that vanishes
+  /// mid-read is the thing being fixed.
+  final Map<String, PinnedFood> _unpinned = <String, PinnedFood>{};
 
   /// The sheet showing every favorite instead of the recents.
   ///
@@ -976,6 +993,98 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The portion a pin made from this sheet would remember.
+  ///
+  /// The serving reference and the count, which only mean anything together
+  /// (spec R12). `_servingOptionId` is null in the ordinary case and that is
+  /// carried through as null rather than resolved to the first row: a pin
+  /// that named today's first serving would stop agreeing with the food the
+  /// day its servings were reordered, which is precisely what
+  /// `preferred_serving_id` exists to avoid.
+  ({String? servingOptionId, double amount}) _pinnablePortion(
+    Map<String, Food> foods,
+  ) => (servingOptionId: _servingOptionId, amount: _currentServings(foods));
+
+  /// A pin, in the shape the one-tap path already understands.
+  ///
+  /// Deliberately not a second logging route. [_logAgain] already resolves
+  /// the serving a count counts, recomputes macros from the current library,
+  /// freezes coverage and the approximation qualifier, and — the part that
+  /// matters most here — says so plainly when the serving a portion counted
+  /// has been deleted. A pin outliving its serving is the *expected* case,
+  /// because `upsert_food` rewrites every serving row on each save, so
+  /// reimplementing any of that would mean reimplementing the one branch a
+  /// pin is most likely to hit.
+  ///
+  /// `lastLoggedAt` and `timesLogged` are what a pin has instead of a
+  /// history: the moment it was pinned, and once. Nothing reads them on this
+  /// path — they order the recents list, which this is not part of.
+  RecentLog _asRecent(PinnedFood pin, Food food) => RecentLog(
+    refType: PlanRefType.food,
+    refId: pin.foodId,
+    label: food.name,
+    servings: pin.effectiveAmount,
+    servingOptionId: pin.servingOptionId,
+    lastLoggedAt: pin.updatedAt,
+    timesLogged: 1,
+  );
+
+  /// The portion a pin logs at, in words.
+  ///
+  /// Reads the serving the pin names, falling back to the food's own
+  /// preference when that row is gone — which is why the pin stores no
+  /// foreign key. The fallback is visible here rather than hidden: the row
+  /// shows the portion it would actually log, so a pin whose serving
+  /// vanished does not claim the old one.
+  String _pinnedPortionLabel(PinnedFood pin, Food food) {
+    final ServingOption? serving = EntryResolver.servingForEntry(
+      food,
+      pin.servingOptionId,
+    );
+    final double amount = pin.effectiveAmount;
+    if (serving == null) {
+      return '${writeAmount(amount)} ${amount == 1 ? 'serving' : 'servings'}';
+    }
+    return '${writeAmount(amount)} × ${serving.label}';
+  }
+
+  /// Unpins the food, with Undo, and without touching the food itself.
+  ///
+  /// The distinction N13 insists on, said out loud: this is personal and
+  /// reversible, and it is not the household act that sits one row away in
+  /// the food library.
+  Future<void> _unpin(PinnedFood pin, Food food) async {
+    final ProviderContainer container = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    await container.read(pinnedFoodRepositoryProvider).togglePin(pin.foodId);
+    container.invalidate(pinnedFoodsProvider);
+    if (!mounted) return;
+    setState(() => _unpinned[pin.foodId] = pin);
+  }
+
+  /// Puts back exactly the pin that was there, portion included.
+  ///
+  /// Restoring it at "1 serving" would be a different pin wearing the same
+  /// name — and the portion is the whole reason a pin saves anything.
+  Future<void> _repin(PinnedFood pin) async {
+    final ProviderContainer container = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    await container
+        .read(pinnedFoodRepositoryProvider)
+        .togglePin(
+          pin.foodId,
+          servingOptionId: pin.servingOptionId,
+          amount: pin.amount,
+        );
+    container.invalidate(pinnedFoodsProvider);
+    if (!mounted) return;
+    setState(() => _unpinned.remove(pin.foodId));
   }
 
   /// Logs a recent thing again in one tap, at the portion it was last logged
@@ -1780,6 +1889,23 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ),
             ),
             const SizedBox(height: HearthSpacing.sm),
+            // Here rather than in the food library, because this is where the
+            // portion has just been settled and N13 asks for the pin and its
+            // portion together: pinning from a list would pin the food and
+            // leave the amount to type every time, which is the thing it
+            // exists to save.
+            //
+            // Foods only. A pin is a food, and a favourite is the recipe
+            // equivalent that already exists.
+            if (food != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _PinAction(
+                  food: food,
+                  portion: _pinnablePortion(foods),
+                  enabled: !_busy,
+                ),
+              ),
           ],
           // Wrapped rather than a Row: three labels side by side stop
           // fitting long before the text is at its largest, and a button
@@ -1888,6 +2014,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               )
               .toList(growable: false)
         : const <RecentLog>[];
+    // Paired with the food here rather than in the row, so a pin naming a
+    // food that has been deleted simply does not appear — the same filter
+    // the recents above apply, for the same reason: a row that cannot be
+    // logged is worse than no row.
+    //
+    // Only when the sheet is showing its own list. Scoped to foods when the
+    // picker is scoped to recipes there is nothing to show, and a pin is
+    // always a food.
+    final List<(PinnedFood, Food)> pins =
+        needle.isEmpty && !_favoritesOnly && _scope != PlanRefType.recipe
+        ? <(PinnedFood, Food)>[
+            for (final PinnedFood pin
+                in ref.watch(pinnedFoodsProvider).value ?? const <PinnedFood>[])
+              if (eatableFoods(foods.values)
+                      .where((Food f) => f.id == pin.foodId)
+                      .firstOrNull
+                  case final Food food)
+                (pin, food),
+          ]
+        : const <(PinnedFood, Food)>[];
+    // Paired with their foods the same way, and only while the sheet is
+    // showing its own list — an undo row is only useful where the pin was.
+    final List<(PinnedFood, Food)> undone =
+        needle.isEmpty && !_favoritesOnly && _scope != PlanRefType.recipe
+        ? <(PinnedFood, Food)>[
+            for (final PinnedFood removed in _unpinned.values)
+              if (foods[removed.foodId] case final Food food) (removed, food),
+          ]
+        : const <(PinnedFood, Food)>[];
     final Set<String> favorites =
         ref.watch(favoriteRecipeIdsProvider).value ?? const <String>{};
     // All of them when the sheet is showing favorites, because that is
@@ -2051,6 +2206,42 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                 onTap: () => setState(() => _recipe = recipe),
               ),
           ] else if (needle.isEmpty) ...<Widget>[
+            // Above the recents, deliberately. The whole point of N13 is a
+            // food that stays reachable *after* it drops out of recents, so
+            // putting it below them would hide it behind the thing it exists
+            // to outlast.
+            // The section stays while an undo row is showing, even if that
+            // row was the only pin: the way back must not disappear with the
+            // thing it undoes.
+            if (pins.isNotEmpty || undone.isNotEmpty) ...<Widget>[
+              const _SheetSection(title: 'Pinned'),
+              // At the top, where the eye already is after a tap, rather
+              // than at the index the pin used to hold — which the list no
+              // longer has.
+              for (final (PinnedFood removed, Food food) in undone)
+                _UnpinnedRow(
+                  name: food.name,
+                  onUndo: _busy ? null : () => _repin(removed),
+                ),
+              for (final (PinnedFood pin, Food food) in pins)
+                _PinnedRow(
+                  name: food.name,
+                  portion: _pinnedPortionLabel(pin, food),
+                  planning: _defaultsToPlan,
+                  onTap: _busy
+                      ? null
+                      : () => _logAgain(
+                          _asRecent(pin, food),
+                          foods: foods,
+                          recipes: recipes,
+                        ),
+                  onReview: _busy
+                      ? null
+                      : () =>
+                            _reviewRecent(_asRecent(pin, food), foods, recipes),
+                  onUnpin: _busy ? null : () => _unpin(pin, food),
+                ),
+            ],
             _SheetSection(
               title: _allRecents
                   ? 'Recent meals'
@@ -2765,6 +2956,250 @@ class _RecentRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Where a pin was, saying it is gone and offering it back (review N13).
+///
+/// In place of a snackbar, which this sheet cannot deliver — see
+/// `_LogSheetState._unpinned` for what happened when it tried.
+class _UnpinnedRow extends StatelessWidget {
+  const _UnpinnedRow({required this.name, required this.onUndo});
+
+  final String name;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              '$name unpinned. The food is still in your library.',
+              style: context.text.body.copyWith(color: colors.textMuted),
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.md),
+          Tooltip(
+            message: 'Pin $name again',
+            child: TextButton(
+              onPressed: onUndo,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, HearthTouch.minTarget),
+              ),
+              child: Text('Undo', semanticsLabel: 'Pin $name again'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pins the food on screen, at the portion on screen (review N13).
+///
+/// Its own widget because it has to *read* whether the food is already
+/// pinned, and the sheet around it is rebuilt on every keystroke in the
+/// portion field. Watching the pin list from here keeps that read out of the
+/// sheet's hot path.
+///
+/// Says which it will do before it does it. "Pin" and "Pinned" as a toggle
+/// label would leave somebody reading the current state as the action, which
+/// on the second tap is the opposite of what they meant.
+class _PinAction extends ConsumerWidget {
+  const _PinAction({
+    required this.food,
+    required this.portion,
+    required this.enabled,
+  });
+
+  final Food food;
+  final ({String? servingOptionId, double amount}) portion;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<PinnedFood> pins =
+        ref.watch(pinnedFoodsProvider).value ?? const <PinnedFood>[];
+    final bool pinned = pins.any((PinnedFood p) => p.foodId == food.id);
+    return TextButton.icon(
+      onPressed: !enabled
+          ? null
+          : () async {
+              await ref
+                  .read(pinnedFoodRepositoryProvider)
+                  .togglePin(
+                    food.id,
+                    servingOptionId: portion.servingOptionId,
+                    amount: portion.amount,
+                  );
+              ref.invalidate(pinnedFoodsProvider);
+            },
+      icon: Icon(
+        pinned ? Icons.push_pin : Icons.push_pin_outlined,
+        size: 18,
+        // Never colour alone (non-negotiable 6): the filled-versus-outline
+        // icon and the label both carry the state.
+        semanticLabel: pinned ? 'Pinned' : 'Not pinned',
+      ),
+      label: Text(
+        pinned
+            // Past tense and future place. "Pinned" alone names the state and
+            // leaves somebody hunting for what changed, and a snackbar cannot
+            // say it from in here: a modal sheet draws over it.
+            ? 'Pinned to the top of this sheet. Unpin'
+            : 'Pin for one-tap logging',
+      ),
+    );
+  }
+}
+
+/// A food kept to hand, at the portion it is always logged at (review N13).
+///
+/// Shaped like [_RecentRow] on purpose — same one-tap action, same Edit
+/// portion — because N13 asks for a frequent food to be as convenient as a
+/// favourite recipe, and a different shape for the same act would be a second
+/// thing to learn.
+///
+/// One fact under the title, not two. [_RecentRow] says "1 serving · same as
+/// last time" because a recent needs to explain *why* that portion; the
+/// section heading above this one has already said "Pinned", so the second
+/// half would be the heading repeated. N10's rule is labelled context over
+/// chains, and the shortest way to honour it here was to drop the redundant
+/// half rather than find a nicer separator for it.
+class _PinnedRow extends StatelessWidget {
+  const _PinnedRow({
+    required this.name,
+    required this.portion,
+    required this.planning,
+    required this.onTap,
+    required this.onReview,
+    required this.onUnpin,
+  });
+
+  final String name;
+  final String portion;
+  final bool planning;
+  final VoidCallback? onTap;
+  final VoidCallback? onReview;
+  final VoidCallback? onUnpin;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    final HearthTextStyles text = context.text;
+    final String action = planning ? 'Plan' : 'Log';
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(name, style: text.listTitle),
+                const SizedBox(height: HearthSpacing.xxs),
+                Text(
+                  portion,
+                  style: text.body.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: HearthSpacing.xxs),
+                Row(
+                  children: <Widget>[
+                    // Named with the food, like every other control here:
+                    // three rows of "Edit portion" say which portion only by
+                    // where they sit.
+                    _PinnedRowLink(
+                      label: 'Edit portion',
+                      spoken: 'Edit $name portion',
+                      onTap: onReview,
+                    ),
+                    const SizedBox(width: HearthSpacing.md),
+                    _PinnedRowLink(
+                      label: 'Unpin',
+                      // Says what it stops rather than what it removes: a pin
+                      // is not the food, and "Remove" on a food row is one
+                      // keystroke from a far worse act.
+                      spoken: 'Unpin $name, keeping the food',
+                      onTap: onUnpin,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: HearthSpacing.md),
+          Padding(
+            padding: const EdgeInsets.only(top: HearthSpacing.xs),
+            child: Tooltip(
+              message: '$action $name',
+              child: FilledButton(
+                onPressed: onTap,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, HearthTouch.androidTarget),
+                ),
+                child: Text(action, semanticsLabel: '$action $name, $portion'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of [_PinnedRow]'s two inline actions, at a real touch height.
+class _PinnedRowLink extends StatelessWidget {
+  const _PinnedRowLink({
+    required this.label,
+    required this.spoken,
+    required this.onTap,
+  });
+
+  final String label;
+  final String spoken;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Tooltip(
+      message: spoken,
+      child: Semantics(
+        button: true,
+        label: spoken,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          excludeFromSemantics: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: context.text.body.copyWith(
+                  color: colors.accent,
+                  decoration: TextDecoration.underline,
+                  decorationColor: colors.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
