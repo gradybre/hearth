@@ -242,7 +242,136 @@ starts from the day on screen and still takes several.
 - The copy's confirmation and its Undo were built in phase C; this phase did
   not revisit them.
 
-## Phase E — recovery and honest promises (N04, N06, N07, N08, N20) · not started
+## Phase E — recovery and honest promises (N04, N06, N07, N08, N20) · done
+
+Seven commits. The theme that ran through all five findings, and was not
+the theme the review named: **the app kept saying things it could not
+back up.** A promise about allergies the pipeline cannot keep, an empty
+library where a failed read happened, a household rule deleted as a side
+effect of an edit to one recipe, an exception offered as an explanation.
+Each one is a sentence that is wrong rather than a feature that is
+missing.
+
+### N04 — all three ways of removing a meal can be taken back · `3cf42a0`
+
+The review named the portion editor's Remove. There were three routes, and
+only the swipe could be undone. All three now use the same
+removal/restore pair, restoring the exact entry with its frozen snapshot,
+portion receipt and date.
+
+The portion editor's Undo needed `ProviderScope.containerOf` held before
+the pop: `ref` after a widget unmounts throws, and the editor is gone by
+the time the snackbar is tapped.
+
+### N07a — a profile that could not be read is not an empty profile · `a66f2b4`
+
+Reproduced exactly as the review described, and it is the worst defect in
+the packet: a read failure fell through to a blank editable form whose
+Save overwrote the real profile. With allergies among the fields.
+
+The screen draws no form at all while the read is failing, says so, and
+offers Try again — an empty form with a live Save is a way to overwrite
+what somebody wrote with nothing.
+
+### N07b — a refused target says which field, above the fields · `dcd9e89`
+
+The review was half wrong here, and the honest version is worth having:
+validation **existed**. What was wrong was placement and specificity —
+one sentence below the fields, which on a phone is below the fold, naming
+no field. `FormErrorSummary` was already the app's answer to this (F01)
+and was already in the two editors.
+
+Writing it found something the review did not report: `double.tryParse`
+returns a double for `'NaN'` and `'Infinity'`, so a null-only check let
+both through into a target. The needs-a-number branch tests
+`!value.isFinite` now.
+
+### N08 — an allergy is something Hearth is told, not something it enforces · `a18c697`
+
+The profile said "Never used, whatever a recipe is asked for"; the chat
+said "Never uses peanuts". The allergy goes into the generator's prompt as
+a hard constraint — `recipe-ai/index.ts` says so in as many words — and
+nothing downstream reads the recipe that comes back. The model is
+instructed, not constrained.
+
+A reasonable mechanism and a dangerous sentence. Somebody with a real
+allergy reading "never used" has been told the output is safe unread,
+which is the opposite of what §5.3's review-before-save exists to say.
+Both surfaces say what happens, and §5.4 carries the rule rather than the
+fix: the profile is an instruction to the model, not a filter on its
+output, and no screen may say "never".
+
+### N20 — removing a food from one line is not a decision about the household · `8f305e6`
+
+One unmatch deleted the household's stored rule. The code said why —
+there was otherwise no way to be rid of a bad rule from there — and that
+was true when it was written. `/food/preferences` lists every remembered
+wording with its own Forget now. The justification expired; the behaviour
+outlived it.
+
+Two actions now. The narrow one happens; the wide one is offered, because
+the rule will fill the line in again next time the recipe is opened and
+that should be heard rather than discovered.
+
+### N06 — a saved week that could not be read is not an absence of saved weeks · `ac52bbb`
+
+Five problems in one small sheet. `.value ?? []` made a failed read and
+an empty library the same screen; twelve weeks at 3× ran 41 pixels off a
+320×568 phone with no way to reach the last; Add reviewed nothing; delete
+had neither confirmation nor undo; and the empty state pointed at a
+bookmark button that stopped existing when saving moved into the menu.
+
+`putTemplate` is new: it writes a template as given, id included, so a
+rename does not orphan the original and an undone delete is the same week
+rather than a copy. The restore queues `is_deleted: false` — §7.1 means
+an undone delete travels as a statement, not as a tombstone that has
+quietly stopped being true.
+
+### N07c — an exception is a sentence for whoever wrote the code · `9c9c36d`
+
+Six surfaces had their own "could not be read". Four printed the raw
+exception and none of those four offered a retry, so the only move left
+was to quit the app. One `UnreadableNotice` now, saying what failed, what
+it means for what you have written, and offering a way to ask again.
+
+Its own tests found a defect in it: at 3× on a 320×568 phone the three
+parts are taller than the screen, and every caller puts it inside a
+`Center`, which does not scroll. The notice about a failure overflowed by
+172 pixels. It scrolls in its own right now.
+
+### N07d — a carefully filled allergy list went in one tap on Cancel · `484890f`
+
+The profile and the targets sheet both sent Cancel straight to
+`Navigator.pop()`. Both are guarded now, and the tests caught me making
+the mistake `UnsavedWorkGuard`'s own doc warns about: I wired the
+profile's Cancel to ask unconditionally, and "a loaded profile nobody has
+touched closes on the first tap" failed. A form that asks every time
+teaches people to press Discard without reading it.
+
+**Tests.** `restriction_wording_test` (6), `unmatch_scope_test` (4),
+`remembering_is_opt_in_test` (+1, 1 rewritten), `saved_weeks_sheet_test`
+(7), `saved_week_recovery_test` (5), `unreadable_notice_test` (6),
+`profile_guard_test` (4), `targets_validation_test` (+3),
+`profile_read_failure_test` (5), `portion_remove_undo_test` (4). Features
+and app suites green at +4124.
+
+**Remaining limitations.**
+
+- N06's "unavailable sources" is not implemented as a distinct state. A
+  saved week whose recipe has since been deleted still applies, and the
+  entry resolves to a missing reference on the day. That is the same
+  dangling-reference question N01's missing serving raises, and it wants
+  one answer in phase G rather than two.
+- N07's "plain-language errors on repair" is not done: the repair screen is
+  N14's subject in phase H, and it gets `UnreadableNotice` there rather
+  than a drive-by edit now.
+- N20's "legacy rows remembered before the opt-in are distinguished and
+  reviewable" is not done. Nothing records *when* a rule was remembered,
+  so telling a pre-opt-in rule from a deliberate one needs a column. That
+  is a schema change, so it belongs with phase G or nowhere.
+- The targets sheet's "Set targets" `TextButton` is not hit-testable at
+  its centre, though its `Text` is. Found while writing a test, worked
+  around there, and not yet diagnosed — it may be a real defect. Phase I.
 
 ## Phase F — one nutrition language (N03, N10) · not started
 
