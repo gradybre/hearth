@@ -60,8 +60,12 @@ void main() {
         extraOverrides: galleryOverrides(scene),
         recipes: galleryRecipes(),
         foods: galleryFoodsFor(scene),
-        entries: galleryEntries(day),
-        weekEntries: galleryWeek(day),
+        // A first use has nothing logged either: a day full of meals with
+        // an empty library is a state no phone is ever in.
+        entries: scene.firstUse ? const <MealPlanEntry>[] : galleryEntries(day),
+        weekEntries: scene.firstUse
+            ? const <DateTime, List<MealPlanEntry>>{}
+            : galleryWeek(day),
         shoppingLines: galleryShoppingLinesFor(scene),
         thermostat: scene.thermostats ? galleryThermostat() : null,
         targets: scene.withTargets ? galleryTargets : null,

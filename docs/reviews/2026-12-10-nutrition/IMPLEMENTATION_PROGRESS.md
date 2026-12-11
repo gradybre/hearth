@@ -894,6 +894,14 @@ built under an unmoved scroll position — the mirror of a trap whose comment
 is already in that file, three lines above, about the expansion. And the
 `'Full recipe · 6 servings'` sites were two more of the dot chain.
 
+**The gallery had no picture of a first use**, because every scene it draws
+is a household months in — which is exactly the state the getting-started
+card hides itself in. Three `today-first-use` scenes and a
+`getting_started_render_test` that scrolls down to the card now cover it.
+Writing the second one cost a hang: `loadIconFont` in the test body never
+completes inside a widget test's fake async, and belongs in `setUpAll` the
+way every other render file already has it.
+
 Two render tests held strings this packet changed, and both were found by
 running the gallery rather than by reading: the receipt's
 `'Serving basis: 1 can · 400 kcal'`, which N14 split into two lines, and

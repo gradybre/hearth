@@ -185,7 +185,7 @@ class GalleryDate extends SelectedDate {
 /// logging-sheet scenes with it — three pictures of a chain's toppings, and
 /// none of them the screen anybody wanted to look at.
 List<Food> galleryFoodsFor(Scene scene) => <Food>[
-  ...galleryFoods(),
+  if (!scene.firstUse) ...galleryFoods(),
   if (scene.longMenu) ...<Food>[...choptMenu(), ...otherRestaurants()],
 ];
 
@@ -419,6 +419,7 @@ class Scene {
     this.thermostats = false,
     this.withTargets = true,
     this.loggingShortcuts = false,
+    this.firstUse = false,
   });
 
   /// The file name, without extension. Also the caption in the index.
@@ -480,6 +481,12 @@ class Scene {
 
   /// Intake is useful before somebody chooses goals as well as afterwards.
   final bool withTargets;
+
+  /// An empty library and no plan: the state the getting-started card is
+  /// for (review N19), and the one the gallery had no picture of. Every
+  /// other scene is a household months in, which is exactly the state the
+  /// card hides itself in — so without this there was nothing to look at.
+  final bool firstUse;
 
   /// Favorites and a remembered breakfast make the picker a returning-user
   /// screen rather than an empty shortcut list.
@@ -1475,6 +1482,22 @@ List<ShoppingLine> galleryShoppingLines() => <ShoppingLine>[
 /// neither was drawn, so the review had nothing to compare its proposals to.
 const List<Scene> scenes = <Scene>[
   Scene(name: 'today', target: LaunchTarget.today),
+  // First use, which no other scene is: an empty library, below the meals,
+  // where the getting-started card lives (review N19).
+  Scene(name: 'today-first-use', target: LaunchTarget.today, firstUse: true),
+  Scene(
+    name: 'today-first-use-dark',
+    target: LaunchTarget.today,
+    firstUse: true,
+    brightness: Brightness.dark,
+  ),
+  Scene(
+    name: 'today-first-use-small-3x',
+    target: LaunchTarget.today,
+    firstUse: true,
+    size: Size(320, 568),
+    textScale: 3,
+  ),
   Scene(
     name: 'today-without-targets',
     target: LaunchTarget.today,
