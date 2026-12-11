@@ -13,7 +13,9 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/identity_line.dart';
+import '../../app/widgets/undo_snackbar.dart';
 import '../../data/local/preference_store.dart';
+import '../../data/repositories/plan_repository.dart';
 import '../../domain/foods/eatable_foods.dart';
 import '../../domain/foods/food_query.dart';
 import '../../domain/foods/usual_order_projection.dart';
@@ -1214,12 +1216,35 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
 
   Future<void> _remove() async {
     setState(() => _busy = true);
+    // Held before the sheet closes: the messenger belongs to the screen
+    // underneath, and `context` here is about to be disposed.
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final MealPlanEntry removed = widget.existing!.entry;
+    final String label = widget.existing!.label;
+    final PlanRepository repository = ref.read(planRepositoryProvider);
+    // The container, not `ref`: the Undo runs after this sheet is gone, and
+    // `ref` is only safe while its element is mounted.
+    final ProviderContainer providers = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
     try {
-      await ref
-          .read(planRepositoryProvider)
-          .removeEntry(widget.existing!.entry.id);
+      await repository.removeEntry(removed.id);
       ref.invalidate(dayEntriesProvider);
       if (mounted) Navigator.of(context).pop();
+      // The same Undo a swipe offers (review N04). Three routes take a meal
+      // off a day — the swipe, the row's menu and this — and only one of
+      // them could be taken back. `restore` rather than `add`: a logged
+      // snapshot is already multiplied by the portion, and re-scaling it
+      // put two servings of a 100 kcal meal back as 400 (spec §4).
+      showUndoSnackBar(
+        messenger,
+        message: 'Removed $label.',
+        onUndo: () async {
+          await repository.restore(removed);
+          providers.invalidate(dayEntriesProvider);
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

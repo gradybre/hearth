@@ -1428,6 +1428,22 @@ class _EntryRow extends ConsumerWidget {
     ref.invalidate(dayEntriesProvider);
   }
 
+  /// The menu's Remove, with the same Undo the swipe has (review N04).
+  ///
+  /// There are three ways to take a meal off a day — swipe it, this menu,
+  /// and Remove inside the portion editor — and only the swipe could be
+  /// taken back. Which route somebody happened to use is not a decision
+  /// about how much they meant it.
+  Future<void> _removeWithUndo(BuildContext context, WidgetRef ref) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await _remove(ref);
+    showUndoSnackBar(
+      messenger,
+      message: 'Removed $_label.',
+      onUndo: () => _restore(ref),
+    );
+  }
+
   /// Puts back what a swipe took away — the same row, not a copy of it.
   ///
   /// The delete is real rather than a flag, but the entry keeps its identity
@@ -1545,7 +1561,7 @@ class _EntryRow extends ConsumerWidget {
       case _EntryAction.planAgain:
         await _planAgain(context, ref);
       case _EntryAction.remove:
-        await _remove(ref);
+        await _removeWithUndo(context, ref);
     }
   }
 
