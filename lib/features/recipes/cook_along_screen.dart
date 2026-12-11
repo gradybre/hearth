@@ -14,9 +14,13 @@ import '../../domain/cooking/cook_session.dart';
 import '../../domain/format/food_quantity_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
+import '../../domain/parsing/amount_parser.dart';
+import '../plan/log_sheet.dart';
+import '../plan/logging_intent.dart';
 import 'cook_instruction_blocks.dart';
 import 'step_amounts.dart';
 import 'timer_controls.dart';
+import 'usual_order_destination_sheet.dart';
 
 /// Cooking a recipe, step by step (spec §5.2).
 ///
@@ -350,6 +354,89 @@ class _CookAlongScreenState extends ConsumerState<CookAlongScreen> {
         );
   }
 
+  /// What this batch makes, or null when the recipe has no usable yield.
+  ///
+  /// Nothing rather than a guess: a recipe whose yield is unset already
+  /// says so on its own page, and inventing one here would be a number the
+  /// cook could divide a pot by.
+  String? get _yieldLabel {
+    final double servings = widget.recipe.servings;
+    if (!servings.isFinite || servings <= 0) return null;
+    return 'Makes ${writeAmount(servings)} '
+        '${servings == 1 ? 'serving' : 'servings'}';
+  }
+
+  /// Finishes cooking, offering to log a portion on the way out.
+  ///
+  /// Review N18 asks for an *optional* portion review rather than a planned
+  /// portion being marked eaten. Nothing here has ever marked one — this
+  /// adds the offer, which is the half that was missing: the pot is in
+  /// front of you and this is the moment you know what you took out of it.
+  ///
+  /// Declining is one tap and leaves the plan exactly as it was. The sheet
+  /// it opens is the ordinary log sheet, so a weighed batch (review N12)
+  /// comes with it rather than needing a second answer here.
+  Future<void> _finish() async {
+    final NavigatorState navigator = Navigator.of(context);
+    final bool? log = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (BuildContext sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(HearthSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('Finished cooking', style: context.text.sectionHeader),
+              const SizedBox(height: HearthSpacing.xs),
+              Text(
+                'Nothing has been logged. If you have had some, you can '
+                'say how much now.',
+                style: context.text.body,
+              ),
+              const SizedBox(height: HearthSpacing.lg),
+              FilledButton(
+                key: const ValueKey<String>('cook-log-portion'),
+                onPressed: () => Navigator.of(sheet).pop(true),
+                child: const Text('Log a portion'),
+              ),
+              const SizedBox(height: HearthSpacing.sm),
+              TextButton(
+                key: const ValueKey<String>('cook-log-not-now'),
+                onPressed: () => Navigator.of(sheet).pop(false),
+                child: const Text('Not now'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // Dismissed by the gesture rather than answered: the same as "not now",
+    // because a swipe away must never be read as consent to write a log.
+    if (log == true) {
+      // Which meal, asked rather than guessed. The same chooser a usual
+      // order goes through: a pot finished at four in the afternoon could
+      // be tonight's dinner or tomorrow's lunch, and the clock cannot tell
+      // which.
+      final LoggingIntent? destination = await showUsualOrderDestination(
+        context,
+      );
+      if (!mounted) return;
+      if (destination != null) {
+        await showLogSheet(
+          context,
+          date: destination.date,
+          slot: destination.slot,
+          initialRecipeId: widget.recipe.id,
+          initialIntent: destination,
+        );
+        if (!mounted) return;
+      }
+    }
+    navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
@@ -388,48 +475,86 @@ class _CookAlongScreenState extends ConsumerState<CookAlongScreen> {
         // cooking", and a second chevron beside it only invites the question
         // of whether they do different things.
         automaticallyImplyLeading: false,
-        title: Text(widget.recipe.title, style: context.text.label),
+        // The title, and under it what the pot makes (review N18). A
+        // cook-along cooks the whole batch, never one person's portion, and
+        // the yield is the number every later decision divides by — what
+        // goes into how many containers, and what a serving of it was. In
+        // the bar rather than the body: a padded row of its own cost 89
+        // pixels on a 320-point phone and overflowed the step card, and the
+        // centred progress header is centred by design.
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(widget.recipe.title, style: context.text.label),
+            if (_yieldLabel case final String makes)
+              Text(
+                makes,
+                style: context.text.metadata.copyWith(color: colors.textMuted),
+              ),
+          ],
+        ),
+        // Review N18: four icon-only actions in a row. A tooltip is not a
+        // label — it needs a hover nobody does in a kitchen, and on a phone
+        // it needs a long press on the control you were trying not to
+        // press. Finish and Ingredients carry their words; the two less
+        // frequent ones move into a menu whose entries carry theirs.
+        //
+        // Everything but Finish folds in when the words stop fitting: four
+        // labelled buttons and a recipe title do not share a 320-point bar
+        // at twice the text, and a clipped action is worse than a menu.
         actions: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.restart_alt),
-            tooltip: 'Start over',
-            // Nothing to undo, nothing to offer: a live control that would
-            // pop a confirmation and then do nothing is just a trap.
-            onPressed:
-                _session.checkedCount == 0 &&
-                    _session.checkedIngredientCount == 0 &&
-                    _session.currentStep == 0 &&
-                    (ref.watch(cookTimersProvider).value ?? const <CookTimer>[])
-                        .isEmpty
-                ? null
-                : _confirmReset,
-          ),
-          IconButton(
-            icon: Icon(
-              // A "1" in a box against a numbered list: the two icons say
-              // one-at-a-time and all-of-them without a word. An empty
-              // rectangle said nothing at all.
-              showAllSteps
-                  ? Icons.looks_one_outlined
-                  : Icons.format_list_numbered,
+          if (!_barIsTight(context))
+            TextButton.icon(
+              key: const ValueKey<String>('cook-ingredients'),
+              icon: const Icon(Icons.list_alt_outlined, size: 20),
+              label: const Text('Ingredients'),
+              onPressed: () => _showIngredients(context),
             ),
-            tooltip: showAllSteps ? 'One step at a time' : 'All steps',
-            // The only way between the two views. Rows used to double as a
-            // way back into the card, which made a tap mean two things
-            // depending on where it landed.
-            onPressed: () =>
+          PopupMenuButton<_CookAction>(
+            key: const ValueKey<String>('cook-more'),
+            tooltip: 'More cooking actions',
+            icon: const Icon(Icons.more_horiz),
+            onSelected: (_CookAction action) => switch (action) {
+              _CookAction.ingredients => _showIngredients(context),
+              _CookAction.toggleSteps =>
                 ref.read(cookShowAllStepsProvider.notifier).toggle(),
+              _CookAction.startOver => _confirmReset(),
+            },
+            itemBuilder: (BuildContext context) =>
+                <PopupMenuEntry<_CookAction>>[
+                  if (_barIsTight(context))
+                    const PopupMenuItem<_CookAction>(
+                      value: _CookAction.ingredients,
+                      child: Text('Ingredients'),
+                    ),
+                  PopupMenuItem<_CookAction>(
+                    value: _CookAction.toggleSteps,
+                    child: Text(
+                      showAllSteps ? 'One step at a time' : 'All steps',
+                    ),
+                  ),
+                  PopupMenuItem<_CookAction>(
+                    value: _CookAction.startOver,
+                    // Nothing to undo, nothing to offer: an entry that would
+                    // pop a confirmation and then do nothing is just a trap.
+                    enabled:
+                        _session.checkedCount > 0 ||
+                        _session.checkedIngredientCount > 0 ||
+                        _session.currentStep > 0 ||
+                        (ref.watch(cookTimersProvider).value ??
+                                const <CookTimer>[])
+                            .isNotEmpty,
+                    child: const Text('Start over'),
+                  ),
+                ],
           ),
-          IconButton(
-            icon: const Icon(Icons.list_alt_outlined),
-            tooltip: 'Ingredients',
-            onPressed: () => _showIngredients(context),
+          TextButton(
+            key: const ValueKey<String>('cook-finish'),
+            onPressed: _finish,
+            child: const Text('Finish'),
           ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Finish cooking',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          const SizedBox(width: HearthSpacing.xs),
         ],
       ),
       body: SafeArea(
@@ -580,19 +705,30 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
-    final String label = session.checkedCount > 0
-        ? 'Step ${session.currentStep + 1} of ${session.stepCount}'
-              '  ·  ${session.checkedCount} done'
-        : 'Step ${session.currentStep + 1} of ${session.stepCount}';
+    // Two facts with room between them, not a dot joining them. The brief
+    // rules out centred dots, and a comma would read as one statement about
+    // a step when "2 done" is about the list.
+    final String where =
+        'Step ${session.currentStep + 1} of '
+        '${session.stepCount}';
+    final String? done = session.checkedCount > 0
+        ? '${session.checkedCount} done'
+        : null;
 
     if (focused) {
-      return Text(
-        label,
-        textAlign: TextAlign.left,
-        style: context.text.metadata.copyWith(
-          color: colors.textMuted,
-          fontSize: 15.5,
-        ),
+      return Wrap(
+        spacing: HearthSpacing.md,
+        children: <Widget>[
+          for (final String part in <String>[where, ?done])
+            Text(
+              part,
+              textAlign: TextAlign.left,
+              style: context.text.metadata.copyWith(
+                color: colors.textMuted,
+                fontSize: 15.5,
+              ),
+            ),
+        ],
       );
     }
 
@@ -603,10 +739,17 @@ class _Progress extends StatelessWidget {
         HearthSpacing.lg,
         0,
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: context.text.metadata.copyWith(color: colors.textMuted),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: HearthSpacing.md,
+        children: <Widget>[
+          for (final String part in <String>[where, ?done])
+            Text(
+              part,
+              textAlign: TextAlign.center,
+              style: context.text.metadata.copyWith(color: colors.textMuted),
+            ),
+        ],
       ),
     );
   }
@@ -1629,3 +1772,16 @@ class _RunningTimerLabel extends StatelessWidget {
     );
   }
 }
+
+/// The cooking actions that moved out of the icon row (review N18).
+enum _CookAction { ingredients, toggleSteps, startOver }
+
+/// Whether the bar has room for a labelled Ingredients button beside the
+/// recipe title.
+///
+/// The same threshold the portion stepper and the weighed-batch header use:
+/// at twice the text a 320-point bar has no room for words, and a clipped
+/// action is worse than a menu entry that is spelled out.
+bool _barIsTight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 21 ||
+    MediaQuery.sizeOf(context).width < 400;

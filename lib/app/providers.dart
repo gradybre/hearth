@@ -1007,6 +1007,33 @@ class CookStepViewNotifier extends AsyncNotifier<bool> {
   }
 }
 
+/// Whether the getting-started card is still worth showing (review N19).
+///
+/// A card, not a questionnaire: nothing in it is required, and the app logs
+/// a meal without any of it. §12 keeps targets and the food profile
+/// optional, and this must not quietly turn either into a step.
+final AsyncNotifierProvider<GettingStartedNotifier, bool>
+gettingStartedProvider = AsyncNotifierProvider<GettingStartedNotifier, bool>(
+  GettingStartedNotifier.new,
+);
+
+class GettingStartedNotifier extends AsyncNotifier<bool> {
+  PreferenceStore get _store => ref.read(preferenceStoreProvider);
+
+  /// True while the card should show.
+  @override
+  Future<bool> build() async =>
+      !await _store.readFlag(PreferenceStore.gettingStartedDismissed);
+
+  Future<void> dismiss() async {
+    state = const AsyncValue<bool>.data(false);
+    await _store.writeFlag(
+      PreferenceStore.gettingStartedDismissed,
+      value: true,
+    );
+  }
+}
+
 /// Light, dark, or whatever the device is doing (spec §6.1).
 ///
 /// Device-local, like every other preference in this store: a theme is a

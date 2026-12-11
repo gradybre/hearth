@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
@@ -41,7 +42,13 @@ Future<(FakeScreenKeeper, FakeTimerAlerts)> pumpCookAlong(
   List<CookTimer> timers = const <CookTimer>[],
   bool showAllSteps = false,
   StoredCookProgress? saved,
+  Size? size,
 }) async {
+  if (size != null) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+  }
   final FakeScreenKeeper keeper = FakeScreenKeeper();
   final FakeTimerAlerts alerts = FakeTimerAlerts();
   sessions = FakeCookSessionStore(saved);
@@ -65,6 +72,32 @@ Future<(FakeScreenKeeper, FakeTimerAlerts)> pumpCookAlong(
   );
   await tester.pump();
   return (keeper, alerts);
+}
+
+/// Opens the cooking actions menu (review N18).
+///
+/// Start over, the view toggle and — on a narrow bar — Ingredients moved
+/// out of the icon row and into a menu whose entries carry their words.
+Future<void> openCookMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('cook-more')));
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Opens the ingredient checklist the way the width in play offers it.
+///
+/// A wide bar has Ingredients as a labelled button; a narrow one has it in
+/// the menu. Never both at once — and never via the menu when the button is
+/// there, because an open menu's barrier covers the bar and would swallow
+/// the tap.
+Future<void> openCookIngredients(WidgetTester tester) async {
+  final Finder button = find.byKey(const ValueKey<String>('cook-ingredients'));
+  if (button.evaluate().isNotEmpty) {
+    await tester.tap(button);
+  } else {
+    await openCookMenu(tester);
+    await tester.tap(find.text('Ingredients'));
+  }
+  await pumpFrames(tester, frames: 12);
 }
 
 void main() {
@@ -146,7 +179,8 @@ void main() {
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      expect(find.text('Step 2 of 3  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
     });
 
     testWidgets('Back is unavailable on the first step', (
@@ -279,7 +313,7 @@ void main() {
     ) async {
       await pumpCookAlong(tester);
 
-      await tester.tap(find.byTooltip('Ingredients'));
+      await openCookIngredients(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
@@ -437,8 +471,11 @@ void main() {
 
   group('all-steps view', () {
     Future<void> showList(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('All steps'));
-      await tester.pump();
+      await openCookMenu(tester);
+      await tester.tap(find.text('All steps'));
+      // A popup menu dismisses over several frames; one pump leaves it on
+      // screen and over whatever the test looks for next.
+      await pumpFrames(tester, frames: 12);
     }
 
     testWidgets('shows every step at once, not just the one in focus', (
@@ -475,7 +512,8 @@ void main() {
       await tester.tap(find.textContaining('Serve over polenta'));
       await tester.pump();
 
-      expect(find.text('Step 1 of 3  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 1 of 3'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
     });
 
     testWidgets('and tapping it again un-ticks it', (
@@ -504,12 +542,15 @@ void main() {
       await tester.pump();
 
       expect(
-        find.byTooltip('One step at a time'),
+        find.textContaining('Sear until browned'),
         findsOneWidget,
-        reason: 'still in the list',
+        reason:
+            'still in the list — every step is showing. The view toggle '
+            'now lives in a labelled menu (review N18), so its label is '
+            'not on screen to assert against.',
       );
       expect(
-        find.text('Step 1 of 3  ·  1 done'),
+        find.text('Step 1 of 3'), // and '1 done' beside it
         findsOneWidget,
         reason: 'and still on the step it was on',
       );
@@ -552,14 +593,39 @@ void main() {
   });
 
   group('the progress header', () {
-    testWidgets('is centred over the step', (WidgetTester tester) async {
-      await pumpCookAlong(tester);
+    testWidgets('is centred over the all-steps list', (
+      WidgetTester tester,
+    ) async {
+      // The all-steps header, which `_Progress` documents as the centred
+      // one. This test used to pump the focused view and pass because a
+      // full-width `Text` with `TextAlign.left` reports its *box* centre as
+      // the screen centre whatever the glyphs do — so it was measuring the
+      // layout rather than the look. The header is a `Wrap` now (review
+      // N18 took the centred dot out of it), which shrink-wraps, and the
+      // artefact went with it.
+      await pumpCookAlong(tester, showAllSteps: true);
 
       final double headerCentre = tester.getCenter(find.text('Step 1 of 3')).dx;
       final double screenCentre =
           tester.getSize(find.byType(Scaffold)).width / 2;
 
       expect((headerCentre - screenCentre).abs(), lessThan(2));
+    });
+
+    testWidgets('and left-aligned on the step card, where the step is', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+
+      final double headerCentre = tester.getCenter(find.text('Step 1 of 3')).dx;
+      final double screenCentre =
+          tester.getSize(find.byType(Scaffold)).width / 2;
+
+      expect(
+        headerCentre,
+        lessThan(screenCentre),
+        reason: '`_Progress` documents the focused variant as left-aligned.',
+      );
     });
 
     testWidgets('carries the done count on the same line', (
@@ -571,7 +637,8 @@ void main() {
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      expect(find.text('Step 2 of 3  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
     });
   });
 
@@ -584,7 +651,12 @@ void main() {
       await pumpCookAlong(tester, showAllSteps: true);
 
       expect(find.textContaining('Sear until browned'), findsOneWidget);
-      expect(find.byTooltip('One step at a time'), findsOneWidget);
+      await openCookMenu(tester);
+      expect(
+        find.text('One step at a time'),
+        findsOneWidget,
+        reason: 'the way back to one step, spelled out (review N18)',
+      );
     });
   });
 
@@ -606,7 +678,8 @@ void main() {
       );
       await pumpFrames(tester);
 
-      expect(find.text('Step 2 of 3  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
     });
 
     testWidgets('ticking a step writes it through at once', (
@@ -661,18 +734,38 @@ void main() {
     ) async {
       await pumpCookAlong(tester);
 
-      IconButton resetButton() => tester.widget<IconButton>(
-        find.ancestor(
-          of: find.byIcon(Icons.restart_alt),
-          matching: find.byType(IconButton),
-        ),
-      );
-      expect(resetButton().onPressed, isNull);
+      // A labelled menu entry now (review N18), so its enabled state is
+      // read off the entry rather than off an icon button.
+      Future<bool> startOverEnabled() async {
+        await openCookMenu(tester);
+        // By predicate, not by type: the entry's value is a private enum,
+        // so `byType` cannot name `PopupMenuItem<_CookAction>`.
+        final PopupMenuItem<Object?> item =
+            tester
+                    .widgetList<Widget>(
+                      find.byWidgetPredicate((Widget w) {
+                        final Widget? child = w is PopupMenuItem<Object?>
+                            ? w.child
+                            : null;
+                        return child is Text && child.data == 'Start over';
+                      }),
+                    )
+                    .first
+                as PopupMenuItem<Object?>;
+        final bool enabled = item.enabled;
+        // Escape rather than a tap in the corner: a tap outside a popup
+        // menu lands on whatever is under it.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await pumpFrames(tester, frames: 12);
+        return enabled;
+      }
+
+      expect(await startOverEnabled(), isFalse);
 
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      expect(resetButton().onPressed, isNotNull);
+      expect(await startOverEnabled(), isTrue);
     });
 
     testWidgets('asks first, because it stops running timers', (
@@ -682,14 +775,16 @@ void main() {
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.restart_alt));
+      await openCookMenu(tester);
+      await tester.tap(find.text('Start over'));
       await pumpFrames(tester, frames: 10);
       expect(find.text('Start this recipe over?'), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
       await pumpFrames(tester, frames: 10);
 
-      expect(find.text('Step 2 of 3  ·  1 done'), findsOneWidget);
+      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('1 done'), findsOneWidget);
       expect(alerts.cancelAlls, 0);
     });
 
@@ -704,9 +799,11 @@ void main() {
       await tester.tap(find.text('Mark done'));
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.restart_alt));
-      await pumpFrames(tester, frames: 10);
+      await openCookMenu(tester);
       await tester.tap(find.text('Start over'));
+      await pumpFrames(tester, frames: 10);
+      // The confirmation's own "Start over", not the menu entry.
+      await tester.tap(find.text('Start over').last);
       await pumpFrames(tester, frames: 10);
 
       expect(find.text('Step 1 of 3'), findsOneWidget);
@@ -794,6 +891,86 @@ void main() {
       expect(alerts.scheduled, hasLength(1));
       expect(find.text('Start 10 min timer'), findsNothing);
       expect(find.text('Timer running'), findsOneWidget);
+    });
+  });
+  group('review N18 — the controls say what they are', () {
+    testWidgets('Finish and Ingredients carry their words', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+
+      // A tooltip is not a label: it wants a hover nobody does in a
+      // kitchen, or a long press on the control you were trying not to
+      // press.
+      expect(find.text('Finish'), findsOneWidget);
+      expect(find.text('Ingredients'), findsOneWidget);
+    });
+
+    testWidgets('and the rest are spelled out in the menu', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+      await openCookMenu(tester);
+
+      expect(find.text('All steps'), findsOneWidget);
+      expect(find.text('Start over'), findsOneWidget);
+    });
+
+    testWidgets('a narrow bar keeps only Finish and folds the rest in', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester, size: const Size(320, 568));
+
+      expect(find.text('Finish'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('cook-ingredients')),
+        findsNothing,
+        reason: 'A clipped action is worse than one spelled out in a menu.',
+      );
+      await openCookMenu(tester);
+      expect(find.text('Ingredients'), findsOneWidget);
+    });
+
+    testWidgets('the batch yield is said on the way in', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+
+      // A cook-along cooks the whole batch, and the yield is the number
+      // every later decision divides by.
+      expect(find.text('Makes 4 servings'), findsOneWidget);
+    });
+
+    testWidgets('finishing offers a portion rather than assuming one', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+      await tester.tap(find.text('Finish'));
+      await pumpFrames(tester, frames: 16);
+
+      expect(find.text('Finished cooking'), findsOneWidget);
+      expect(
+        find.textContaining('Nothing has been logged'),
+        findsOneWidget,
+        reason: 'N18: never mark a planned personal portion eaten.',
+      );
+      expect(
+        find.byKey(const ValueKey<String>('cook-log-not-now')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('and declining writes nothing and leaves', (
+      WidgetTester tester,
+    ) async {
+      await pumpCookAlong(tester);
+      await tester.tap(find.text('Finish'));
+      await pumpFrames(tester, frames: 16);
+      await tester.tap(find.byKey(const ValueKey<String>('cook-log-not-now')));
+      await pumpFrames(tester, frames: 20);
+
+      expect(find.text('Finished cooking'), findsNothing);
+      expect(find.text('Finish'), findsNothing, reason: 'the screen is gone');
     });
   });
 }

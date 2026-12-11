@@ -439,10 +439,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
         await tools.reach(find.text('Start cooking'));
         if (reset) {
           await tools.reach(find.text('Mark done'));
-          await tools.reach(find.byTooltip('Start over'));
+          await openCookActions(tools);
+          await tools.reach(find.text('Start over'));
           await tools.reach(find.widgetWithText(FilledButton, 'Start over'));
         }
-        await tools.reach(find.byTooltip('Ingredients'));
+        await openCookIngredientsFor(tools);
         await tools.bring(
           find.text(reset ? 'Retry Start over' : 'Retry saved progress'),
         );
@@ -457,7 +458,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.tab('Recipes');
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Start cooking'));
-      await tools.reach(find.byTooltip('Ingredients'));
+      await openCookIngredientsFor(tools);
       final Finder row = find.byWidgetPredicate(
         (Widget widget) =>
             widget.key is ValueKey<String> &&
@@ -498,10 +499,13 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Start cooking'));
       await tools.reach(find.text('Mark done'));
-      await tools.reach(find.byTooltip('Start over'));
+      await openCookActions(tools);
+      await tools.reach(find.text('Start over'));
     },
     arrived: find.text('Start this recipe over?'),
-    farEnd: find.text('Start over'),
+    // The confirmation's own button, which is the last thing on it. The
+    // menu entry of the same name is gone by now.
+    farEnd: find.widgetWithText(FilledButton, 'Start over'),
   ),
   SweptSurface(
     name: 'the food data export review',
@@ -1633,3 +1637,25 @@ const Map<String, String> notSweptYet = <String, String>{
       'not have would have let the one it does have ship unwalked, which is '
       'the exact failure this list exists to prevent.',
 };
+
+/// Opens cook-along's labelled actions menu (review N18).
+///
+/// Start over and the view toggle moved out of the icon row into a menu
+/// whose entries carry their words.
+Future<void> openCookActions(SweepTools tools) =>
+    tools.reach(find.byKey(const ValueKey<String>('cook-more')));
+
+/// Opens the ingredient checklist the way the width in play offers it.
+///
+/// A wide bar has Ingredients as a labelled button; a narrow one has it in
+/// the menu. Never via the menu when the button is there: an open menu's
+/// barrier covers the bar and would swallow the tap.
+Future<void> openCookIngredientsFor(SweepTools tools) async {
+  final Finder button = find.byKey(const ValueKey<String>('cook-ingredients'));
+  if (button.evaluate().isNotEmpty) {
+    await tools.reach(button);
+    return;
+  }
+  await openCookActions(tools);
+  await tools.reach(find.text('Ingredients'));
+}

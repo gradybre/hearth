@@ -13,6 +13,7 @@ import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../app/widgets/sync_trouble_notice.dart';
 import '../../app/widgets/undo_snackbar.dart';
 import '../../app/widgets/unreadable_notice.dart';
 import '../../data/repositories/plan_repository.dart';
@@ -32,8 +33,10 @@ import '../../domain/planning/portion_unit.dart';
 import '../../domain/planning/target_schedule.dart';
 import '../../domain/planning/week.dart';
 import '../../domain/recipes/macro_calculator.dart';
+import '../account/report_problem_screen.dart';
 import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
+import 'getting_started_card.dart';
 import 'log_sheet.dart';
 import 'log_slot_sheet.dart';
 import 'log_state_feedback.dart';
@@ -125,6 +128,17 @@ class DayScreen extends ConsumerWidget {
               gutter * 3,
             ),
             children: <Widget>[
+              // What this device has not managed to send (review N17).
+              // Above the day rather than in Settings: this is the screen
+              // the logging happens on, and a log the other phone has not
+              // got looks exactly like one it has.
+              SyncTroubleNotice(
+                onOpenDetails: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ReportProblemScreen(),
+                  ),
+                ),
+              ),
               _DayHeader(date: date),
               SizedBox(height: compact ? HearthSpacing.sm : HearthSpacing.lg),
               // The summary and the action, in the order the room allows.
@@ -191,6 +205,23 @@ class DayScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: HearthSpacing.lg),
               ],
+              // A short way in for an empty library (review N19). Hides
+              // itself once there is one, and on a dismissal.
+              //
+              // **At the end**, below the meals. It went above the header
+              // first and pushed Log food off a 320-point phone at ordinary
+              // text; below the summary it pushed the "Meals" heading off
+              // instead. Both break N09's promise about what this screen
+              // shows without scrolling, and a card explaining how to log a
+              // meal, in the way of logging a meal, is a joke the review
+              // did not make.
+              //
+              // Its first step reads "any meal above", which is now
+              // literally true: on a first use the five slots above it are
+              // compact "Nothing yet" rows, so the card is a short scroll
+              // down from a day with nothing in it and absent from a day
+              // with anything.
+              const GettingStartedCard(),
             ],
           ),
         );

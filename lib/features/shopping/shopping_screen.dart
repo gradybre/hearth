@@ -10,6 +10,7 @@ import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/figure_text.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../app/widgets/sync_trouble_notice.dart';
 import '../../app/widgets/undo_snackbar.dart';
 import '../../app/widgets/unreadable_notice.dart';
 import '../../data/adapters/shopping_export.dart';
@@ -29,6 +30,7 @@ import '../../domain/shopping/shopping_line.dart';
 import '../../domain/shopping/shopping_list_builder.dart';
 import '../../domain/shopping/shopping_sources.dart';
 import '../../domain/units/quantity.dart';
+import '../account/report_problem_screen.dart';
 import 'add_to_list_sheet.dart';
 import 'grocery_clarity_view.dart';
 import 'paste_items_sheet.dart';
@@ -267,6 +269,15 @@ class _BodyState extends ConsumerState<_Body> {
               key: const ValueKey<String>('grocery-list-scroll'),
               padding: EdgeInsets.all(gutter),
               children: <Widget>[
+                // What this device has not managed to send (review N17).
+                // Silent when there is nothing to say.
+                SyncTroubleNotice(
+                  onOpenDetails: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ReportProblemScreen(),
+                    ),
+                  ),
+                ),
                 if (displayed.isEmpty) ...<Widget>[
                   _StartCard(
                     onAdd: () => _add(context, ref),

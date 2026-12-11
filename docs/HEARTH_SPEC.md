@@ -218,6 +218,19 @@ belongs to the Nutrition section.
   current draft; no receipt changes a match or writes a log. *(Phase 2: UX-015.)*
   Ingredient source labels retain AI-estimate provenance. Calculation multipliers
   use non-snapping numbers; shortened decimals explicitly say about.
+  - **It leads with the answer, and folds the vocabulary away (review
+    N14).** It opened with the basis as a heading and then four paragraphs
+    about yield, scaling, serving multipliers and approximate packages
+    before the number — all true, none of it the question somebody arrives
+    with. The basis and the yield are two labelled facts at the top, what
+    is missing is said as a count ("1 ingredient needs matching"), and the
+    route to the fix is offered from there rather than from the bottom of
+    the page. The calculation's own vocabulary is one tap behind "How this
+    was worked out" and is still exact. The fix is not offered where it
+    cannot help — nothing missing, or the editor, whose ingredient list is
+    already behind the screen.
+  - **Correcting a frozen log and improving future ones stay separate
+    actions**, and nothing backfills history from a changed library food.
 - **Use the same basis words at portion review.** A current recipe shows Per
   serving, Whole dish with its yield, and Your portion as entered. Partial
   totals are marked known and approximate package counts remain qualified.
@@ -313,6 +326,26 @@ belongs to the Nutrition section.
   - **Large tap targets / tap-anywhere-to-advance** for messy-hands use; **keep-screen-awake** while in cook mode.
   - *Voice control deferred to a later phase* (large targets + keep-awake cover v1).
   - **Session snapshot:** cook-along loads a local snapshot of the recipe for the session, so a partner editing the shared recipe mid-cook can't yank it out from under you.
+  - **The controls carry words (review N18).** A tooltip is not a label: it
+    wants a hover nobody does in a kitchen, or a long press on the control
+    you were trying not to press. Finish and Ingredients are labelled;
+    Start over and the view toggle sit in a menu whose entries are
+    labelled. Everything but Finish folds into that menu once the words
+    stop fitting, because a clipped action is worse than one spelled out a
+    tap away.
+  - **The batch yield is on screen while you cook.** A cook-along cooks the
+    whole batch, never one person's portion, and the yield is the number
+    every later decision divides by — what goes into how many containers,
+    and what a serving of it was. In the bar, under the recipe's name,
+    where it costs no room the steps need.
+  - **Finishing offers a portion; it never assumes one.** Nothing marks a
+    planned portion eaten on its own. The offer is the point: the pot is in
+    front of you and this is the moment you know what you took out of it.
+    Which meal is asked rather than guessed — a pot finished at four could
+    be tonight's dinner or tomorrow's lunch, and the clock cannot tell
+    which — and declining, including by swiping the sheet away, writes
+    nothing. The sheet it opens is the ordinary log sheet, so a weighed
+    batch (§5.6) comes with it rather than needing a second answer.
 - **Eating out.** A meal from a restaurant is a recipe like any other, with a `kind` of `eaten_out`: it never reaches the shopping list, has no cook-along and is not scaled. Its components are **global restaurant foods** — the chain's own published numbers, world-readable, written server-side only — kept in the sections and the order the chain prints them, so the builder lays a menu out the way the restaurant does. A restaurant's foods and a household's own are disjoint sets **everywhere a food is offered**, not only where one is matched automatically: a cooked recipe is never auto-matched to a chain's component, and an eaten-out one is never auto-matched to a pantry item — and neither is ever *offered* the other, in the ingredient picker, in bulk review, in the preferred-food sweep or in search. The older wording said "for matching", which was read as covering automatic matching alone; three separate paths therefore hand-picked across the line, and the one screen that honoured the rule made the others look deliberate.
   - **Global menus are seeded or imported, never typed; a household may still transcribe one for itself.** The restriction is about *whose* row it is, not about how carefully it was read. A **global** restaurant food — world-readable, shared by every household — is written server-side only, because one person's typo would become everybody's nutrition data. A household typing a published nutrition table into a restaurant food **of its own** is the ordinary case the app already supports and must keep supporting: the numbers are on the packet in front of them, the row is theirs, and the alternative is not using Hearth for the meal. Such a food is household-scoped like any other and never promoted to a global row. A published nutrition table arrives as pasted text, as pictures of the page, or as a seed migration. Everything read passes through the same live review before anything is saved (§5.3's rule, and §5.7's).
     - **A guide is read in batches, and never called more than it is.** Every page rendered is an image sent to the model, so a long PDF is read a few pages at a time rather than whole — that is a cost decision and a sound one. What it must never become is a *silent* one: choosing the file says how many pages it has, each read says which pages it looked at, and the pages nobody has paid for yet are offered rather than discarded. Six pages of eighteen is a fine offer. Six pages of eighteen described as "the menu" is a wrong answer with no way to notice, and the person reading it has no reason to go looking for a section they were never told existed.
@@ -736,6 +769,22 @@ belongs to the Nutrition section.
 - **Weekly summary view:** per-day totals for the four tracked macros — **calories, protein, carbohydrates, fat** — across the week. Tap a day to see slot-level detail.
 - **Minor nutrients (fiber, sodium, cholesterol).** *Lifted from §12 at Brendan's request, v0.9.* Three optional nutrients carried alongside the four macros, and unlike them **nullable — null means unknown, never zero**. Every source Hearth already reads gives all three (Open Food Facts and USDA return them in the payload the adapter is already fetching; a US nutrition label is legally required to print them), so they cost no extra call.
   - **Optional targets, and not members of `MacroKind`.** *Amended v1.1 — the original text said "never a target", which stopped being true at schema v22.* `macro_targets` carries a nullable `fiber_g`, `sodium_mg` and `cholesterol_mg`, and the day and week screens show progress against them. They stay out of `MacroKind`, which drives the four macros' own progress, because these three do not behave like those four: **fiber is a floor to reach, sodium and cholesterol are ceilings to stay under**, and a screen treating all three alike would be wrong about two of them. Calories stay the primary focus and the four macros stay secondary; these sit below both.
+  - **The heading says what the numbers are; the span is its own line
+    (review N15).** They are daily figures, and "Weekly targets" described
+    them by the period they apply to — so a form full of daily numbers was
+    headed with the wrong word. "Daily targets", then "Applies to December
+    7 – 13" beneath it. The day's own route to them reads as a verb
+    ("Change this week's targets"), because it is a button and a screen
+    reader reaches the first word first.
+  - **A reference figure says it is a reference (review N15).** A bar
+    measured against a Daily Value and one measured against a number the
+    household chose look identical on screen, and they mean different
+    things: one is a goal somebody set, the other is a standard standing in
+    until they do. The bar names the difference in words — never by colour
+    or position — and only where there is a comparison to qualify.
+    `MinorProgress.isAuthoredTarget` carries the answer from
+    `MacroTargets.hasOwnTarget` to the widget, which has the resolved
+    target and no longer knows where it came from.
   - **A blank target means the Daily Value, not "no target".** 28 g fiber, 2,300 mg sodium, 300 mg cholesterol — the FDA's figures for a 2,000-calorie diet, in the code as `MinorNutrient.dailyValue`. They are a **default to measure against, never personalised advice**: "612 mg sodium" means nothing until it sits beside 2,300. A household that sets its own number overrides them; nothing here recommends a number to anybody. If these figures are ever changed, check current authoritative guidance rather than carrying an old reference value forward.
   - **Partial totals are reported as partial.** A recipe where five of eight ingredients know their fiber reports the fiber it can see and says how many it could not — §4's "incomplete data flags, never blocks", not a new rule. The alternative, null unless every ingredient knows, would render them blank essentially always.
   - **Unknown never renders as zero.** A food with no fiber data showing "0 g" is a wrong number where no number was the honest answer.
@@ -785,6 +834,25 @@ belongs to the Nutrition section.
 - **Backdating:** any day is editable (forgot to log yesterday, etc.); frozen snapshots keep past integrity intact.
 
 ### 5.7 Shopping List + Walmart Adapter
+- **A row says what you can weigh, and keeps what it knows (review N16).**
+  A 227-gram need printed itself "8.01 oz" and a 1,600-gram one "3.53 lb":
+  exact, and two decimal places of a figure nobody can weigh out, because
+  the hundredths came from the conversion rather than from anything a
+  recipe asked for. The row rounds to the nearest tenth and the list keeps
+  the exact number — the arithmetic underneath is untouched, and only the
+  display changes. A package's *printed* weight is the other case and keeps
+  its precision: a 14.5-ounce can is not a 15-ounce can, whatever the
+  arithmetic says. Purchase counts round **up**, and only for a genuinely
+  known package.
+- **A row's context is lines, not a chain.** "Added by hand", "recipes call
+  for 2 cans" and "have 1 lb" are three unrelated statements, and joining
+  them with dots or commas wears one sentence over three facts. Each gets
+  its own line; a screen reader hears them as one sequence, which is the
+  one place a chain is the right shape.
+- **Rebuilding from the plan says what it will do first.** The counts, not
+  just the rule: "replaces what the plan put here" reads very differently
+  against two lines and against twenty. Hand-added and ticked rows survive
+  a rebuild, which the sheet has always said and can now quantify.
 - **The list is filled by adding to it. Building it from the plan is one way
   in, not what the list is.** *Amended v1.2 — the original built a list from a
   date range and treated everything else as a correction of what came out.*
@@ -999,6 +1067,26 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
 - *Reference direction:* warm brown/cream recipe-app aesthetics (cream grounds, cocoa text, terracotta accent, serif titles).
 
 ### 6.2 Navigation & screens
+- **First use is a dismissible card, never a questionnaire (review N19).**
+  A new library has little to search or repeat, so the day carries a card
+  with four suggestions: log something, save a food you eat often, and —
+  marked optional on their faces — set targets and connect the household.
+  §12 keeps targets and the food profile optional and nothing here turns
+  either into a step: the app logs a meal with none of it done. No tick
+  boxes, because four unchecked boxes read as four debts, and **no starter
+  content** — a library seeded with foods nobody eats is worse than an
+  empty one, since every search has to get past it for ever. The card is
+  also where the sharing model is said once, plainly: the library is shared
+  with the household, the diary is not.
+  - **It goes at the end of the day, below the meals.** Above the summary
+    it displaced the Log food action; below the summary it displaced the
+    "Meals" heading. Both break what this section promises the day shows
+    without scrolling, and a card about how to log a meal must not be in
+    the way of logging one.
+  - The dismissal is device-local, like the theme. The second phone has its
+    own first use, and a card the other person dismissed is not one you
+    have read. It is a dismissal and not a "completed onboarding" flag,
+    because a step skipped is not a step owed.
 - **Home screen** at the root: the way into the house. It lists the sections of §5.0 — name,
   icon, and the sentence saying what is inside — over a masthead carrying the app's name and
   the way to Settings, which belong to the app rather than to any one section.
@@ -1117,6 +1205,19 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
   - Cache locally: recipes, personal/household food library, current week's plan.
   - Writes queue locally and sync on reconnect.
   - Conflict handling: **whole-record last-write-wins** (sufficient for a two-person household). Because logs are snapshotted, a partner editing a recipe while you've logged it offline never affects your log on reconnect.
+- **Sync trouble is shown where the work happened, and only when it is
+  trouble (review N17).** Detail and recovery live in Settings, which is
+  the right home for them and the wrong place to find out. The day and the
+  shopping list carry a notice; a healthy device shows none, because a
+  banner on every screen is furniture people learn to look past and the
+  unhealthy state gets looked past with it. Two states: **queued** is quiet
+  and offers no action, because there is nothing to do and a button would
+  make a normal state look like a fault; **stopped** — refused enough times
+  that nothing is asking any more, or a pull that failed — is persistent,
+  names the consequence ("the other phone has not got them") and routes to
+  the existing recovery screen. The two devices must never appear to be
+  sharing a list while one is holding writes nobody will send. **The notice
+  is a notice and not a gate:** offline logging is never blocked by it.
 - **A deletion has to be able to travel, and there are two ways it does.**
   Most records carry a soft-delete flag: the row stays, the flag turns, and
   the ordinary changed-since pull carries it across (§7.2). Three small

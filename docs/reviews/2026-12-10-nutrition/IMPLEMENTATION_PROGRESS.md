@@ -658,6 +658,195 @@ soft-deleted food, which is how Hearth deletes.
   done. The column this phase added is for pins, and widening either of
   those is its own additive change rather than a rider on this one.
 
-## Phase H — the rest (N14–N19) · not started
+## Phase H — the rest (N14–N19) · done
+
+Two commits. Three of the six findings turned out to be half-built already,
+which changed what the work was rather than how much of it there was: the
+useful half of this phase was finding which half was missing.
+
+### N14 — the receipt leads with the answer
+
+The repair screen was already grouped by impact — recipes with gaps, foods
+that cannot be logged, foods that never stated the three optional
+nutrients — so N14's grouping ask needed nothing. The receipt was the real
+finding. It opened with "Nutrition details", the title, "Per serving", a
+yield paragraph, a scaling paragraph, a multiplier paragraph and an
+approximate-package note, and *then* the number.
+
+It now opens with the basis and the yield as two labelled facts, says what
+is missing as a count, and offers the route to the fix from there. The
+count is `missingCount`, derived from the two counts either side of it so
+it cannot drift. The vocabulary is behind "How this was worked out", which
+is one tap and still exact.
+
+The action is absent in the editor, because the ingredient list it would
+open is already behind the screen. It is also absent when nothing is
+missing: an action that cannot help is noise on a summary.
+
+### N15 — what the numbers are, and whose they are
+
+"Weekly targets" described daily figures. The heading says "Daily targets"
+and "Applies to December 7 – 13" is its own line.
+
+**A reference target now says it is one.** `MacroTargets.hasOwnTarget` has
+answered this since the optional nutrients were added, and nothing read
+it — a 28 g fiber bar looked identical whether Brendan chose 28 or the FDA
+did. `MinorProgress.isAuthoredTarget` carries the answer to the widget,
+which has the resolved target and no longer knows where it came from.
+
+N15's other two asks were already true: blank optional fields say they mean
+the Daily Values, name the three figures, and distinguish the floor from
+the two budgets; and the Day summary already has a visible targets action.
+Phase E's N07 work had covered the first and the day card the second.
+
+### N16 — the figure you can weigh
+
+`PackDisplay` already led with the purchase count where a package was
+known, from the first packet. The gap was everything else.
+
+A 227-gram need printed itself **8.01 oz** and a 1,600-gram one **3.53
+lb** — exact, and two decimal places of a figure nobody can weigh out.
+`QuantityFormat.forShelf` takes the conversion noise off, rounding to the
+nearest tenth rather than up, because a tenth of a pound is 45 grams and
+overstating a need is as wrong at the counter as understating it.
+`formatAsAuthored` is untouched: a 14.5-ounce can is not a 15-ounce can,
+and that precision is the shop's own word.
+
+**Writing it turned up two bugs of mine**, both caught by the tests rather
+than by reading: a hundredth of an ounce rounded to a bare zero, reporting
+the opposite of the truth, and a rounded thousand grouped its digits while
+an exact one did not — two spellings of the same shelf.
+
+The row's context was a ` · ` chain. A comma chain in its place would read
+no better, which is what the brief says: "added by hand, recipes call for 2
+cans, have 1 lb" is three unrelated statements wearing one sentence. Each
+has a line now, and a screen reader still hears one sequence, which is the
+one place a chain is the right shape.
+
+"Build from the plan" previews what it will replace and what it will keep,
+with counts. It has always said *which* half survives; it could not say how
+much of each there was, and "replaces what the plan put here" reads very
+differently against two lines and against twenty. And a weight with no
+known package offers to record one, from the sheet that answers "how much
+do I buy" — which is where you find out it was missing.
+
+### N17 — the trouble, where the work happened
+
+`SyncStatus.hasProblem` existed and no screen outside Settings read it.
+`SyncTroubleNotice` now sits above the day and above the shopping list, and
+says nothing at all when everything is fine: a healthy-state banner on
+every screen is furniture people learn to look past, which is how the
+unhealthy state gets looked past with it.
+
+Two states, because they ask for two different things. **Queued** is quiet
+and offers no button — there is nothing to do, and a button would make a
+normal state look like a fault. **Stopped** is persistent, names the
+consequence ("the other phone has not got them") and routes to the existing
+recovery screen. Nothing will resolve that on its own, which is exactly why
+going quiet about it is the wrong answer.
+
+The notice is a notice and not a gate: §7.1 is explicit that offline
+logging is never blocked, and a test holds it.
+
+### N18 — controls that say what they are
+
+Four icon-only actions in a row. A tooltip is not a label: it wants a hover
+nobody does in a kitchen, or a long press on the control you were trying
+not to press. Finish and Ingredients carry their words; Start over and the
+view toggle moved into a menu whose entries carry theirs. Everything but
+Finish folds in at twice the text or under 400 points, because a clipped
+action is worse than a menu entry that is spelled out.
+
+The batch yield is in the app bar under the recipe's name. **I put it in
+the body first and it cost 89 pixels**, overflowing the step card on a
+320-point phone; my second attempt put it in the progress line and knocked
+"Step 1 of 3" off the centre a test was holding. The bar was the answer: a
+cook-along cooks the whole batch, the yield is the number every later
+decision divides by, and the bar is what names the recipe being cooked.
+
+Finishing offers a portion rather than assuming one. Nothing here has ever
+marked a planned portion eaten, so what was missing was the offer — the pot
+is in front of you and this is the moment you know what you took out of it.
+Which meal is asked rather than guessed, through the chooser a usual order
+already goes through: a pot finished at four could be tonight's dinner or
+tomorrow's lunch, and the clock cannot tell which. Declining is one tap, a
+swipe away counts as declining, and the sheet it opens is the ordinary log
+sheet, so N12's weighed batch comes with it.
+
+### N19 — a way in, not a questionnaire
+
+A dismissible card on the day: log something, save a food you eat often,
+and two steps that say "Optional" on their faces. No tick boxes — four
+unchecked boxes would read as four debts — and no starter content, because
+a library seeded with foods nobody eats is worse than an empty one: every
+search has to get past it for ever.
+
+It also says the thing nothing else on that screen says: the library is
+shared with the household and the diary is not. That distinction decides
+what a partner sees, and finding it out by accident is how somebody logs a
+week of meals believing the other person can read them.
+
+**It sits at the end of the day, below the meals, and that took three
+attempts.** Above the header it pushed Log food off a 320-point phone at
+ordinary text. Below the summary it pushed the "Meals" heading off instead.
+Both break N09's own promise about what this screen shows without
+scrolling, and both were caught by the full suite rather than by looking —
+55 failures the first time, almost every plan test, because a card about
+how to use the screen was in the way of using it. Its first step reads "any
+meal above", which at the end is literally true.
+
+The dismissal is device-local, like every other preference in that store.
+The second phone to be set up has its own first use, and a card the other
+person dismissed is not the same thing as one you have read. It is a
+dismissal rather than a "completed onboarding" flag because nothing in it
+has to be done, and a step skipped is not a step owed.
+
+### Tests
+
+`shelf_figure_test` (8), `shelf_clarity_test` (7),
+`sync_trouble_where_it_happens_test` (7), `getting_started_test` (7), six
+new tests in `recipe_nutrition_receipt_test`, six in `cook_along_test`, two
+in `minor_nutrient_bars_test` and one in `repair_queue_screen_test`.
+
+**One existing test was passing for the wrong reason**, and taking the dot
+out of the progress line exposed it. "Is centred over the step" pumped the
+focused view, where a full-width `Text` with `TextAlign.left` reports its
+*box* centre as the screen centre whatever the glyphs do. The `Wrap` that
+replaced it shrink-wraps, and the artefact went with it. There are two
+tests there now: the all-steps header is centred, and the step card's is
+left-aligned, which is what `_Progress` has always documented.
+
+Three test-mechanics facts worth keeping: an open popup menu's barrier
+covers the app bar, so a test that opens the menu and then taps a bar
+button dismisses the menu instead of acting; a popup dismisses over several
+frames, so one `pump` leaves it over whatever comes next; and
+`find.byType(PopupMenuItem<Object?>)` cannot name
+`PopupMenuItem<_CookAction>`, so an entry with a private value type has to
+be found by predicate.
+
+### The dot sweep
+
+Phase F left 109 ` · ` sites. This phase closed eight more where it was
+already editing: the fiber coverage qualifier, the serving basis, the
+contribution basis, the repair screen's brand, the targets action's two
+labels, the shopping row's context chain and cook-along's progress line.
+
+### Remaining limitations
+
+- **The ` · ` sweep is still not finished.** Fewer sites, same standing
+  limitation, and it is not a defect in any one screen — it is a change to
+  every screen, which wants its own pass rather than a rider on six
+  findings.
+- **N16's Walmart explanation is untouched.** "Explain why a line remains
+  outside Walmart handoff without repeating a long paragraph on every row"
+  is about the export review, not the list, and the export sheet's wording
+  was not read in this phase.
+- **N14's "Improve future logs" split was already correct** and is
+  unverified by a new test — the existing contributor tests cover it, and I
+  did not add one for a thing I did not change.
+- **The getting-started card hides itself above three foods.** A judgement:
+  one food saved is not the same as having found your way around, and a
+  household six months in should never see it. Four is arbitrary and the
+  dismissal is the real control.
 
 ## Phase I — fit, acceptance and ship · not started
