@@ -857,6 +857,58 @@ class PlanRepository {
     });
   }
 
+  /// Writes [template] exactly as given — a rename, or a restore after a
+  /// delete (review N06).
+  ///
+  /// Separate from [saveWeekAsTemplate], which reads a week and mints a new
+  /// id. This one keeps the id, so an undone delete is the same saved week
+  /// coming back rather than a copy of it, and a rename does not orphan the
+  /// original.
+  Future<WeekTemplate> putTemplate(WeekTemplate template) async {
+    final DateTime now = _now();
+    final WeekTemplate written = WeekTemplate(
+      id: template.id,
+      name: template.name.trim(),
+      entries: template.entries,
+      updatedAt: now,
+    );
+
+    await _db.transaction(() async {
+      await _db
+          .into(_db.planTemplates)
+          .insertOnConflictUpdate(
+            PlanTemplateRow(
+              id: written.id,
+              userId: _userId,
+              name: written.name,
+              entries: written.encodeEntries(),
+              updatedAt: now,
+            ),
+          );
+      await _queue.enqueue(
+        entityTable: templatesTable,
+        entityId: written.id,
+        operation: WriteOperation.upsert,
+        payload: <String, Object?>{
+          'id': written.id,
+          'user_id': _userId,
+          'name': written.name,
+          'entries': <Map<String, Object?>>[
+            for (final TemplateEntry entry in written.entries) entry.toJson(),
+          ],
+          // A row that was deleted and is being written again — an undo,
+          // a restore, the same name re-added — has to come back rather
+          // than stay a tombstone (spec §7.1).
+          'is_deleted': false,
+          'updated_at': now.toUtc().toIso8601String(),
+        },
+        queuedAt: now,
+      );
+    });
+
+    return written;
+  }
+
   Future<void> deleteTemplate(String id) {
     final DateTime now = _now();
     return _db.transaction(() async {
