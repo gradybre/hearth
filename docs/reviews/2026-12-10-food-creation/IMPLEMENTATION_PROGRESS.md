@@ -15,7 +15,7 @@ all three additive data contracts land in Phase 2.
 | 2b | Serving-first editor, create-from-log | **Done** |
 | 3 | Homemade creation and matching | **Done** |
 | 4 | Restaurant tasks | **Done** |
-| 5 | Fit, acceptance, full suite | Not started |
+| 5 | Fit, acceptance, full suite | **Done** — bar the simulator walk |
 
 ---
 
@@ -556,3 +556,118 @@ The restaurant save action used to be two wordings — the editor's
 `LoggingIntent.action` for a fresh build and a variation-specific string
 that ignored whether the meal was in the past. One wording now, so a future
 restaurant meal is *added to* dinner and a past one is *logged*.
+
+
+---
+
+## Phase 5 — Fit, acceptance and ship · done but for one sign-in
+
+The phase that looks at the thing rather than at the tests for it, and the
+looking paid: four findings, two of them defects in what somebody would
+actually use, one of those mine. The fifth thing it found is that the
+simulator walk needs a credential I do not have.
+
+### The render gallery had gone stale, in 23 scenes
+
+The gallery is opt-in (`HEARTH_RENDER=1`) and tagged out of CI, so nothing
+had drawn these screens since the redesign started. Twenty-three scenes
+across five files were walking paths that no longer exist, and each failure
+named a real move the redesign made:
+
+- **Seven** scrolled the food editor looking for "Package & nutrition",
+  which S06 moved onto the "Serving & package" screen a tap away. They now
+  go through `openServingAndPackage`, and the library path goes through S23's
+  detail screen, which is where tapping a food lands now.
+- **Five** looked for the Walmart link field in the open, which S06 folded
+  behind "Shopping & matching preferences". Scrolling to a widget collapsed
+  to no height scrolls nowhere, which reads as a field that is simply absent.
+- **Five** drove the variation flow through the recipe editor's `variation-save`,
+  which is `save-order` on the order review now. Two of those then failed at
+  three times the text for a different reason: the name field is *below* the
+  fold on a 320pt phone, and the helper could only scroll one way.
+- **Two** tapped an ingredient line that S14 had moved below the fold.
+- **Four** pressed "Eat out", which is "Build what you ordered", and the
+  builder, which is a second route off the item stage rather than the only
+  thing a chain's menu can do.
+
+The four `eat-out-*` scenes keep their names deliberately: they are the
+review's baseline PNGs' opposite numbers, and the pair is only worth holding
+up side by side if they are still called the same thing.
+
+### A screen title could be the whole screen (new, §6.3 amended)
+
+Found because one gallery scene tripped its own smoke check — a screen that
+had built three words. On a 320pt phone at three times the text, the 45pt
+serif a screen names itself in is 135 points a line: "Where did you eat?" ran
+to four of them, and the viewport held a title and nothing else. No list, no
+search field, nothing to act on.
+
+`ScreenTitle` caps that one face at 1.6×. Nine screen *names* went through
+it; the rest did not, and the distinction is the point:
+
+- **`log_sheet` and `shopping_screen`** already stepped down to a section
+  header on a narrow or scaled screen. They keep their own answer.
+- **The week strip's day number** is two characters and cannot wall anybody
+  off, and **`plan_date_header`** is measuring candidate styles rather than
+  drawing one.
+- **The order review's "250 calories"** is *data*. §6.3's argument is that
+  the layout gives way around a growing number, never the number — so the one
+  screen-title-sized figure in the app is left uncapped.
+
+Brendan's call, taken on the evidence: cap the display face, and write the
+exception into §6.3 rather than let the code quietly contradict the spec.
+
+### A variation stopped saying it would keep the photo
+
+The old path through the recipe editor said so in its artwork section. The
+order review has no artwork section — a chain's bowl is not photographed in
+the app — and the sentence went with it, so the variation came back carrying
+a picture nobody had been told about. The line is back, and it is looked up
+rather than assumed: a variation of an order nobody has photographed promises
+nothing.
+
+### Rendered
+
+43 PNGs in `implemented/`, covering 16 of the 36 screens — every one the
+redesign changed that is worth holding against its mockup, each at ordinary
+text, in the dark theme where the screen has colour to get wrong, and on a
+320pt phone at three times the text. The gallery writes every scene it has;
+what is committed is the redesign's own screens, because the rest are
+pictures of code this branch did not touch.
+
+New this phase: S03 (three ways into a food from inside a meal), S08 (Save
+saying what it is waiting for — F01, and the clearest picture in the set),
+S14 (essentials lead, the rest folds), S23 (portion-first detail) and S29 (a
+menu item logged as itself, no recipe — F15).
+
+### The simulator walk is waiting on one sign-in
+
+The app builds and launches on the iPhone 17 simulator, and stops at its own
+sign-in screen: a fresh install clears the session, and `config/local.json`
+points at the hosted **dev** project rather than at the local stack, so there
+is no credential in the repo that would open it. Entering Brendan's own
+password is not something I do, so the §9 walk — create a food from a
+backdated lunch, log nuggets with no recipe, build a chain-only bowl, watch a
+rejected save name its correction — is one sign-in away rather than done.
+
+What stands in for it meanwhile: those four journeys each have widget tests
+that drive the real screens end to end, and 43 rendered PNGs of what they
+look like. Neither is the same as holding the phone.
+
+### Not done, and it is not something I can do
+
+The §9 acceptance matrix's manual half: a physical camera, a real label under
+real lighting, VoiceOver spoken aloud on a device, and how any of it feels in
+a kitchen with one hand. Those are Brendan's.
+
+### One flake, named rather than shrugged at
+
+Two full-suite runs each ended with a single failure in `test/tool`, a
+different file each time, and both passed when run alone. The cause is not
+the tests: those two spawn `dart run tool/…`, and the subprocess's
+native-assets build hook races the parent suite for
+`.dart_tool/lib/libsqlite3.dylib` — one process reads the dylib while the
+other is still writing it, and dart reports a "truncated or malformed object".
+It has nothing to do with this branch and will bite any full run; it belongs
+to its own change, with the evidence written down here so the next person to
+see it does not start by suspecting their own code.
