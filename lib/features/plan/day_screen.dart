@@ -145,6 +145,7 @@ class DayScreen extends ConsumerWidget {
                   date: date,
                   recipes: recipes,
                   foods: foods,
+                  isLastSlot: slot == MealSlot.values.last,
                 ),
                 const SizedBox(height: HearthSpacing.lg),
               ],
@@ -1104,6 +1105,7 @@ class _SlotSection extends ConsumerWidget {
     required this.date,
     required this.recipes,
     required this.foods,
+    required this.isLastSlot,
   });
 
   final MealSlot slot;
@@ -1111,6 +1113,11 @@ class _SlotSection extends ConsumerWidget {
   final DateTime date;
   final Map<String, Recipe> recipes;
   final Map<String, Food> foods;
+
+  /// The last section draws no closing rule: there is nothing under it to be
+  /// separated from, and a line across the foot of the day reads as a cut-off
+  /// list rather than as a boundary.
+  final bool isLastSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1178,13 +1185,37 @@ class _SlotSection extends ConsumerWidget {
               style: context.text.metadata.copyWith(color: colors.textMuted),
             ),
         ],
-        for (final ResolvedEntry entry in entries)
+        for (final (int index, ResolvedEntry entry) in entries.indexed)
           _EntryRow(
             entry: entry,
             date: date,
             recipe: recipes[entry.entry.refId],
             food: foods[entry.entry.refId],
+            // The rules between the rows belong to the meal. The one after
+            // its last row would sit exactly where the section's own
+            // boundary goes, and two hairlines a few points apart read as a
+            // mistake rather than as emphasis — so the last row gives its
+            // border up and the section draws the boundary (review N23).
+            isLastInSection: index == entries.length - 1,
           ),
+        if (!isLastSlot) ...<Widget>[
+          // An empty meal has no row to leave the gap its rows leave.
+          if (entries.isEmpty) const SizedBox(height: HearthSpacing.sm),
+          // One boundary between every pair of meals, whether or not either
+          // has anything in it. The day used to draw no section rule at all:
+          // what read as one was each entry row's own bottom border, so a
+          // meal with food in it ended in a line and an empty meal ended in
+          // nothing, and empty Breakfast ran straight into Lunch (N23).
+          //
+          // The same token, thickness and full width as those row borders,
+          // because it is the same line — it has simply stopped depending on
+          // whether anybody ate.
+          Container(
+            key: ValueKey<String>('meal-section-rule-${slot.name}'),
+            height: 1,
+            color: colors.outline,
+          ),
+        ],
       ],
     );
   }
@@ -1201,12 +1232,17 @@ class _EntryRow extends ConsumerWidget {
     required this.date,
     required this.recipe,
     required this.food,
+    this.isLastInSection = false,
   });
 
   final ResolvedEntry entry;
   final DateTime date;
   final Recipe? recipe;
   final Food? food;
+
+  /// Whether the meal's own boundary follows this row, in which case the row
+  /// draws no border of its own (review N23).
+  final bool isLastInSection;
 
   bool get _sourceAvailable => switch (entry.entry.refType) {
     PlanRefType.recipe => recipe != null && !recipe!.isDeleted,
@@ -1600,7 +1636,9 @@ class _EntryRow extends ConsumerWidget {
           color: colors.background,
           child: Container(
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.outline)),
+              border: isLastInSection
+                  ? null
+                  : Border(bottom: BorderSide(color: colors.outline)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
