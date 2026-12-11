@@ -178,19 +178,28 @@ class _Opening extends ConsumerWidget {
                   icon: Icons.person_outline,
                   text:
                       'Your food profile is empty. Fill it in and Hearth '
-                      'will keep to your allergies and dislikes without being '
-                      'asked.',
+                      'will be told your allergies and dislikes without you '
+                      'saying them again.',
                 )
               else ...<Widget>[
+                // Told, not guaranteed. The restrictions go into the
+                // generator's prompt and nothing afterwards checks the
+                // recipe that comes back, so "never uses peanuts" was a
+                // promise this pipeline cannot keep (review N08). Still
+                // shown, because the half that was right is that nobody
+                // should have to wonder whether the allergy was
+                // remembered.
                 if (profile.allergies.isNotEmpty)
                   _Note(
                     icon: Icons.block,
-                    text: 'Never uses ${profile.allergies.join(', ')}.',
+                    text:
+                        'Told to avoid ${profile.allergies.join(', ')}. '
+                        'Check the ingredients.',
                   ),
                 if (profile.dislikes.isNotEmpty)
                   _Note(
                     icon: Icons.thumb_down_outlined,
-                    text: 'Avoids ${profile.dislikes.join(', ')}.',
+                    text: 'Told to avoid ${profile.dislikes.join(', ')}.',
                   ),
               ],
             ],

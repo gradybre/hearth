@@ -197,21 +197,33 @@ class _FoodProfileScreenState extends ConsumerState<FoodProfileScreen> {
               style: context.text.body.copyWith(color: colors.textSecondary),
             ),
             const SizedBox(height: HearthSpacing.xl),
-            // Allergies lead, and are described as absolute, because that is
-            // how they are treated (§5.4). Burying them among preferences
-            // would misrepresent what the generator does with them.
+            // Allergies lead, and are asked for as the hardest constraint,
+            // because that is how the generator is told to treat them
+            // (§5.4). Burying them among preferences would misrepresent
+            // what they are for.
+            //
+            // What the help text no longer says is "never used, whatever a
+            // recipe is asked for". The allergy goes into the prompt as a
+            // hard constraint and nothing afterwards checks the result —
+            // the model is instructed, not constrained (review N08). A
+            // reasonable mechanism and a dangerous sentence: somebody with
+            // a real allergy had been told the output was safe unread,
+            // which is the opposite of what §5.3's review-before-save is
+            // for.
             _ListField(
               controller: _allergies,
               label: 'Allergies',
               hint: 'peanuts, shellfish',
-              help: 'Never used, whatever a recipe is asked for.',
+              help:
+                  'Hearth is told to treat these as absolute when it writes '
+                  'a recipe. Check the ingredients before you cook.',
             ),
             const SizedBox(height: HearthSpacing.lg),
             _ListField(
               controller: _dislikes,
               label: 'Dislikes',
               hint: 'mushrooms, blue cheese',
-              help: 'Avoided, unless you ask for them anyway.',
+              help: 'Hearth is told to avoid these unless you ask anyway.',
             ),
             const SizedBox(height: HearthSpacing.lg),
             _ListField(

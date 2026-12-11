@@ -377,6 +377,17 @@ belongs to the Nutrition section.
 - Runs through the same Edge Function → Claude API path as import.
 - **Save-to-library hand-off:** once aligned, the generated recipe drops into the recipe system exactly like any other recipe — so it immediately flows into cook-along, scaling, the planner, and shopping with no special-casing. Same mandatory review-before-save step as import.
 - **Context-aware:** the generator reads the user's **food profile** (dietary preferences, dislikes, allergies, default macro targets) so it tailors recipes without the user re-stating constraints every time.
+  - **The profile is an instruction to the model, not a filter on its output.** *(Stated
+    December 2026, review N08.)* Allergies go into the prompt as a hard constraint and
+    nothing downstream checks the recipe that comes back. That is a reasonable mechanism
+    — and it is why no screen may say "never used" or "never uses". The app says what it
+    does: Hearth is **told** to treat an allergy as absolute, and the ingredients are
+    still worth reading before anybody cooks. Review-before-save (§5.3) exists because
+    generated content is not trusted; a sentence promising the output is safe unread
+    contradicts the one rule that makes generation safe to ship. If a deterministic
+    ingredient check is ever built, this wording is what changes with it.
+  - The saved restrictions stay **visible while a recipe is being written**, so nobody
+    has to wonder whether the allergy was remembered.
 - **Verified nutrition:** generated recipes are **not** trusted on AI-estimated macros. At save time their ingredients are run through the real OFF → USDA lookup (same chain as import); the model's own numbers are only a fallback for ingredients that can't be matched, and are labeled as estimates.
 - **Privacy:** the generation chat is **private to each user**, not a shared household surface. The resulting recipe becomes part of the shared household library once saved, like any other recipe.
 - Generated recipes are tagged `source = AI-generated` for provenance.
