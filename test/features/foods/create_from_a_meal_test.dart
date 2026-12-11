@@ -82,7 +82,7 @@ void main() {
     // the food somewhere in it, and not a library screen to go and find it
     // on. The sheet names the food, the meal and the day it is about.
     expect(find.text('Greek yogurt'), findsWidgets);
-    expect(find.text('Breakfast · Today'), findsOneWidget);
+    expect(find.text('Breakfast today'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Log it'), findsOneWidget);
     // Written, and only the food so far: no meal until the portion is
     // confirmed (CLAUDE.md rule 4).

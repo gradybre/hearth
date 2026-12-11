@@ -393,7 +393,11 @@ class _DayPickerSheetState extends ConsumerState<_DayPickerSheet> {
     // the wrong one is the same defect as F05 with more consequences.
     final String dated = '${weekdayName(day)} ${shortDate(day)}';
     final String? near = relativeDay(day);
-    return near == null ? dated : '$dated · ${near.toLowerCase()}';
+    // The relative word in parentheses rather than after a centred dot
+    // (review N10). It is a gloss on the date beside it — "Friday 12/12
+    // (tomorrow)" — and parentheses say subordinate in a way a dot, which
+    // reads as "and also", does not.
+    return near == null ? dated : '$dated (${near.toLowerCase()})';
   }
 }
 

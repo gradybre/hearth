@@ -557,7 +557,7 @@ void main() {
         updates.add(<Recipe>[original, variation]);
         await pumpFrames(tester, frames: 16);
         expect(
-          find.text('Dinner · ${weekdayName(date)} ${shortDate(date)}'),
+          find.text('Dinner on ${weekdayName(date)} ${shortDate(date)}'),
           findsOneWidget,
         );
         expect(find.textContaining('Your portion · 660 kcal'), findsOneWidget);

@@ -334,6 +334,25 @@ class PlanDateHeader extends StatelessWidget {
     if (available <= 0 || !available.isFinite) return null;
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextDirection direction = Directionality.of(context);
+    // Measure the style the `Text` will actually paint with, not the bare
+    // token (review N10).
+    //
+    // This is where "Week pl…" came from. `_serifHeader` sets a family, a
+    // size and its variations, and no `letterSpacing`; the painted Text
+    // resolves that token *merged with the ambient DefaultTextStyle*,
+    // which contributes 0.25. Nine characters of "Week plan" is 2.25
+    // points of tracking the measurement never counted, so it measured
+    // 221 against a 222-point slot, chose the 45pt role, and handed the
+    // Text something 223.2 wide. The ellipsis then did its job silently:
+    // `maxLines: 1` with `softWrap: false` paints no overflow stripe and
+    // throws nothing, so the only evidence was the missing "an".
+    //
+    // Any hand-measurement that compares a bare token against a painted
+    // Text is wrong by whatever the ambient style contributes. There is
+    // one of those in this file; the test beside it covers two phone
+    // widths and four text scales rather than the one that happened to
+    // be looked at.
+    final TextStyle ambient = DefaultTextStyle.of(context).style;
     for (final TextStyle style in <TextStyle>[
       context.text.screenTitle,
       context.text.screenSection,
@@ -341,12 +360,14 @@ class PlanDateHeader extends StatelessWidget {
       bool fits = true;
       for (final String word in candidates) {
         final TextPainter painter = TextPainter(
-          text: TextSpan(text: word, style: style),
+          text: TextSpan(text: word, style: ambient.merge(style)),
           textDirection: direction,
           textScaler: scaler,
           maxLines: 1,
         )..layout();
-        final double width = painter.width;
+        // Ceil, because the slot is a whole number of points and a
+        // fractional overhang still clips.
+        final double width = painter.width.ceilToDouble();
         painter.dispose();
         if (width > available) {
           fits = false;

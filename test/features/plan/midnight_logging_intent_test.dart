@@ -72,7 +72,7 @@ void main() {
     await open(tester, clock: () => clock);
     await tester.tap(find.text('Steakburger'));
     await pumpFrames(tester);
-    expect(find.text('Dinner · Tomorrow'), findsOneWidget);
+    expect(find.text('Dinner tomorrow'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Add to plan'), findsOneWidget);
     clock = afterMidnight;
     // Deliberately no pump/rebuild between changing the clock and tapping
@@ -148,12 +148,12 @@ void main() {
       await open(tester, clock: () => clock);
       await tester.tap(find.text('Steakburger'));
       await pumpFrames(tester);
-      expect(find.text('Dinner · Tomorrow'), findsOneWidget);
+      expect(find.text('Dinner tomorrow'), findsOneWidget);
       clock = afterMidnight;
       await tester.tap(find.byTooltip('Larger portion'));
       await pumpFrames(tester);
-      expect(find.text('Dinner · Today'), findsOneWidget);
-      expect(find.text('Dinner · Tomorrow'), findsNothing);
+      expect(find.text('Dinner today'), findsOneWidget);
+      expect(find.text('Dinner tomorrow'), findsNothing);
       expect(find.widgetWithText(FilledButton, 'Add to plan'), findsOneWidget);
       await tester.tap(find.text('Add to plan'));
       await pumpFrames(tester, frames: 16);

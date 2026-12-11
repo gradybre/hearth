@@ -1737,7 +1737,7 @@ class _EntryRow extends ConsumerWidget {
                         button: true,
                         label:
                             'Open ${_sourceKind.toLowerCase()} $_label. '
-                            '$_detail. $calories.',
+                            '$_detail. $calories.$_spokenWarning',
                         hint: 'Shows current library details',
                         onTap: () => _openSource(context),
                         onLongPress: () => _showOptions(context, ref),
@@ -1982,6 +1982,20 @@ class _EntryRow extends ConsumerWidget {
     return null;
   }
 
+  /// What this row is, as a sentence, for the row's spoken label.
+  ///
+  /// This was `'$_sourceKind · $status · $portion'` with a warning dotted
+  /// on the end — up to five parts joined by centred dots (review N10).
+  /// On screen the row never showed that: the portion, the calories and
+  /// [_warning] are separate lines. The chain only ever existed in the
+  /// semantics label, where a centred dot is read as nothing at all, so
+  /// a screen-reader user heard "Recipe planned 2 servings serving no
+  /// longer available" — a run-on, while a sighted reader got structure.
+  /// The same asymmetry N03 found between `≈` and "about".
+  ///
+  /// So: English. The warning is a sentence of its own, because on screen
+  /// it is a line of its own, and [_spokenWarning] is where the label
+  /// adds it.
   String get _detail {
     final MacroSnapshot? snapshot = entry.entry.isLogged
         ? entry.entry.macroSnapshot
@@ -1989,12 +2003,13 @@ class _EntryRow extends ConsumerWidget {
     final String portion = snapshot == null
         ? _portion(entry.entry.servings)
         : loggedPortionLabel(snapshot);
-    final String status = entry.entry.isLogged ? 'logged' : 'planned';
-    final String detail = '$_sourceKind · $status · $portion';
-    if (!_sourceAvailable) return '$detail · source no longer in your library';
-    if (entry.isUncostable) return '$detail · serving no longer available';
-    return detail;
+    final String status = entry.entry.isLogged ? 'Logged' : 'Planned';
+    return '$status ${_sourceKind.toLowerCase()}, $portion';
   }
+
+  /// [_warning] as its own sentence, or nothing. Empty rather than null so
+  /// a label can interpolate it without a conditional.
+  String get _spokenWarning => _warning == null ? '' : ' $_warning!.';
 
   static String _portion(double servings) {
     final String amount = servings == servings.roundToDouble()

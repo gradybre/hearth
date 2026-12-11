@@ -577,6 +577,18 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     _ => '${weekdayName(widget.date)} ${shortDate(widget.date)}',
   };
 
+  /// [_when] with whatever preposition makes it part of a sentence.
+  ///
+  /// "Breakfast · Today" was a centred-dot chain; "Breakfast today" is
+  /// English, says the same two things and needs no separator at all
+  /// (review N10). A dated day needs the "on" that "today" does not.
+  String _whenPhrase([int? delta]) => switch (delta ?? _daysFromToday) {
+    0 => 'today',
+    -1 => 'yesterday',
+    1 => 'tomorrow',
+    _ => 'on ${weekdayName(widget.date)} ${shortDate(widget.date)}',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -1399,8 +1411,11 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
               ? _log(foods: foods, recipes: recipes, typedIn: typedIn)
               : _plan(foods: foods, recipes: recipes, typedIn: typedIn),
     child: Text(
+      // Was "Log as eaten · Breakfast · Today" — three parts, two dots,
+      // on the button that commits the thing (review N10).
       _defaultsToPlan
-          ? 'Log as eaten · ${widget.slot.label} · ${_when()}'
+          ? 'Log as eaten for '
+                '${widget.slot.label.toLowerCase()} ${_whenPhrase()}'
           : 'Plan only',
     ),
   );
@@ -1499,7 +1514,7 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
           // noticing no louder. Never colour alone — the words say which day
           // it is regardless (spec §6.3).
           Text(
-            '${widget.slot.label} · ${_when(daysFromToday)}',
+            '${widget.slot.label} ${_whenPhrase(daysFromToday)}',
             style: context.text.metadata.copyWith(
               color: daysFromToday < 0 ? colors.accent : colors.textMuted,
             ),
@@ -1951,9 +1966,22 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
                 : context.text.screenTitle,
           ),
           const SizedBox(height: HearthSpacing.xs),
+          // "Today · Monday 8 December" loses the dot, and stays one line.
+          //
+          // The two-line version — relative day over its date — is better
+          // hierarchy and cost the layout: an extra line in this header
+          // pushed the food picker off a 320x568 phone, which is precisely
+          // what `log_sheet_action_visible_test` exists to catch. Logging
+          // speed beats tidiness when they compete.
+          //
+          // So one line, and an apposition rather than a chain: "Today" and
+          // the date are the same fact said twice, which is what a comma is
+          // for. The rule N10 is after is about chains of unlike facts —
+          // meal, status, portion, warning — not about a date restating
+          // itself.
           Text(
             _daysFromToday.abs() <= 1
-                ? '${_when()} · ${longDate(widget.date)}'
+                ? '${_when()}, ${longDate(widget.date)}'
                 : longDate(widget.date),
             style: context.text.body.copyWith(color: colors.textMuted),
           ),

@@ -436,7 +436,7 @@ void main() {
     await _tap(tester, find.byTooltip('Add to breakfast'));
     await _tap(tester, find.text('Oats'));
     expect(find.widgetWithText(FilledButton, 'Add to plan'), findsOneWidget);
-    expect(find.text('Log as eaten · Breakfast · Tomorrow'), findsOneWidget);
+    expect(find.text('Log as eaten for breakfast tomorrow'), findsOneWidget);
     await _tap(tester, find.text('Add to plan'));
     final MealPlanEntryRow row =
         (await db.select(db.mealPlanEntries).get()).single;
@@ -455,7 +455,7 @@ void main() {
     await _day(tester);
     await _tap(tester, find.byTooltip('Add to breakfast'));
     await _tap(tester, find.text('Oats'));
-    await _tap(tester, find.text('Log as eaten · Breakfast · Tomorrow'));
+    await _tap(tester, find.text('Log as eaten for breakfast tomorrow'));
     final MealPlanEntryRow row =
         (await db.select(db.mealPlanEntries).get()).single;
     expect(row.isLogged, isTrue);

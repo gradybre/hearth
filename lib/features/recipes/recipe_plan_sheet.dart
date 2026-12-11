@@ -122,7 +122,11 @@ class _RecipePlanSheetState extends State<_RecipePlanSheet> {
       _date,
       today: widget.clock().toLocal(),
     );
-    final String dateLabel = relative == null ? dated : '$relative · $dated';
+    // The same apposition the log sheet uses, for the same reason: "Today"
+    // and the date it resolves to are one fact said twice, and a comma is
+    // what English has for that. The centred dot made them look like two
+    // unrelated facts in a chain (review N10).
+    final String dateLabel = relative == null ? dated : '$relative, $dated';
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

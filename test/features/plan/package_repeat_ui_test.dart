@@ -270,7 +270,7 @@ void main() {
           );
           expect(find.widgetWithText(TextField, rawAmount), findsOneWidget);
         }
-        await tester.tap(find.textContaining('Log as eaten · Breakfast ·'));
+        await tester.tap(find.textContaining('Log as eaten for breakfast'));
         await pumpFrames(tester, frames: 16);
         final saved = (await db.select(db.mealPlanEntries).get())
             .map(PlanMapper.entryToDomain)

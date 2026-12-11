@@ -330,7 +330,7 @@ void main() {
 
       expect(find.text('Our usual dinner'), findsWidgets);
       expect(
-        find.text('Dinner · ${weekdayName(date)} ${shortDate(date)}'),
+        find.text('Dinner on ${weekdayName(date)} ${shortDate(date)}'),
         findsOneWidget,
       );
       expect(find.textContaining('Your portion · 750 kcal'), findsOneWidget);
@@ -389,7 +389,7 @@ void main() {
       await _tap(tester, find.byTooltip('Next day'));
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Lunch'));
       await _tap(tester, find.text('Review portion'));
-      expect(find.text('Lunch · Tomorrow'), findsOneWidget);
+      expect(find.text('Lunch tomorrow'), findsOneWidget);
       await _tap(tester, find.text('Add to plan'));
       final MealPlanEntryRow entry =
           (await db.select(db.mealPlanEntries).get()).single;
@@ -468,7 +468,7 @@ void main() {
           await _tap(tester, find.text('Cancel'));
         } else {
           await _tap(tester, find.text('Continue to review'));
-          expect(find.text('Lunch · Tomorrow'), findsOneWidget);
+          expect(find.text('Lunch tomorrow'), findsOneWidget);
           expect(
             find.textContaining('Your portion · 694 kcal'),
             findsOneWidget,

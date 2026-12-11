@@ -277,7 +277,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Log as eaten · Breakfast · Today'), findsOneWidget);
+    expect(find.text('Log as eaten for breakfast today'), findsOneWidget);
     expect(find.text('Update logged portion'), findsNothing);
   });
 }

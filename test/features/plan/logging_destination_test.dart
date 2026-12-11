@@ -70,7 +70,9 @@ void main() {
     await openSheetOn(tester, past);
 
     expect(
-      find.text('Breakfast · ${weekdayName(past)} ${shortDate(past)}'),
+      // English rather than a dot chain (review N10): a dated day takes
+      // the "on" that "today" does not.
+      find.text('Breakfast on ${weekdayName(past)} ${shortDate(past)}'),
       findsOneWidget,
       reason: 'the sheet never named the day it was logging to',
     );
@@ -81,7 +83,7 @@ void main() {
   ) async {
     await openSheetOn(tester, DateTime.now());
 
-    expect(find.text('Breakfast · Today'), findsOneWidget);
+    expect(find.text('Breakfast today'), findsOneWidget);
   });
 
   /// The colour of the destination line.
@@ -104,19 +106,19 @@ void main() {
     // day, leaving the case worth noticing no louder than the routine one.
     await openSheetOn(tester, addDays(dayKey(DateTime.now()), 1));
 
-    expect(lineColour(tester, 'Breakfast · Tomorrow'), palette.textMuted);
+    expect(lineColour(tester, 'Breakfast tomorrow'), palette.textMuted);
   });
 
   testWidgets('and today is not either', (WidgetTester tester) async {
     await openSheetOn(tester, dayKey(DateTime.now()));
 
-    expect(lineColour(tester, 'Breakfast · Today'), palette.textMuted);
+    expect(lineColour(tester, 'Breakfast today'), palette.textMuted);
   });
 
   testWidgets('but a day behind you is', (WidgetTester tester) async {
     await openSheetOn(tester, addDays(dayKey(DateTime.now()), -1));
 
-    expect(lineColour(tester, 'Breakfast · Yesterday'), palette.accent);
+    expect(lineColour(tester, 'Breakfast yesterday'), palette.accent);
   });
 
   testWidgets('yesterday is named rather than dated', (
@@ -124,7 +126,7 @@ void main() {
   ) async {
     await openSheetOn(tester, addDays(dayKey(DateTime.now()), -1));
 
-    expect(find.text('Breakfast · Yesterday'), findsOneWidget);
+    expect(find.text('Breakfast yesterday'), findsOneWidget);
   });
 }
 

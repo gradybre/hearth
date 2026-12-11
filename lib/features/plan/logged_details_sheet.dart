@@ -269,7 +269,10 @@ class LoggedDetailsSheet extends StatelessWidget {
     }
     final DateTime local = capturedAt.toLocal();
     final MaterialLocalizations labels = MaterialLocalizations.of(context);
-    return 'Recorded on ${labels.formatFullDate(local)} · '
+    // "at", not a centred dot (review N10). A date and the time within it
+    // are one moment, and English joins them with a preposition rather
+    // than a separator that reads as "and also".
+    return 'Recorded on ${labels.formatFullDate(local)} at '
         '${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
   }
 }

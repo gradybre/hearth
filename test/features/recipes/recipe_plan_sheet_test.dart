@@ -76,7 +76,7 @@ void main() {
 
     expect(find.text('My plan'), findsOneWidget);
     expect(find.text(recipe.title), findsOneWidget);
-    expect(find.text('Today · Wednesday 9/30/2026'), findsOneWidget);
+    expect(find.text('Today, Wednesday 9/30/2026'), findsOneWidget);
     expect(
       find.text(
         'The shared recipe makes 8 servings. Your portion below is just for you.',
@@ -228,7 +228,7 @@ void main() {
     await tester.tap(find.text('Tomorrow'));
     await tester.tap(find.text('Use date'));
     await tester.pumpAndSettle();
-    expect(find.text('Tomorrow · Thursday 10/1/2026'), findsOneWidget);
+    expect(find.text('Tomorrow, Thursday 10/1/2026'), findsOneWidget);
     await _add(tester);
     expect(result.selection!.date, DateTime(2026, 10, 1));
   });
@@ -249,7 +249,7 @@ void main() {
       );
       await tester.tap(find.text('Use date'));
       await tester.pumpAndSettle();
-      expect(find.text('Tomorrow · Friday 1/1/2027'), findsOneWidget);
+      expect(find.text('Tomorrow, Friday 1/1/2027'), findsOneWidget);
       await _add(tester);
       expect(result.selection!.date, DateTime(2027, 1, 1));
     },
@@ -314,7 +314,7 @@ void main() {
       if (rebuild) {
         await tester.tap(find.widgetWithText(ChoiceChip, 'Lunch'));
         await tester.pump();
-        expect(find.text('Yesterday · Wednesday 9/30/2026'), findsOneWidget);
+        expect(find.text('Yesterday, Wednesday 9/30/2026'), findsOneWidget);
       }
       await _add(tester);
 

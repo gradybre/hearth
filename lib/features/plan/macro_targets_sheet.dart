@@ -28,6 +28,21 @@ Future<void> showMacroTargetsSheet(
   final PlanRepository repository = container.read(planRepositoryProvider);
   final bool isCurrentWeek =
       week == startOfWeek(clock?.call() ?? DateTime.now());
+  // A sheet is a screen, not part of the card it was opened from
+  // (review N10).
+  //
+  // The action that opens this lives inside the day's `InkCard`, which
+  // swaps the theme for its subtree — deliberately, and that swap is the
+  // whole mechanism by which one dark card works in both modes.
+  // `showModalBottomSheet` then captures the launching context's inherited
+  // themes, also deliberately, so that a menu looks like the thing it came
+  // from. Neither piece is wrong, and together they drew this entire sheet
+  // in ink on a light-mode phone.
+  //
+  // The navigator's own context sits above every card, so its theme is the
+  // app's. Taken here rather than inside the builder, whose context is the
+  // one already carrying the capture.
+  final ThemeData appTheme = Theme.of(Navigator.of(context).context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -36,12 +51,15 @@ Future<void> showMacroTargetsSheet(
       maxHeight: MediaQuery.sizeOf(context).height * 0.9,
     ),
     backgroundColor: Colors.transparent,
-    builder: (BuildContext context) => _MacroTargetsSheet(
-      week: week,
-      userId: userId,
-      repository: repository,
-      openedOnCurrentWeek: isCurrentWeek,
-      clock: clock,
+    builder: (BuildContext context) => Theme(
+      data: appTheme,
+      child: _MacroTargetsSheet(
+        week: week,
+        userId: userId,
+        repository: repository,
+        openedOnCurrentWeek: isCurrentWeek,
+        clock: clock,
+      ),
     ),
   );
 }

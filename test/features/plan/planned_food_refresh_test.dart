@@ -93,9 +93,9 @@ void main() {
           );
           await pumpFrames(tester, frames: 4);
         }
-        await sweep.bring(find.textContaining('Log as eaten ·'));
+        await sweep.bring(find.textContaining('Log as eaten for'));
         final Finder logAction = find.ancestor(
-          of: find.textContaining('Log as eaten ·'),
+          of: find.textContaining('Log as eaten for'),
           matching: find.byType(TextButton),
         );
         if (!doneBeforeUpdate) {
@@ -121,7 +121,7 @@ void main() {
         await tester.enterText(find.byType(TextField).last, '2');
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await pumpFrames(tester, frames: 8);
-        await sweep.reach(find.textContaining('Log as eaten ·'));
+        await sweep.reach(find.textContaining('Log as eaten for'));
         await pumpFrames(tester, frames: 20);
         final MacroSnapshot snapshot = PlanMapper.snapshotFromJson(
           (await db.select(db.mealPlanEntries).get()).single.macroSnapshot,
@@ -163,9 +163,9 @@ void main() {
         await sweep.reach(find.text('Edit portion'));
         library.add(<Food>[if (removeServing) aFood('Yoghurt', id: 'yoghurt')]);
         await pumpFrames(tester, frames: 15);
-        await sweep.bring(find.textContaining('Log as eaten ·'));
+        await sweep.bring(find.textContaining('Log as eaten for'));
         final Finder logAction = find.ancestor(
-          of: find.textContaining('Log as eaten ·'),
+          of: find.textContaining('Log as eaten for'),
           matching: find.byType(TextButton),
         );
         expect(tester.widget<TextButton>(logAction).onPressed, isNull);
@@ -222,7 +222,7 @@ void main() {
         if (!typedBeforeUpdate) {
           await tester.enterText(find.byType(TextField).last, '$amount');
         }
-        await sweep.reach(find.textContaining('Log as eaten ·'));
+        await sweep.reach(find.textContaining('Log as eaten for'));
         await pumpFrames(tester, frames: 20);
         final MealPlanEntry saved = PlanMapper.entryToDomain(
           (await db.select(db.mealPlanEntries).get()).single,
