@@ -909,6 +909,28 @@ cook-along's `byTooltip('Finish cooking')`, which N18 gave a word to. The
 second now photographs the finish offer on its way past, which is a
 picture the packet asks for and nothing else was taking.
 
+### The ten acceptance tasks
+
+Where each one is held as an automated test. **A green test here is not the
+walk** — the review asks for these with real foods on a real phone, and
+that half is below.
+
+| # | The task | Held by |
+|---|---|---|
+| 1 | Log a frequent food from a cold launch | `pinned_foods_flow_test`, `log_search_contract_test`, `log_action_reachable_test` |
+| 2 | Create a missing food from lunch and come back to that meal | `create_from_a_meal_test`, `add_a_food_from_a_meal_test` |
+| 3 | A 14.5 oz can, a volume serving, an approximate per-container count | `label_package_round_trip_test`, `package_log_test`, `log_serving_units_test`, `shelf_figure_test` |
+| 4 | Homemade without restaurant results; a Chipotle bowl; nuggets direct | `picker_scope_test`, `future_restaurant_test`, `unavailable_meal_logging_test` |
+| 5 | An invalid field below the fold, a half-entered package | `targets_validation_test`, both `refused_save_says_why_test`s, `food_draft_test` |
+| 6 | A non-default serving through copy and template | `copy_day_range_test`, `move_and_copy_test` |
+| 7 | A multi-day addition failing midway, retried and undone | `copy_day_undo_test`, `log_state_undo_test` |
+| 8 | Correcting an old log after the food changed | `frozen_basis_test`, `logged_portion_correction_test`, `cooked_batch_snapshot_test` |
+| 9 | Offline, edited elsewhere, reconnected | `sync_trouble_where_it_happens_test` covers the *notice*; the round trip is a live test |
+| 10 | All of it at 320×568, 2×/3× text, keyboard, VoiceOver | the a11y sweeps and `flow_sweep_test` cover size and text; see below |
+
+Task 9's round trip and task 10's VoiceOver are the two the suite cannot
+reach at all, and both are named below rather than counted here.
+
 ### Still Brendan's to check
 
 - **The simulator wants one sign-in I cannot perform.** Everything behind
