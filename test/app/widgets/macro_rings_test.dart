@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/app/theme/hearth_theme.dart';
+import 'package:hearth/app/theme/hearth_typography.dart';
+import 'package:hearth/app/widgets/macro_rings.dart';
+import 'package:hearth/domain/models/macros.dart';
+import 'package:hearth/domain/planning/day_progress.dart';
+
+/// The ring has to give way to the type, not the other way round (spec §6.3).
+///
+/// The readout lives inside the arc, and the arc has a diameter: it grows
+/// with the text scale until the column it sits in runs out of width, and
+/// then it stops. The numbers do not stop. On a 320pt phone at 3× the two
+/// lines inside the ring were 68 logical pixels taller than the space inside
+/// it, which is clipped content — and clipped content is the one thing §6.3
+/// says a scale must never produce.
+///
+/// It had been within a few pixels of this for a while and tipped over when
+/// the app changed typeface, which is the useful part: the failure was a
+/// fixed circle holding scalable text, and a face with a larger x-height was
+/// only what found it.
+void main() {
+  DayProgress progress() => DayProgress.from(
+    consumed: const Macros(kcal: 1840, proteinG: 148, carbG: 171, fatG: 62),
+    targets: const MacroTargets(
+      kcal: 2200,
+      proteinG: 170,
+      carbG: 200,
+      fatG: 70,
+    ),
+  );
+
+  Future<void> pumpRings(
+    WidgetTester tester, {
+    required Size size,
+    required double scale,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HearthTheme.light(),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: MacroRings(progress: progress()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  group('the rings hold their numbers at every text size', () {
+    for (final ({Size size, String where}) device
+        in <({Size size, String where})>[
+          (size: const Size(390, 844), where: 'a phone'),
+          (size: const Size(320, 568), where: 'a small phone'),
+        ]) {
+      for (final double scale in <double>[1.0, 1.4, 2.0, 3.0]) {
+        testWidgets('nothing is clipped at ${scale}x on ${device.where}', (
+          WidgetTester tester,
+        ) async {
+          await pumpRings(tester, size: device.size, scale: scale);
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'the readout did not fit the ring at ${scale}x',
+          );
+        });
+      }
+    }
+
+    testWidgets('the eaten figure is still readable when it steps outside', (
+      WidgetTester tester,
+    ) async {
+      // Giving way means moving the numbers out of the arc, never shrinking
+      // them: the figure and its target are both still on screen, at the size
+      // the reader asked for.
+      await pumpRings(tester, size: const Size(320, 568), scale: 3.0);
+      expect(find.text('1840'), findsOneWidget);
+      expect(find.text('of 2,200'), findsOneWidget);
+      final Text eaten = tester.widget<Text>(find.text('1840'));
+      expect(
+        eaten.style!.fontSize,
+        HearthTextStyles.of(isDark: false).macroReadout.fontSize,
+        reason: 'the number is never shrunk to fit a circle',
+      );
+    });
+  });
+}

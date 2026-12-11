@@ -94,6 +94,31 @@ class _MacroRing extends StatelessWidget {
   /// anything smaller clips one of them.
   static const double _baseDiameter = 104;
 
+  /// The clear space the numbers are given inside the arc, as a fraction of
+  /// the diameter, and what is left for them after it.
+  static const double _paddingFraction = 0.11;
+  static const double _insideFraction = 1 - 2 * _paddingFraction;
+
+  /// How tall [string] is in [style] at this reader's text size, wrapped to
+  /// [maxWidth]. Wrapping is the point: "1,840" at 36pt in a narrow circle
+  /// becomes two lines, and two lines is what overflows.
+  static double _heightOf(
+    BuildContext context,
+    String string,
+    TextStyle style,
+    double maxWidth,
+  ) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: string, style: style),
+      textDirection: Directionality.of(context),
+      textAlign: TextAlign.center,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final double height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
@@ -140,6 +165,30 @@ class _MacroRing extends StatelessWidget {
       _baseDiameter * A11y.scaleOf(context),
       maxWidth,
     );
+
+    // Whether the readout still fits inside the arc, measured rather than
+    // assumed.
+    //
+    // The ring stops growing when the column runs out of width; the numbers
+    // do not stop. Past that point the figure wraps inside the circle and
+    // the pair is taller than the space it is drawn in — clipped content,
+    // which §6.3 does not allow a text size to produce. So ask the painter,
+    // at this scale and this width, and when the answer is no, let the ring
+    // give way: the arc is drawn on its own and the numbers go underneath
+    // it, in the shape the no-target branch above already uses. The figures
+    // are never shrunk to fit a circle.
+    final double inside = diameter * _insideFraction;
+    final TextStyle targetStyle = text.metadata.copyWith(
+      color: colors.textMuted,
+    );
+    final bool readoutFitsInside =
+        _heightOf(context, eaten, text.macroReadout, inside) +
+            _heightOf(context, target, targetStyle, inside) <=
+        inside;
+    final List<Widget> readout = <Widget>[
+      Text(eaten, style: text.macroReadout, textAlign: TextAlign.center),
+      Text(target, style: targetStyle, textAlign: TextAlign.center),
+    ];
 
     // Driven by tone rather than by position, so that passing a protein
     // target reads as an achievement rather than a warning. Neutral says
@@ -190,30 +239,25 @@ class _MacroRing extends StatelessWidget {
                 fillColor: toneColor,
                 overflowColor: colors.overAccent,
               ),
-              child: Center(
-                child: Padding(
-                  // Keeps the numbers off the arc rather than shrinking them
-                  // to fit inside it.
-                  padding: EdgeInsets.all(diameter * 0.11),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        eaten,
-                        style: text.macroReadout,
-                        textAlign: TextAlign.center,
+              child: readoutFitsInside
+                  ? Center(
+                      child: Padding(
+                        // Keeps the numbers off the arc rather than shrinking
+                        // them to fit inside it.
+                        padding: EdgeInsets.all(diameter * _paddingFraction),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: readout,
+                        ),
                       ),
-                      Text(
-                        target,
-                        style: text.metadata.copyWith(color: colors.textMuted),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                    )
+                  : null,
             ),
           ),
+          if (!readoutFitsInside) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            ...readout,
+          ],
           if (indicator != null) ...<Widget>[
             const SizedBox(height: HearthSpacing.sm),
             Row(
