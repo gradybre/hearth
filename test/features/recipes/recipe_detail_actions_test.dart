@@ -43,6 +43,7 @@ Future<HearthDatabase> openDinner(
   final Recipe chosen = recipe ?? dinnerRecipe();
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     recipes: <Recipe>[chosen],
     extraOverrides: extraOverrides,
   );

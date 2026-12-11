@@ -390,7 +390,7 @@ Finder _weekAction(String prefix, {String? suffix}) => find
     .first;
 
 Future<void> _openWeekMeals(WidgetTester tester, SweepTools tools) async {
-  await tools.tab('Plan');
+  await tools.tab('Diary');
   await tools.planView('Week');
   await tools.weekContent('Meals');
 }
@@ -592,11 +592,11 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     farEnd: find.text('Done'),
   ),
   SweptSurface(
-    name: 'changing Plan to the week',
+    name: 'changing the Diary to the week',
     opensFrom: 'lib/features/plan/plan_view_control.dart',
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
     },
     arrived: find.byTooltip('Previous week'),
@@ -606,7 +606,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/week_screen.dart',
     isInline: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
       await tools.weekContent('Nutrition');
     },
@@ -670,7 +670,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'choosing where to copy a day',
     opensFrom: 'lib/features/plan/day_picker_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Behind the date's own menu where the row has one. Board A2
       // draws an arrow, the date and an arrow, so the day's two
       // secondary controls moved onto the date — but where the header
@@ -693,7 +693,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: "the day's targets",
     opensFrom: 'lib/features/plan/macro_targets_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Where the targets came from, and how to change them, sit with
       // the figures they explain — behind "Nutrition details" since
       // board A2 collapsed the card to its headline.
@@ -710,7 +710,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withOngoingTargets: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.text('Using ongoing targets · Change'));
     },
@@ -1023,7 +1023,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'choosing something to log',
     opensFrom: 'lib/features/plan/log_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to breakfast'));
     },
     arrived: find.text('Log breakfast'),
@@ -1034,7 +1034,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // The figures are behind "Nutrition details" now: board A2's card
       // is the headline, the bar, the totals line and a way to the rest.
       await tools.reach(find.text('Nutrition details'));
@@ -1053,7 +1053,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
     },
@@ -1070,7 +1070,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // The figures are behind "Nutrition details" now: board A2's card
       // is the headline, the bar, the totals line and a way to the rest.
       await tools.reach(find.text('Nutrition details'));
@@ -1092,7 +1092,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     isInline: true,
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
       await tools.reach(find.byKey(const Key('minor-total-fiber')));
       await tools.reach(
@@ -1112,7 +1112,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/plan/logged_details_sheet.dart',
     withLoggedMeal: true,
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(
         find.byTooltip('Edit Slow chilli with all the trimmings'),
       );
@@ -1136,7 +1136,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: "a meal's own options",
     opensFrom: 'lib/features/plan/day_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       // Long press keeps the options shortcut; tapping now opens the source.
       final Finder meal = await tools.bring(
         find.text('Slow chilli with all the trimmings'),
@@ -1190,7 +1190,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'which meal to log food to',
     opensFrom: 'lib/features/plan/log_slot_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Log food'));
     },
     arrived: find.text('Log food to'),
@@ -1206,7 +1206,7 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     name: 'the expanded day summary',
     opensFrom: 'lib/features/plan/day_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
     },
     arrived: find.text('Less'),

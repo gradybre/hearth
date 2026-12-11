@@ -88,6 +88,7 @@ Future<HearthDatabase> openReceiptRecipe(
   final Recipe chosen = recipe ?? beansRecipe();
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     recipes: <Recipe>[chosen],
     foods: foods ?? <Food>[beansFood()],
     size: size,

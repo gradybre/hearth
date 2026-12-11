@@ -29,6 +29,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: twoRecipes(),
         photos: const <String, String>{'first': 'first.jpg'},
       );
@@ -54,7 +55,7 @@ void main() {
       // A hero is a photograph. Without one it would be a grey rectangle
       // the height of a hand, above a title that fits on one line — worse
       // than the row it replaced, and nothing on screen to say why.
-      await pumpHearthApp(tester, recipes: twoRecipes());
+      await pumpHearthApp(tester, startTab: 'Recipes', recipes: twoRecipes());
       await pumpFrames(tester);
 
       for (final RecipeCard card in tester.widgetList<RecipeCard>(
@@ -72,6 +73,7 @@ void main() {
       // sort the person chose.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: twoRecipes(),
         photos: const <String, String>{'second': 'second.jpg'},
       );
@@ -89,6 +91,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: twoRecipes(),
         photos: const <String, String>{'first': 'first.jpg'},
       );

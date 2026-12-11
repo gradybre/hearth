@@ -67,7 +67,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     double kcalOf(String? snapshot) =>
@@ -120,7 +120,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     await tester.longPress(find.text('Greek yoghurt').last);
@@ -186,7 +186,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // The row keeps the logged name. Opening it leads to current food facts;

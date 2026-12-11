@@ -11,7 +11,7 @@ import '../../support/app_harness.dart';
 /// is a hover, on a device with no pointer.
 void main() {
   Future<void> openLibrary(WidgetTester tester, {double scale = 1.0}) async {
-    await pumpHearthApp(tester, textScale: scale);
+    await pumpHearthApp(tester, startTab: 'Recipes', textScale: scale);
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester, frames: 12);
   }
@@ -93,7 +93,12 @@ void main() {
     // screen: the last one is not even built. "No exception" is therefore
     // true whether the list scrolls or not — an unbuilt row cannot overflow
     // — so this asks for the row instead.
-    await pumpHearthApp(tester, size: const Size(320, 568), textScale: 3.0);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      size: const Size(320, 568),
+      textScale: 3.0,
+    );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester, frames: 12);
 

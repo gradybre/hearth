@@ -107,7 +107,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      expect(container.read(launchTargetProvider).value?.path, '/recipes');
+      expect(container.read(launchTargetProvider).value?.path, '/plan');
     });
   });
 

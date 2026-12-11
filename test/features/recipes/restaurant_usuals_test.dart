@@ -302,6 +302,7 @@ void main() {
   ) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: const Size(390, 1000),
       foods: usualMenuFoods(),
       recipes: <Recipe>[savedUsual()],
@@ -964,6 +965,7 @@ Future<HearthDatabase> _openMenu(
 }) async {
   final HearthDatabase db = await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: size,
     textScale: textScale,
     brightness: brightness,
@@ -980,7 +982,7 @@ Future<HearthDatabase> _openMenu(
     await _tap(tester, find.text('Add'));
     await _tap(tester, find.text('Build what you ordered'));
   } else {
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     await _tap(tester, find.byTooltip('Add to dinner').first);
     // At the foot of the sheet now, as a row with the favorites —

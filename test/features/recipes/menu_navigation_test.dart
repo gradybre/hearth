@@ -93,7 +93,7 @@ void main() {
   testWidgets('guacamole is reachable without scrolling past forty rows', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
 
     // Not on screen to begin with — five and a half screenfuls down.
@@ -114,7 +114,7 @@ void main() {
   ) async {
     // The count is the fact that tells you the control is worth using: a
     // bare magnifier over a list you cannot see the end of says nothing.
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
 
     expect(find.text('Search 44 items'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
   testWidgets('a section that still matches keeps its heading', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
     await search(tester, 'guac');
 
@@ -142,7 +142,7 @@ void main() {
     // The review makes this an acceptance criterion, and it is the one thing
     // here that could silently lose work. Picks are keyed by food id, so a
     // row leaving the filtered list is not a row leaving the meal.
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
 
     await tester.tap(find.text('Warm bowl 1'));
@@ -166,7 +166,7 @@ void main() {
   testWidgets('a nothing-matches search says so and offers a way back', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
     await search(tester, 'zzzz');
 
@@ -181,7 +181,7 @@ void main() {
     // Toppings exactly, keeps the source order and grouping inside it, and
     // composes with the search rather than fighting it.
     testWidgets('every section is offered', (WidgetTester tester) async {
-      await pumpHearthApp(tester, foods: longMenu());
+      await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
       await openMenu(tester);
 
       for (final String section in <String>[
@@ -201,7 +201,7 @@ void main() {
     testWidgets('and choosing one brings that section into view', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, foods: longMenu());
+      await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
       await openMenu(tester);
 
       expect(find.text('Topping 1'), findsNothing);
@@ -219,7 +219,7 @@ void main() {
     testWidgets('choosing it again puts the whole menu back', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, foods: longMenu());
+      await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
       await openMenu(tester);
 
       await jumpTo(tester, 'Toppings');
@@ -242,7 +242,12 @@ void main() {
     // ceiling, and the rail is at least as tall as the chip it holds. A
     // second `pumpHearthApp` in the same test would leave the first app's
     // widgets standing for the finder to read.
-    await pumpHearthApp(tester, foods: longMenu(), textScale: 3);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      foods: longMenu(),
+      textScale: 3,
+    );
     await openMenu(tester);
 
     final double chip = tester.getSize(find.byType(FilterChip).first).height;
@@ -267,7 +272,7 @@ void main() {
     // matches" is simply false: guacamole is on this menu, one section over.
     // The sentence has to name the narrowing that produced it, or it sends
     // somebody off to add a food they already have.
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
     await jumpTo(tester, 'Dressings');
     await search(tester, 'guac');
@@ -283,7 +288,7 @@ void main() {
   testWidgets('and searching the whole menu from there finds it', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await openMenu(tester);
     await jumpTo(tester, 'Dressings');
     await search(tester, 'guac');
@@ -301,7 +306,7 @@ void main() {
   testWidgets('the builder is named for what you are about to do', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, foods: longMenu());
+    await pumpHearthApp(tester, startTab: 'Recipes', foods: longMenu());
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
     await addRecipeVia(tester, 'Build what you ordered');
@@ -332,6 +337,7 @@ void main() {
     // for a change nothing needed.
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       foods: <Food>[
         aFood(
           'Harvest Bowl',

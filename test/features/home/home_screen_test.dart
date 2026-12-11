@@ -134,9 +134,10 @@ void main() {
       await tester.tap(find.text('Open Nutrition'));
       await pumpFrames(tester);
 
-      // Landed on the section's first tab, with its own tabs under it.
+      // Landed on the section's first tab, with its own tabs under it —
+      // which since review N09 is the diary rather than the recipe library.
       expect(find.byKey(const ValueKey<String>('bottom-tabs')), findsOneWidget);
-      expect(find.text('Your library is empty'), findsOneWidget);
+      expect(find.text('Meals'), findsOneWidget);
     });
 
     testWidgets('settings are reachable from here, since they are the app\'s '

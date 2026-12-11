@@ -36,7 +36,7 @@ void main() {
           targetsAreOngoing: ongoing,
         );
         final SweepTools tools = SweepTools(tester);
-        await tools.tab('Plan');
+        await tools.tab('Diary');
         // Where the targets came from sits with the figures it
         // explains, behind the card's disclosure since board A2.
         await tools.reach(find.text('Nutrition details'));

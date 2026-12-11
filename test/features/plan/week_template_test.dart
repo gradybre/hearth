@@ -24,7 +24,7 @@ void main() {
     List<MealPlanEntry> entries = const <MealPlanEntry>[],
   }) async {
     await pumpHearthApp(tester, recipes: <Recipe>[chilli()], entries: entries);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester);
     await tester.tap(find.text('Week'));
     await pumpFrames(tester);

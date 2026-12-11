@@ -797,7 +797,7 @@ Future<HearthDatabase> _openVariation(
     await tools.reach(find.text('Add'));
     await tools.reach(find.text('Build what you ordered'));
   } else {
-    await tools.tab('Plan');
+    await tools.tab('Diary');
     await tools.reach(find.byTooltip('Add to dinner'));
     await tools.reach(
       find.text(

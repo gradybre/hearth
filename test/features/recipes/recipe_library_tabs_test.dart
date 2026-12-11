@@ -32,6 +32,7 @@ void main() {
   }) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: size,
       textScale: textScale,
       recipes: library(),

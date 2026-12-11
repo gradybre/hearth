@@ -257,6 +257,7 @@ void main() {
       // sketch, and this test is about the last link.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(
             id: 'recipe-1',
@@ -283,6 +284,7 @@ void main() {
       // broken.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[aRecipe(id: 'recipe-1', title: 'Pumpkin muffins')],
       );
       await tester.pumpAndSettle();
@@ -302,6 +304,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: hostile),
         ],
@@ -347,6 +350,7 @@ void main() {
       // the idea of it.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
         ],
@@ -396,6 +400,7 @@ void main() {
       final FakeIconSource source = FakeIconSource(muffin);
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
         ],
@@ -413,6 +418,7 @@ void main() {
       final FakeIconSource source = FakeIconSource(muffin);
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
         ],
@@ -435,7 +441,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final FakeIconSource source = FakeIconSource(muffin);
-      await pumpHearthApp(tester, recipeIcon: source);
+      await pumpHearthApp(tester, startTab: 'Recipes', recipeIcon: source);
       await tester.pumpAndSettle();
 
       await addRecipeVia(tester, 'Write or paste a recipe');
@@ -457,6 +463,7 @@ void main() {
       final FakeIconSource source = FakeIconSource(muffin);
       final HearthDatabase db = await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
         ],
@@ -485,6 +492,7 @@ void main() {
       final FakeIconSource source = FakeIconSource(muffin);
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[aRecipe(id: 'recipe-1', title: 'Pumpkin muffins')],
         recipeIcon: source,
       );
@@ -506,6 +514,7 @@ void main() {
       final FakeAi ai = FakeAi(answer: _vegan)..answer2 = _vegan;
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[
           aRecipe(id: 'recipe-1', title: 'Pumpkin muffins', iconSvg: muffin),
         ],
@@ -554,6 +563,7 @@ void main() {
       // failed validation.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[aRecipe(id: 'recipe-1', title: 'Pumpkin muffins')],
         recipeIcon: ThrowingIconSource(),
       );
@@ -575,6 +585,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[aRecipe(id: 'recipe-1', title: 'Pumpkin muffins')],
         recipeIcon: FakeIconSource(muffin),
       );
@@ -608,6 +619,7 @@ void main() {
       );
       final HearthDatabase db = await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: <Recipe>[drawn],
         recipeStream: library.stream,
         recipeIcon: FakeIconSource(muffin),

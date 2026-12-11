@@ -97,11 +97,13 @@ void main() {
     });
 
     test('entering a section lands on its first tab', () {
-      // Hearth opened on the recipe library before there was a home screen,
-      // and going into Nutrition should still land there.
+      // Nutrition lands on the diary. It landed on the recipe library for
+      // as long as that was the section's first tab, which put the screen
+      // the app is judged on one tap further away than the one you read
+      // from (review N09, spec §6.2).
       expect(
         builtSections.firstWhere((BuiltSection s) => s.id == 'nutrition').path,
-        '/recipes',
+        '/plan',
       );
       for (final BuiltSection section in builtSections) {
         expect(section.path, section.destinations.first.path);
@@ -203,7 +205,7 @@ void main() {
 
     test('each option maps to the route the app would open at', () {
       expect(LaunchTarget.home.path, '/');
-      expect(LaunchTarget.section(_nutrition).path, '/recipes');
+      expect(LaunchTarget.section(_nutrition).path, '/plan');
       for (final BuiltSection section in builtSections) {
         expect(LaunchTarget.section(section).path, section.path);
       }

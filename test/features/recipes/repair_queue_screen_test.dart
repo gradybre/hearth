@@ -83,6 +83,7 @@ void main() {
   }) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: size,
       textScale: scale,
       recipes: recipes,
@@ -103,7 +104,11 @@ void main() {
       // The corner carried two icon-only buttons with their meaning in a
       // tooltip — a hover, on a device with no pointer (review §6.2.6, the
       // complaint Foods answered in #64).
-      await pumpHearthApp(tester, recipes: <Recipe>[broken()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[broken()],
+      );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
       await tester.tap(find.byIcon(Icons.more_vert));
@@ -119,7 +124,11 @@ void main() {
       // The shell carries Settings on every screen since #58 and #61, so a
       // second door to it in this corner — labelled "Household", which is
       // not what it opens — was the duplicate §6.2.1 is about.
-      await pumpHearthApp(tester, recipes: <Recipe>[broken()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[broken()],
+      );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
 

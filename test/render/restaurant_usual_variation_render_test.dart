@@ -65,7 +65,7 @@ void main() {
         selectedDate: addDays(DateTime.now(), -2),
       );
       final SweepTools tools = SweepTools(tester);
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to dinner'));
       await tools.reach(find.text('Restaurant meal'));
       await tools.reach(find.text('Corner Kitchen'));

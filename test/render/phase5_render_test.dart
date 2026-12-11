@@ -144,7 +144,7 @@ void main() {
     ) async {
       await openApp(tester, scene);
       final SweepTools tools = SweepTools(tester);
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to breakfast'));
       await tools.reach(find.byKey(const Key('log-add-new-food')));
 
@@ -192,7 +192,7 @@ void main() {
       // From the meal rather than from the library, which is the path this
       // screen exists for: entered that way the sheet already knows the day
       // and the slot, and does not stop to ask for them.
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.reach(find.byTooltip('Add to dinner'));
       await tools.reach(find.text('Restaurant meal'));
       await tools.reach(find.text('Freddys'));

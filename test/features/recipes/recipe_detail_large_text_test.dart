@@ -72,6 +72,7 @@ void main() {
         );
         await pumpHearthApp(
           tester,
+          startTab: 'Recipes',
           size: const Size(320, 568),
           textScale: textScale,
           viewPadding: const EdgeInsets.fromLTRB(0, 24, 0, 34),
@@ -155,6 +156,7 @@ void main() {
         );
         await pumpHearthApp(
           tester,
+          startTab: 'Recipes',
           recipes: <Recipe>[stored],
           extraOverrides: [
             recipeByIdProvider(stored.id)

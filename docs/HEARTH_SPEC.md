@@ -1004,11 +1004,23 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
   the router is built with a starting route and a late answer is a visible flash of the wrong
   screen. One person landing straight in Nutrition must not move where their partner's app
   opens. An unrecognised or since-removed value falls back to the home screen.
-- **Nutrition section tabs:**
-  1. **Recipes** — library (favorites-only filter, collections, search/filter), create/edit, AI import, AI generation (chat), cook-along mode.
-  2. **Plan** — weekly summary (macro totals per day) → day detail (slots) → planned/logged toggle; remaining-for-day at-a-glance.
+- **Nutrition section tabs:** *(Reordered and renamed December 2026, review N09.)*
+  1. **Diary** — Day and Week inside one tab: the day's slots with planned and logged
+     entries, the week's macro totals per day, and remaining-for-day at a glance.
+  2. **Recipes** — library (favorites-only filter, collections, search/filter), create/edit, AI import, AI generation (chat), cook-along mode.
   3. **Shopping** — add a recipe or a food and it expands into lines; build from the plan; edit; export.
   4. **Foods** — personal/household food library, barcode add, manual entry.
+  - **It was second, behind Recipes, and called Plan.** A section opens on its first
+    destination, so a tap on Nutrition landed in the recipe library — one tap further
+    from the screen the app is judged on, two weeks of daily logging replacing
+    MacrosFirst. And "Plan" named the half of the screen that looks forward, while the
+    other half is the record of what was eaten.
+  - **The route does not change.** The tab is still `/plan`, so a device told to open on
+    Today keeps the path it stored, and "open in Nutrition" keeps meaning the room
+    rather than the tab. Nobody has to set a preference again because a label changed.
+  - **Still four destinations, and no separate logging tab.** Logging is the primary
+    action on the home screen and the full-width action on the day; a fifth tab would
+    say the diary is not where logging lives.
 - Responsive layouts: phone = capture & log; desktop = plan & manage.
 - **Recipe reader principle:** in cook/read mode, show ingredients and directions and little else — minimal chrome (research: the reader should be ruthlessly focused).
 

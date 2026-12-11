@@ -51,6 +51,7 @@ import 'fake_auth.dart';
 import 'fake_file_share.dart';
 import 'fake_food_archive.dart';
 import 'fake_kitchen.dart';
+import 'swept_surfaces.dart';
 
 /// Pumps the real app for a widget test.
 ///
@@ -190,6 +191,14 @@ Future<HearthDatabase> pumpHearthApp(
   /// in front of each one, which is setup rather than subject. The tests that
   /// are about the home screen and the launch preference say so explicitly.
   LaunchTarget? launchTarget,
+
+  /// A Nutrition tab to open once the app is up.
+  ///
+  /// Nutrition lands on the diary since review N09 — a section opens on its
+  /// first destination, and that is the day rather than the recipe library.
+  /// A test about recipes, shopping or foods says which screen it is about
+  /// instead of relying on where the app happens to come up.
+  String? startTab,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -473,6 +482,10 @@ Future<HearthDatabase> pumpHearthApp(
     ),
   );
   await tester.pump();
+  if (startTab != null) {
+    await pumpFrames(tester, frames: 4);
+    await SweepTools(tester).tab(startTab);
+  }
   return db;
 }
 
@@ -659,6 +672,13 @@ Future<void> openRecipeDetails(WidgetTester tester) async {
 }
 
 Future<void> addRecipeVia(WidgetTester tester, String way) async {
+  // Nutrition lands on the diary, so the library — and its Add — is a tab
+  // away rather than the screen a freshly pumped app is showing (N09). Done
+  // here rather than in each caller: every one of them wants a recipe, and
+  // none of them is about where the app happened to open.
+  if (find.text('Add').evaluate().isEmpty) {
+    await SweepTools(tester).tab('Recipes');
+  }
   await tester.tap(find.text('Add'));
   await pumpFrames(tester, frames: 12);
   // Five rows of prose at three times the text run past a 568-point screen,

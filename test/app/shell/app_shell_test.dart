@@ -68,8 +68,14 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pumpAt(tester, phone);
-      // Recipes is the landing section; an empty library is what a new
-      // household actually sees (spec §5.8).
+      // The Diary is where Nutrition lands: a section opens on its first
+      // destination, and since review N09 that is the day rather than the
+      // recipe library (spec §6.2).
+      expect(find.text('Meals'), findsOneWidget);
+
+      await tester.tap(find.text('Recipes').last);
+      await tester.pump(const Duration(milliseconds: 50));
+      // An empty library is what a new household actually sees (§5.8).
       expect(find.text('Your library is empty'), findsOneWidget);
 
       await tester.tap(find.text('Shopping').last);
@@ -85,7 +91,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pumpAt(tester, phone);
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.text('Diary').last);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.text('Recipes').last);
       await tester.pump(const Duration(milliseconds: 50));
@@ -200,12 +206,12 @@ void main() {
     // already stood clear of it.
     const EdgeInsets notch = EdgeInsets.only(top: 47);
 
-    /// The library's own heading, which is the topmost thing a section screen
-    /// draws. Scoped to the shell's content slot, because "Recipes" is also
-    /// the name of a tab.
+    /// The diary's own heading, which is the topmost thing the landing
+    /// screen draws. Scoped to the shell's content slot, because a screen is
+    /// entitled to a heading that matches the name of a tab.
     final Finder header = find.descendant(
       of: find.byType(IndexedStack),
-      matching: find.text('Recipes'),
+      matching: find.text('Today'),
     );
 
     testWidgets('is spent once, not once by the shell and again by the '

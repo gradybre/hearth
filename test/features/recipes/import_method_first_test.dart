@@ -19,7 +19,7 @@ void main() {
     testWidgets('asks for a link and nothing else', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       await addRecipeVia(tester, 'Import from a link');
 
       expect(find.text('Recipe link'), findsOneWidget);
@@ -40,7 +40,7 @@ void main() {
     testWidgets('and will not read until there is one', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       await addRecipeVia(tester, 'Import from a link');
 
       final Finder read = find.widgetWithText(FilledButton, 'Read recipe');
@@ -55,7 +55,7 @@ void main() {
     testWidgets('and offers photos as the way round a page it cannot read', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       await addRecipeVia(tester, 'Import from a link');
 
       expect(find.text('Use photos instead'), findsOneWidget);
@@ -73,7 +73,11 @@ void main() {
     testWidgets('numbers the pictures and says which is read first', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, photoPicker: FakePicker(count: 2));
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        photoPicker: FakePicker(count: 2),
+      );
       await addRecipeVia(tester, 'Import photos or screenshots');
       await tester.tap(find.text('Choose pictures'));
       await pumpFrames(tester);
@@ -90,7 +94,11 @@ void main() {
       // directions screenshot picked before the ingredients one produces a
       // recipe that reads backwards. The picker returns whatever order the OS
       // gives it, so this screen is the only place that can be fixed.
-      await pumpHearthApp(tester, photoPicker: FakePicker(count: 3));
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        photoPicker: FakePicker(count: 3),
+      );
       await addRecipeVia(tester, 'Import photos or screenshots');
       await tester.tap(find.text('Choose pictures'));
       await pumpFrames(tester);
@@ -113,7 +121,11 @@ void main() {
     testWidgets('and a removed picture leaves the rest renumbered', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester, photoPicker: FakePicker(count: 2));
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        photoPicker: FakePicker(count: 2),
+      );
       await addRecipeVia(tester, 'Import photos or screenshots');
       await tester.tap(find.text('Choose pictures'));
       await pumpFrames(tester);
@@ -134,6 +146,7 @@ void main() {
     // own sends somebody to try the same thing again.
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       recipeAi: FakeAi(
         error: const RecipeAiException('The page would not open.'),
       ),
@@ -163,7 +176,7 @@ void main() {
   testWidgets('and each screen says the result will be reviewed', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester);
+    await pumpHearthApp(tester, startTab: 'Recipes');
     await addRecipeVia(tester, 'Import from a link');
 
     // CLAUDE.md rule 4, said on the screen that starts the reading rather
@@ -184,6 +197,7 @@ void main() {
     // answer S34 and S35 reached).
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       size: const Size(320, 568),
       textScale: 3.0,
       photoPicker: FakePicker(count: 1),

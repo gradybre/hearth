@@ -55,7 +55,7 @@ void main() {
 
   Future<void> openPicker(WidgetTester tester) async {
     await pumpHearthApp(tester, foods: <Food>[yoghurt()], targets: targets);
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.byTooltip('Add to breakfast').first);
     await pumpFrames(tester, frames: 12);
@@ -149,7 +149,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // The calories, not the whole snapshot: re-logging deliberately takes a
@@ -191,7 +191,7 @@ void main() {
       foods: <Food>[yoghurt()],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.byTooltip('Add to breakfast').first);
     await pumpFrames(tester, frames: 12);

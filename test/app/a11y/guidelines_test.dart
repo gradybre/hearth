@@ -979,7 +979,7 @@ final List<_Destination> _destinations = <_Destination>[
   _Destination(
     name: 'the week',
     open: (WidgetTester tester, SweepTools tools) async {
-      await tools.tab('Plan');
+      await tools.tab('Diary');
       await tools.planView('Week');
     },
     arrived: find.byTooltip('Previous week'),

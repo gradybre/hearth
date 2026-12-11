@@ -124,6 +124,7 @@ Future<void> openLibrary(
 }) async {
   await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: size,
     textScale: textScale,
     recipes: library(),
@@ -330,6 +331,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         recipes: library(),
         foods: <Food>[chicken()],
         collections: cookbooks(),

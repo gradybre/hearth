@@ -229,6 +229,7 @@ void sweepTests() {
   }) async {
     final HearthDatabase db = await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       foods: foods,
       recipes: recipes,
     );

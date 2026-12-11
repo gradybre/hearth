@@ -116,7 +116,7 @@ void main() {
     final SemanticsHandle handle = tester.ensureSemantics();
 
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
 
     expect(
@@ -132,7 +132,7 @@ void main() {
     final SemanticsHandle handle = tester.ensureSemantics();
 
     await pumpHearthApp(tester);
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
     await tester.tap(find.text('Week'));
     await pumpFrames(tester);
@@ -263,7 +263,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Diary'));
     await pumpFrames(tester);
     await tester.tap(find.byIcon(Icons.add).first);
     await pumpFrames(tester);

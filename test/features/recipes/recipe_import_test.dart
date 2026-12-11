@@ -155,7 +155,12 @@ Future<void> openImport(
   PhotoPicker? picker,
   String way = 'Import photos or screenshots',
 }) async {
-  await pumpHearthApp(tester, recipeAi: ai, photoPicker: picker);
+  await pumpHearthApp(
+    tester,
+    startTab: 'Recipes',
+    recipeAi: ai,
+    photoPicker: picker,
+  );
   // Through the menu, as a person does. The method is chosen there now (S11)
   // rather than by four fields stacked on one screen.
   await addRecipeVia(tester, way);
@@ -171,7 +176,7 @@ void main() {
     // importing is one of the ways in rather than something hidden behind the
     // editor, and it sits next to writing one and to having Hearth write one
     // (§5.3, §5.4, U05).
-    await pumpHearthApp(tester);
+    await pumpHearthApp(tester, startTab: 'Recipes');
     await tester.tap(find.text('Add'));
     await pumpFrames(tester, frames: 12);
 

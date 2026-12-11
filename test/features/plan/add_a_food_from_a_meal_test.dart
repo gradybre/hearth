@@ -14,7 +14,7 @@ import '../../support/app_harness.dart';
 /// made it, came back, and searched for it again.
 void main() {
   Future<void> openLogSheet(WidgetTester tester) async {
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.byTooltip('Add to breakfast').first);
     await pumpFrames(tester, frames: 12);

@@ -120,7 +120,7 @@ void main() {
       foods: <Food>[food()],
       entries: entries,
     );
-    await SweepTools(tester).tab('Plan');
+    await SweepTools(tester).tab('Diary');
     await pumpFrames(tester, frames: 8);
   }
 

@@ -70,7 +70,14 @@ void main() {
       await SweepTools(tester).reach(find.text('Corn').last);
       await pumpFrames(tester, frames: 12);
 
-      final Finder action = find.byType(FilledButton);
+      // Scoped to the sheet. The diary is underneath it and has a filled
+      // Log food button of its own, which is drawn but unreachable behind a
+      // modal — exactly the state this test exists to catch, found on the
+      // wrong widget.
+      final Finder action = find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.byType(FilledButton),
+      );
       expect(action, findsAtLeastNWidgets(1));
       final Rect bounds = tester.getRect(action.first);
       final Rect screen = Rect.fromLTWH(

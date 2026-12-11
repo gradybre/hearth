@@ -50,7 +50,7 @@ Future<HearthDatabase> openDay(
     foods: <Food>[yogurt()],
     entries: <MealPlanEntry>[planned(logged: logged)],
   );
-  await tester.tap(find.text('Plan').last);
+  await tester.tap(find.text('Diary').last);
   await pumpFrames(tester);
   return db;
 }
@@ -232,7 +232,7 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // On screen before it is dragged: the primary "Log food" button

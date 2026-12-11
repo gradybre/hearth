@@ -47,7 +47,7 @@ void main() {
       extraOverrides: <Object>[planRepositoryProvider.overrideWithValue(plans)],
     );
 
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     // Scrolled to first: the day screen's primary "Log food" button sits
     // between the summary and the meals, so a meal near the bottom of the

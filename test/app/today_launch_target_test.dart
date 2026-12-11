@@ -27,19 +27,19 @@ void main() {
     expect(RegExp(r'\d').hasMatch(LaunchTarget.today.path), isFalse);
   });
 
-  test('and points at the plan destination, not a path of its own', () {
+  test('and points at the diary destination, not a path of its own', () {
     // `LaunchTarget.section` takes its path from the registry, on the stated
     // principle that the sections are data. This one spells the path out,
     // because a destination has no id to look it up by — so the two can
     // drift, and the app would open on a route it no longer has for everyone
     // who chose Today. Held together here instead.
-    final AppDestination plan = foodDestinations.firstWhere(
-      (AppDestination destination) => destination.label == 'Plan',
+    final AppDestination diary = foodDestinations.firstWhere(
+      (AppDestination destination) => destination.label == 'Diary',
     );
 
     expect(
       LaunchTarget.today.path,
-      plan.path,
+      diary.path,
       reason: 'Today opens on a path the app no longer routes',
     );
   });
@@ -59,7 +59,11 @@ void main() {
         (LaunchTarget target) => target.stored == 'section:nutrition',
       );
       expect(LaunchTarget.parse('section:nutrition'), nutrition);
-      expect(nutrition.path, '/recipes');
+      // A device that stored "open in Nutrition" keeps meaning that, and
+      // lands wherever Nutrition's front door now is — the diary rather than
+      // the recipe library since review N09. The preference names the room,
+      // not the tab, which is why the rename cost nobody a setting.
+      expect(nutrition.path, '/plan');
     });
 
     test('and anything unrecognised still opens somewhere', () {
@@ -120,8 +124,30 @@ void main() {
       );
       await pumpFrames(tester, frames: 12);
 
-      expect(find.byIcon(Icons.menu_book), findsWidgets);
-      expect(find.byIcon(Icons.calendar_today), findsNothing);
+      // Which for Nutrition is the diary. The selected icon is the fact:
+      // the outlined pair are drawn on every unselected tab, so only the
+      // filled one says where the app actually opened.
+      expect(find.byIcon(Icons.calendar_today), findsWidgets);
+      expect(find.byIcon(Icons.menu_book), findsNothing);
+    });
+
+    testWidgets('so Today and Nutrition now land on the same screen', (
+      WidgetTester tester,
+    ) async {
+      // Worth saying out loud rather than leaving as an accident of
+      // ordering: the two options still mean different things. Today
+      // resolves the current date at launch, while the section opens on
+      // whatever the diary last had selected.
+      expect(
+        LaunchTarget.today.path,
+        LaunchTarget.section(builtSections.first).path,
+      );
+      await pumpHearthApp(tester, launchTarget: LaunchTarget.today);
+      await pumpFrames(tester, frames: 12);
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp).first),
+      );
+      expect(container.read(selectedDateProvider), dayKey(DateTime.now()));
     });
   });
 }

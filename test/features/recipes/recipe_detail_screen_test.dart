@@ -48,7 +48,12 @@ Future<void> openRecipe(
   Recipe recipe, {
   List<Food> foods = const <Food>[],
 }) async {
-  await pumpHearthApp(tester, recipes: <Recipe>[recipe], foods: foods);
+  await pumpHearthApp(
+    tester,
+    startTab: 'Recipes',
+    recipes: <Recipe>[recipe],
+    foods: foods,
+  );
   await pumpFrames(tester);
   await openRecipeNamed(
     tester,

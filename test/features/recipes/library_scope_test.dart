@@ -27,7 +27,11 @@ void main() {
   testWidgets('the library opens on homemade and names the other half', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, recipes: <Recipe>[homemade(), eatenOut()]);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      recipes: <Recipe>[homemade(), eatenOut()],
+    );
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('Your household collection'), findsOneWidget);
@@ -46,7 +50,11 @@ void main() {
   testWidgets('and switching shows the other half and nothing else', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, recipes: <Recipe>[homemade(), eatenOut()]);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      recipes: <Recipe>[homemade(), eatenOut()],
+    );
     await pumpFrames(tester, frames: 12);
 
     await tester.tap(find.byKey(const Key('recipe-scope-Restaurant orders')));
@@ -61,7 +69,11 @@ void main() {
   testWidgets('the search field says which half it searches', (
     WidgetTester tester,
   ) async {
-    await pumpHearthApp(tester, recipes: <Recipe>[homemade(), eatenOut()]);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      recipes: <Recipe>[homemade(), eatenOut()],
+    );
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('Search homemade recipes'), findsOneWidget);
@@ -78,7 +90,11 @@ void main() {
       // Somebody who has only ever eaten out opens Recipes and sees an empty
       // homemade list. Clearing the filters would not help — the scope is not
       // one of them — so the empty state has to offer the switch itself.
-      await pumpHearthApp(tester, recipes: <Recipe>[eatenOut()]);
+      await pumpHearthApp(
+        tester,
+        startTab: 'Recipes',
+        recipes: <Recipe>[eatenOut()],
+      );
       await pumpFrames(tester, frames: 12);
 
       expect(find.textContaining('Nothing in homemade'), findsOneWidget);
@@ -94,7 +110,11 @@ void main() {
     WidgetTester tester,
   ) async {
     // A scope is where you are, not a narrowing you applied.
-    await pumpHearthApp(tester, recipes: <Recipe>[homemade(), eatenOut()]);
+    await pumpHearthApp(
+      tester,
+      startTab: 'Recipes',
+      recipes: <Recipe>[homemade(), eatenOut()],
+    );
     await pumpFrames(tester, frames: 12);
 
     await tester.tap(find.byKey(const Key('recipe-scope-Restaurant orders')));

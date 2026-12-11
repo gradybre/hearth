@@ -42,6 +42,7 @@ void main() {
   Future<void> openRecipe(WidgetTester tester) async {
     await pumpHearthApp(
       tester,
+      startTab: 'Recipes',
       recipes: <Recipe>[turkeyBowl()],
       foods: [
         aFood(

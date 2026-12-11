@@ -27,6 +27,7 @@ Future<void> openStew(
   final Recipe chosen = recipe ?? stew();
   await pumpHearthApp(
     tester,
+    startTab: 'Recipes',
     size: size,
     textScale: textScale,
     recipes: <Recipe>[chosen],

@@ -76,7 +76,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     return db;
   }
@@ -273,7 +273,7 @@ void main() {
       ],
       targets: targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     await openDayNutrition(tester);
 

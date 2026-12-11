@@ -57,7 +57,7 @@ void main() {
       entries: <MealPlanEntry>[logged('f-oats', eaten)],
       targets: withTargets ?? targets,
     );
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
 
     // The slim bars are the expanded view now; the day opens compact (U01).
@@ -212,7 +212,7 @@ void main() {
       // fix for this shipped once already without landing on the screen it
       // was reported from. One test each, so neither can regress alone.
       await pumpHearthApp(tester, targets: targets);
-      await tester.tap(find.text('Plan').last);
+      await tester.tap(find.text('Diary').last);
       await pumpFrames(tester, frames: 12);
       await tester.tap(find.text('Week'));
       await pumpFrames(tester, frames: 12);

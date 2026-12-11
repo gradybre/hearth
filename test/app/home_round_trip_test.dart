@@ -48,7 +48,7 @@ void main() {
 
   testWidgets('the tab you were on', (WidgetTester tester) async {
     await pumpHearthApp(tester, recipes: library());
-    await tester.tap(find.text('Plan').last);
+    await tester.tap(find.text('Diary').last);
     await pumpFrames(tester, frames: 12);
     expect(find.text('Day'), findsWidgets);
 
@@ -64,6 +64,10 @@ void main() {
 
   testWidgets('and the search you had typed', (WidgetTester tester) async {
     await pumpHearthApp(tester, recipes: library());
+    // Nutrition lands on the diary, so the library — and its search field —
+    // is a tab away rather than the screen in front of you.
+    await tester.tap(find.text('Recipes').last);
+    await pumpFrames(tester);
     await tester.enterText(find.byType(TextField).first, 'chilli');
     await pumpFrames(tester, frames: 12);
     expect(find.text('Butter beans'), findsNothing);

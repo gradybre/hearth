@@ -425,9 +425,16 @@ class _DateMenu extends StatelessWidget {
               // padding took it to twenty-eight, under the forty-four
               // this app holds every target to (spec §6.3) — and it had
               // never been a target before today.
+              //
+              // Forty-eight, not forty-four: the §6.3 sweep checks Apple's
+              // floor and Android's, and this is hand-built so Material
+              // does not pad it. It read 111 by 44 and failed the Android
+              // guideline for as long as nothing landed on this screen to
+              // check it — which the shell did not, until the diary became
+              // what Nutrition opens on (review N09).
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  minHeight: HearthTouch.minTarget,
+                  minHeight: HearthTouch.androidTarget,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

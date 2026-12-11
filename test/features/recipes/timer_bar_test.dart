@@ -23,7 +23,7 @@ void main() {
     testWidgets('nothing is shown when nothing is on', (
       WidgetTester tester,
     ) async {
-      await pumpHearthApp(tester);
+      await pumpHearthApp(tester, startTab: 'Recipes');
       expect(find.byType(CookTimerBar), findsOneWidget);
       expect(find.textContaining(':'), findsNothing);
     });
@@ -35,6 +35,7 @@ void main() {
       // remember, and remembering is the job it was for.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[aTimer(ago: const Duration(minutes: 1))],
       );
       await pumpFrames(tester);
@@ -48,11 +49,12 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[aTimer(ago: const Duration(minutes: 1))],
       );
       await pumpFrames(tester);
 
-      await tester.tap(find.text('Plan'));
+      await tester.tap(find.text('Diary'));
       await pumpFrames(tester);
 
       expect(find.text('Cover and cook'), findsOneWidget);
@@ -67,6 +69,7 @@ void main() {
       // timer, tap Home, and the pot goes out of sight.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(
             label: 'Cover and cook',
@@ -95,6 +98,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(id: 'oven', label: 'Oven', duration: const Duration(hours: 3)),
           aTimer(
@@ -116,6 +120,7 @@ void main() {
       // It is not waiting on anything.
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(
             id: 'paused',
@@ -139,6 +144,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(
             label: 'Pasta',
@@ -157,6 +163,7 @@ void main() {
       final SemanticsHandle handle = tester.ensureSemantics();
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(
             label: 'Pasta',
@@ -181,6 +188,7 @@ void main() {
     ) async {
       await pumpHearthApp(
         tester,
+        startTab: 'Recipes',
         timers: <CookTimer>[
           aTimer(id: 'oven', label: 'Oven'),
           aTimer(

@@ -6,7 +6,7 @@ import '../../support/app_harness.dart';
 
 Future<void> openPlan(WidgetTester tester) async {
   await pumpHearthApp(tester);
-  await tester.tap(find.text('Plan').last);
+  await tester.tap(find.text('Diary').last);
   await pumpFrames(tester);
 }
 
