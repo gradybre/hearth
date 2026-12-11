@@ -88,7 +88,12 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
             textInputAction: TextInputAction.search,
             style: context.text.body,
             decoration: InputDecoration(
-              hintText: 'Search recipes and ingredients',
+              // Says which half it searches, because the field sits under
+              // a scope switch and searching the one you are not in is the
+              // mistake the switch otherwise invites.
+              hintText: filter.scope == RecipeScope.restaurant
+                  ? 'Search restaurant orders'
+                  : 'Search homemade recipes',
               hintStyle: context.text.body.copyWith(color: colors.textMuted),
               prefixIcon: Icon(Icons.search, color: colors.textMuted),
               // A field, not a panel. Material's default padding makes it
@@ -241,7 +246,6 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
   /// tab too, and it is on the screen rather than behind the button, so
   /// counting it would be counting the same narrowing twice.
   static int _countBehindTheButton(RecipeFilter filter) =>
-      (filter.eatenOutOnly ? 1 : 0) +
       filter.tags.length +
       filter.cuisines.length +
       filter.collectionIds.length +
@@ -274,8 +278,6 @@ class _RecipeFilterBarState extends ConsumerState<RecipeFilterBar> {
       ),
     if (filter.favoritesOnly)
       _Applied('Only favorites', control.toggleFavoritesOnly),
-    if (filter.eatenOutOnly)
-      _Applied('Only eaten out', control.toggleEatenOutOnly),
     if (filter.maxTotalTime case final Duration limit)
       _Applied(
         RecipeTimeFilter.labelFor(limit),

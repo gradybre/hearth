@@ -77,6 +77,21 @@ void main() {
         await tester.tap(tabFor('/recipes'));
         await pumpFrames(tester);
 
+        // Scrolled to, not expected in place. At three times the text the
+        // heading, the way in and the scope switch are most of a 320pt
+        // phone's height on their own, so the search field is below them —
+        // the layout giving way around the words, which is the rule this
+        // file exists to hold.
+        if (find.byType(TextField).evaluate().isEmpty) {
+          // Not `.first`: a first-finder throws on an empty match rather
+          // than reporting one, and scrollUntilVisible asks it that very
+          // question on each drag.
+          await tester.scrollUntilVisible(
+            find.byType(TextField),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await tester.enterText(
           find.byType(TextField).first,
           'nothing matches this',
@@ -98,7 +113,7 @@ void main() {
 
         expect(find.text('No recipes match'), findsOneWidget);
         expect(
-          find.textContaining('Nothing matches'),
+          find.textContaining('Nothing in homemade matches'),
           findsOneWidget,
           reason: 'the reason has to survive too, not just the heading',
         );
@@ -121,6 +136,15 @@ void main() {
         await tester.tap(tabFor('/recipes'));
         await pumpFrames(tester);
 
+        // See the sibling above: at three times the text the field is below
+        // the chrome, which is the layout giving way rather than failing.
+        if (find.byType(TextField).evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            find.byType(TextField),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await tester.enterText(find.byType(TextField).first, 'zzz');
         await pumpFrames(tester);
 

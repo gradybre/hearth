@@ -357,6 +357,13 @@ void main() {
         ],
       );
       await pumpFrames(tester);
+      // At three times the text the chrome above the list fills a phone, so
+      // the first row is below it and a lazy list has not built it.
+      await tester.scrollUntilVisible(
+        find.byType(RecipeCard),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
 
       final Text title = tester.widget<Text>(
         find.descendant(
@@ -381,6 +388,13 @@ void main() {
 
       await pumpHearthApp(tester, textScale: 3, recipes: <Recipe>[shortRibs()]);
       await pumpFrames(tester);
+      // At three times the text the chrome above the list fills the phone,
+      // so the row is below it and has not been built yet.
+      await tester.scrollUntilVisible(
+        find.text('Braised short ribs'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
 
       expect(find.byType(RecipeArt), findsNothing);
       expect(

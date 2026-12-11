@@ -28,7 +28,7 @@ void main() {
     await pumpHearthApp(tester);
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
   }
 
   Future<void> openExistingRecipe(WidgetTester tester) async {
@@ -184,7 +184,7 @@ void main() {
       await pumpHearthApp(tester);
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
 
       await tester.tap(find.text('Cancel'));
       await pumpFrames(tester, frames: 16);
@@ -213,7 +213,7 @@ void main() {
 
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 20);
 
       expect(find.text('Unfinished changes'), findsOneWidget);
@@ -247,7 +247,7 @@ void main() {
 
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 20);
 
       await tester.tap(find.text('Discard them'));
@@ -325,7 +325,7 @@ void main() {
 
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 20);
       await tester.tap(find.text('Restore'));
       await pumpFrames(tester, frames: 20);
@@ -355,7 +355,7 @@ void main() {
 
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 20);
 
       await tester.tap(find.text('Add a section'));
@@ -379,7 +379,7 @@ void main() {
       await pumpHearthApp(tester);
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       await pumpFrames(tester, frames: 20);
 
       expect(find.text('Unfinished changes'), findsNothing);

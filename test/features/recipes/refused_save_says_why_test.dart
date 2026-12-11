@@ -13,7 +13,7 @@ import '../../support/app_harness.dart';
 /// somebody listening to the screen was given no reason whatsoever.
 void main() {
   Future<void> openNewRecipe(WidgetTester tester) async {
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester, frames: 12);
   }
 

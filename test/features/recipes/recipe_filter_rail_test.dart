@@ -205,10 +205,6 @@ void main() {
         'Under 30 min',
         'Protein 30 g+',
         'Under 600 kcal',
-        // Behind Filters since the November 2026 templates, with the other
-        // narrowings. The row above the list is a scope, and this is not
-        // one: it combines with Favourites rather than replacing it.
-        'Eaten out',
       ]) {
         expect(
           find.descendant(of: bar, matching: find.text(buried)),
@@ -369,8 +365,8 @@ void main() {
       await pickInSheet(tester, 'Under 30 min');
       expect(find.text('Filters (2)'), findsOneWidget);
 
-      // And Eaten out does live behind it, so it counts.
-      await pickInSheet(tester, 'Eaten out');
+      // And a third narrowing of a different kind counts too.
+      await pickInSheet(tester, 'Under 600 kcal');
       expect(find.text('Filters (3)'), findsOneWidget);
     });
 
@@ -483,7 +479,7 @@ void main() {
       await openLibrary(tester, size: const Size(320, 568), textScale: 3.0);
 
       await reach(tester, find.text('Favorites'));
-      await pickInSheet(tester, 'Eaten out');
+      await pickInSheet(tester, 'Under 30 min');
 
       expect(tester.takeException(), isNull);
     });

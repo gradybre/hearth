@@ -699,8 +699,11 @@ class RecipeFilterController extends Notifier<RecipeFilter> {
   /// "favourites" on every second press.
   void setFavoritesOnly(bool value) =>
       state = state.copyWith(favoritesOnly: value);
-  void toggleEatenOutOnly() =>
-      state = state.copyWith(eatenOutOnly: !state.eatenOutOnly);
+
+  /// Which half of the library is shown — set, never toggled, for the same
+  /// reason [setFavoritesOnly] is: pressing the scope you are already on has
+  /// to leave you where you are.
+  void chooseScope(RecipeScope value) => state = state.copyWith(scope: value);
   void toggleTag(String tag) => state = state.toggleTag(tag);
   void toggleCuisine(String cuisine) => state = state.toggleCuisine(cuisine);
   void toggleCollection(String id) => state = state.toggleCollection(id);
@@ -728,7 +731,13 @@ class RecipeFilterController extends Notifier<RecipeFilter> {
   /// filters has no business reordering the list under the user.
   void clearChips() => state = RecipeFilter(text: state.text, sort: state.sort);
 
-  void clearAll() => state = RecipeFilter(sort: state.sort);
+  /// Clears the narrowings and leaves the rest.
+  ///
+  /// Sort survives because it hides nothing, and the scope because it is
+  /// where you are rather than something you applied — being thrown back
+  /// into homemade by a button labelled "Clear search and filters" would be
+  /// the control doing something its words do not say.
+  void clearAll() => state = RecipeFilter(sort: state.sort, scope: state.scope);
 }
 
 /// The library as the screen shows it: filtered, and favourites first.

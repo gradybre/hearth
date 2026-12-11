@@ -215,7 +215,7 @@ void main() {
     expect(find.text('Add'), findsOneWidget);
     await tester.tap(find.text('Add'));
     await pumpFrames(tester, frames: 12);
-    expect(find.text('Write a recipe'), findsOneWidget);
+    expect(find.text('Write or paste a recipe'), findsOneWidget);
   });
 
   testWidgets('the way in says what it is at the largest text', (

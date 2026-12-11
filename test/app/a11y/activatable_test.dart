@@ -224,7 +224,7 @@ void main() {
       );
       await tester.tap(find.text('Recipes').last);
       await pumpFrames(tester);
-      await addRecipeVia(tester, 'Eat out');
+      await addRecipeVia(tester, 'Build what you ordered');
       await pumpFrames(tester, frames: 12);
       await tester.tap(find.text("Freddy's"));
       await pumpFrames(tester, frames: 12);

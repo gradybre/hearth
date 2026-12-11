@@ -118,6 +118,14 @@ class _LibraryList extends ConsumerWidget {
     // once it has anything in it, a filter that matches nothing still needs
     // the controls on screen to be undone.
     final bool hasLibrary = (library.value ?? const <Recipe>[]).isNotEmpty;
+    // Whether the half you are *not* looking at has anything in it. With a
+    // scope switch, "no recipes match" is a half-truth the moment the other
+    // half is full — somebody who has only ever eaten out would otherwise
+    // open Recipes, see nothing, and conclude the app had lost them.
+    final bool otherHalfHasSome = (library.value ?? const <Recipe>[]).any(
+      (Recipe recipe) =>
+          recipe.isEatenOut != (filter.scope == RecipeScope.restaurant),
+    );
 
     return library.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -177,6 +185,70 @@ class _LibraryList extends ConsumerWidget {
             ),
             const SliverToBoxAdapter(child: SizedBox(height: HearthSpacing.md)),
             if (hasLibrary) ...<Widget>[
+              // Dropped past the reflow threshold. It is the one line here
+              // that names nothing and goes nowhere — at twice the text it
+              // wraps to three lines and pushes the search field off a
+              // 320pt phone, and a decoration that costs somebody the
+              // control below it is not worth its room (§6.3).
+              if (A11y.scaleOf(context) < A11y.reflowThreshold)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      HearthSpacing.xs,
+                      gutter,
+                      0,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.people_outline,
+                          size: 16,
+                          color: context.colors.textMuted,
+                        ),
+                        const SizedBox(width: HearthSpacing.xs),
+                        // Flexible, not bare: at three times the text these
+                        // three words are wider than a 320pt phone, and the
+                        // line has to wrap rather than overflow (§6.3).
+                        Flexible(
+                          child: Text(
+                            'Your household collection',
+                            style: context.text.metadata.copyWith(
+                              color: context.colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: HearthSpacing.md),
+              ),
+              // Which half of the library you are in, above the search field
+              // it scopes. Cooking at home and eating out are two tasks with
+              // two vocabularies; the Foods library already splits the same
+              // way, and the words for the other half are always on screen.
+              //
+              // Hidden while the library is genuinely empty, for the same
+              // reason the search field is: a choice between two empty
+              // halves is not a choice, and on a 320pt phone at three times
+              // the text it is chrome taken from the one sentence that
+              // screen exists to say.
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: _ScopeSwitch(
+                    scope: filter.scope,
+                    onChosen: ref
+                        .read(recipeFilterProvider.notifier)
+                        .chooseScope,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: HearthSpacing.md),
+              ),
               SliverToBoxAdapter(child: RecipeFilterBar(gutter: gutter)),
               const SliverToBoxAdapter(
                 child: SizedBox(height: HearthSpacing.md),
@@ -202,6 +274,14 @@ class _LibraryList extends ConsumerWidget {
                 child: _NoMatches(
                   gutter: gutter,
                   filter: filter,
+                  otherHalfHasSome: otherHalfHasSome,
+                  onOtherHalf: () => ref
+                      .read(recipeFilterProvider.notifier)
+                      .chooseScope(
+                        filter.scope == RecipeScope.restaurant
+                            ? RecipeScope.homemade
+                            : RecipeScope.restaurant,
+                      ),
                   onClear: () =>
                       ref.read(recipeFilterProvider.notifier).clearAll(),
                 ),
@@ -223,6 +303,89 @@ class _LibraryList extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Which half of the library the list is showing (screen S22, spec §5.2).
+///
+/// A scope, not a filter: both halves are named here at once and either is
+/// one tap away, so nothing is hidden and the list never has to be guessed
+/// at. The Foods library's own switch is the precedent, down to the Wrap —
+/// at three times the text two labelled words are wider than a small phone,
+/// and honouring dynamic type means the layout gives way rather than the
+/// words (spec §6.3).
+class _ScopeSwitch extends StatelessWidget {
+  const _ScopeSwitch({required this.scope, required this.onChosen});
+
+  final RecipeScope scope;
+  final ValueChanged<RecipeScope> onChosen;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: HearthSpacing.lg,
+    runSpacing: HearthSpacing.sm,
+    children: <Widget>[
+      for (final RecipeScope option in RecipeScope.values)
+        _ScopeWord(
+          label: option.label,
+          selected: option == scope,
+          onTap: () => onChosen(option),
+        ),
+    ],
+  );
+}
+
+class _ScopeWord extends StatelessWidget {
+  const _ScopeWord({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final HearthColors colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: Key('recipe-scope-$label'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HearthRadius.sm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: HearthTouch.minTarget),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                selected ? label.toUpperCase() : label,
+                style: context.text.label.copyWith(
+                  color: selected ? colors.textPrimary : colors.accent,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: HearthSpacing.xxs),
+              // Never colour alone (§6.3). The chosen half carries a rule
+              // under it and the other carries none, so which one you are
+              // in survives a monochrome screen and a colour-blind reader.
+              SizedBox(
+                height: 2,
+                width: 56,
+                child: selected
+                    ? ColoredBox(color: colors.accent)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -387,12 +550,17 @@ class _NoMatches extends StatelessWidget {
   const _NoMatches({
     required this.gutter,
     required this.filter,
+    required this.otherHalfHasSome,
+    required this.onOtherHalf,
     required this.onClear,
   });
 
   final double gutter;
   final RecipeFilter filter;
 
+  /// Whether the half not on screen has anything in it.
+  final bool otherHalfHasSome;
+  final VoidCallback onOtherHalf;
   final VoidCallback onClear;
 
   @override
@@ -412,11 +580,27 @@ class _NoMatches extends StatelessWidget {
         const SizedBox(height: HearthSpacing.sm),
         Text(
           filter.text.trim().isEmpty
-              ? 'Nothing in the library fits these filters.'
-              : 'Nothing matches "${filter.text.trim()}".',
+              ? 'Nothing in ${filter.scope.label.toLowerCase()} fits these '
+                    'filters.'
+              : 'Nothing in ${filter.scope.label.toLowerCase()} matches '
+                    '"${filter.text.trim()}".',
           style: context.text.body.copyWith(color: colors.textSecondary),
           textAlign: TextAlign.center,
         ),
+        // The scope is not one of the filters Clear undoes, so an empty
+        // half has to offer the full one itself.
+        if (otherHalfHasSome) ...<Widget>[
+          const SizedBox(height: HearthSpacing.sm),
+          TextButton(
+            key: const Key('recipe-scope-other-half'),
+            onPressed: onOtherHalf,
+            child: Text(
+              filter.scope == RecipeScope.restaurant
+                  ? 'Look in homemade instead'
+                  : 'Look in restaurant orders instead',
+            ),
+          ),
+        ],
         // A calorie or protein chip excludes any recipe whose
         // ingredients aren't all matched to foods — filtering on a
         // number that is missing half the dish would be worse than

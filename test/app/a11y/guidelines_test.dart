@@ -1066,7 +1066,7 @@ final List<_Destination> _destinations = <_Destination>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Write a recipe'));
+      await tools.reach(find.text('Write or paste a recipe'));
     },
     arrived: find.text('New recipe'),
   ),
@@ -1114,7 +1114,7 @@ final List<_Destination> _destinations = <_Destination>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
       await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Eat out'));
+      await tools.reach(find.text('Build what you ordered'));
     },
     arrived: find.text('Chopt'),
   ),
