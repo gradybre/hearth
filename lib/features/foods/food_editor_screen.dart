@@ -1012,7 +1012,7 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
 
     return UnsavedWorkGuard(
       isDirty: () => _isDirty,
-      what: 'food',
+      what: 'this food',
       child: Scaffold(
         backgroundColor: colors.background,
         appBar: AppBar(
@@ -1217,7 +1217,7 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
 
     final bool restore = await UnsavedWorkGuard.offerDraft(
       context,
-      what: 'food',
+      what: 'this food',
       stale: stale,
     );
     if (!_canReturnFood) return;
@@ -1243,7 +1243,7 @@ class _FoodEditorScreenState extends ConsumerState<FoodEditorScreen> {
       return;
     }
     final NavigatorState navigator = Navigator.of(context);
-    if (await UnsavedWorkGuard.confirm(context, 'food')) navigator.pop();
+    if (await UnsavedWorkGuard.confirm(context, 'this food')) navigator.pop();
   }
 }
 

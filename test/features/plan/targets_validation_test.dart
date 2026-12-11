@@ -206,4 +206,69 @@ void main() {
       reason: 'a complaint about what you have just changed is noise',
     );
   });
+
+  group('leaving', () {
+    testWidgets('a sheet nobody typed in closes on the first tap', (
+      WidgetTester tester,
+    ) async {
+      // `_dirty` was already tracked here, for whether the ongoing
+      // boundary may be stopped. It just was not consulted on the way out
+      // (review N07, defect F01). Asking every time would teach people to
+      // press Discard without reading it.
+      await openTargets(tester);
+
+      final Finder cancel = find.text('Cancel');
+      await tester.ensureVisible(cancel);
+      await pumpFrames(tester, frames: 2);
+      await tester.tap(cancel);
+      await pumpFrames(tester, frames: 20);
+
+      expect(find.textContaining('Discard'), findsNothing);
+      expect(
+        find.widgetWithText(FilledButton, 'Save targets'),
+        findsNothing,
+        reason: 'the sheet closed',
+      );
+    });
+
+    testWidgets('but seven typed targets are asked about', (
+      WidgetTester tester,
+    ) async {
+      await openTargets(tester);
+      await type(tester, 'kcal', '2200');
+
+      final Finder cancel = find.text('Cancel');
+      await tester.ensureVisible(cancel);
+      await pumpFrames(tester, frames: 2);
+      await tester.tap(cancel);
+      await pumpFrames(tester, frames: 20);
+
+      expect(find.text('Discard these targets?'), findsOneWidget);
+    });
+
+    testWidgets('and keep editing leaves the number where it was typed', (
+      WidgetTester tester,
+    ) async {
+      await openTargets(tester);
+      await type(tester, 'kcal', '2200');
+
+      final Finder cancel = find.text('Cancel');
+      await tester.ensureVisible(cancel);
+      await pumpFrames(tester, frames: 2);
+      await tester.tap(cancel);
+      await pumpFrames(tester, frames: 20);
+      await tester.tap(find.text('Keep editing'));
+      await pumpFrames(tester, frames: 20);
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('target-kcal')),
+            )
+            .controller
+            ?.text,
+        '2200',
+      );
+    });
+  });
 }

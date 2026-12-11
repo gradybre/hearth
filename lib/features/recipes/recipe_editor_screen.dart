@@ -1035,7 +1035,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     return UnsavedWorkGuard(
       isDirty: () => _isDirty,
-      what: 'recipe',
+      what: 'this recipe',
       child: Scaffold(
         backgroundColor: colors.background,
         appBar: AppBar(
@@ -1371,7 +1371,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       return;
     }
     final NavigatorState navigator = Navigator.of(context);
-    if (await UnsavedWorkGuard.confirm(context, 'recipe')) navigator.pop();
+    if (await UnsavedWorkGuard.confirm(context, 'this recipe')) navigator.pop();
   }
 
   /// What is already filled in down there, said while it is shut.
@@ -1441,7 +1441,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     final bool restore = await UnsavedWorkGuard.offerDraft(
       context,
-      what: 'recipe',
+      what: 'this recipe',
       stale: stale,
     );
     if (!mounted) return;

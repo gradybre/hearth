@@ -6,6 +6,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/error_summary.dart';
+import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/planning/day_format.dart';
 import '../../domain/planning/day_progress.dart';
@@ -483,10 +484,26 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
                 spacing: HearthSpacing.sm,
                 overflowSpacing: HearthSpacing.sm,
                 children: <Widget>[
+                  // `_dirty` was already tracked, for whether the ongoing
+                  // boundary may be stopped — it just was not consulted on
+                  // the way out, so seven typed targets went to one tap on
+                  // Cancel or one back gesture (review N07, defect F01).
                   TextButton(
                     onPressed: _saving
                         ? null
-                        : () => Navigator.of(context).pop(),
+                        : () async {
+                            if (!_dirty) {
+                              Navigator.of(context).pop();
+                              return;
+                            }
+                            if (await UnsavedWorkGuard.confirm(
+                                  context,
+                                  'these targets',
+                                ) &&
+                                context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          },
                     child: const Text('Cancel'),
                   ),
                   FilledButton(

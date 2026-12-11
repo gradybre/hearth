@@ -21,16 +21,17 @@ class UnsavedWorkGuard extends StatelessWidget {
   const UnsavedWorkGuard({
     required this.isDirty,
     required this.child,
-    this.what = 'changes',
+    this.what = 'these changes',
     super.key,
   });
 
   /// Whether anything would be lost by leaving now.
   final bool Function() isDirty;
 
-  /// What the dialog says is at stake — "recipe", "food". Named rather than
-  /// generic because "Discard changes?" over a half-typed recipe is a
-  /// question about something the reader has to work out for themselves.
+  /// What the dialog says is at stake, as a noun phrase: "this recipe",
+  /// "these targets". Named rather than generic because "Discard changes?"
+  /// over a half-typed recipe is a question about something the reader has
+  /// to work out for themselves.
   final String what;
 
   final Widget child;
@@ -47,7 +48,10 @@ class UnsavedWorkGuard extends StatelessWidget {
         // Scrolls, so the buttons stay reachable when the type is turned up (§6.3).
         scrollable: true,
         backgroundColor: context.colors.surface,
-        title: Text('Discard this $what?', style: context.text.sectionHeader),
+        // The whole noun phrase, not a bare noun with "this" bolted on:
+        // the fourth caller was a plural and "Discard this these targets?"
+        // is what a template with one shape built in gives you.
+        title: Text('Discard $what?', style: context.text.sectionHeader),
         content: Text(
           'What you have typed has not been saved.',
           style: context.text.body,
