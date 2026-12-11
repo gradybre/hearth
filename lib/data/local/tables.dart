@@ -511,6 +511,46 @@ class RecipeFavorites extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{userId, recipeId};
 }
 
+/// A food somebody reaches for often, kept to hand (review N13).
+///
+/// **Personal, like a favourite recipe, and deliberately not a household
+/// ingredient default.** Those two look alike and do opposite things: a
+/// default changes what every recipe in the house matches an ingredient
+/// wording to, for both people. This changes what *you* are offered when you
+/// log. Pinning a protein shake must not quietly decide what "protein
+/// powder" means in your partner's recipe, which is why N13 says to keep
+/// them apart and why this is keyed by user.
+///
+/// Carries a preferred logging portion, because the point is that the daily
+/// yogurt is one tap: the food alone still leaves an amount to type.
+@DataClassName('PinnedFoodRow')
+class PinnedFoods extends Table {
+  TextColumn get userId => text()();
+  TextColumn get foodId =>
+      text().references(Foods, #id, onDelete: KeyAction.cascade)();
+
+  /// Which serving to log this as. Null means the food's own preference,
+  /// which is what the picker would offer anyway.
+  ///
+  /// No reference to [FoodServingOptions], for the reason
+  /// `foods.preferredServingId` records: a food's serving rows are deleted
+  /// and reinserted on every write, so a key would have to hold against rows
+  /// that momentarily do not exist. A named serving that has since gone
+  /// falls back, rather than stranding the pin.
+  TextColumn get servingOptionId => text().nullable()();
+
+  /// How many of that serving. Null means one.
+  RealColumn get amount => real().nullable()();
+
+  /// Where it sits in the pinned list, so the order is the user's.
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{userId, foodId};
+}
+
 /// A "cookbook" — a household-shared grouping of recipes (spec §5.2).
 @DataClassName('CollectionRow')
 class Collections extends Table {

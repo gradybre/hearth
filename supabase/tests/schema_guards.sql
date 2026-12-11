@@ -13,6 +13,108 @@
 
 \set ON_ERROR_STOP on
 
+-- A pin is personal, and stays personal in a shared household (N13).
+--
+-- Executed rather than written down, because the whole point of N13 is that
+-- a pin must not behave like a household default: the policy is the only
+-- thing keeping "my daily yogurt" out of my partner's list, and a policy is
+-- a claim until something runs it.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  partner uuid := gen_random_uuid();
+  stranger uuid := gen_random_uuid();
+  house uuid;
+  outside_house uuid;
+  shared_food uuid := gen_random_uuid();
+  outside_food uuid := gen_random_uuid();
+  visible integer;
+begin
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, created_at, updated_at
+  ) values
+    (alice, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', alice::text || '@example.test', 'x', now(), now(), now()),
+    (partner, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', partner::text || '@example.test', 'x', now(), now(), now()),
+    (stranger, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', stranger::text || '@example.test', 'x', now(), now(), now());
+  -- Signup gives each of them a household of one (guard 3 below). Alice and
+  -- her partner share hers; the stranger keeps his, which is the outside one.
+  select household_id into house from public.profiles where id = alice;
+  select household_id into outside_house from public.profiles where id = stranger;
+  update public.profiles set household_id = house where id = partner;
+  if house is null or outside_house is null or house = outside_house then
+    raise exception 'Guard setup failed to produce two distinct households';
+  end if;
+
+  -- A food in the household, and one outside it.
+  insert into public.foods (id, household_id, name, updated_at) values
+    (shared_food, house, 'Yogurt', now()),
+    (outside_food, outside_house, 'Someone else''s yogurt', now());
+
+  set local role authenticated;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', alice, 'role', 'authenticated')::text, true);
+  insert into public.pinned_foods (user_id, food_id, amount, updated_at)
+    values (alice, shared_food, 1.5, now());
+
+  -- Null means one, and a zero amount is a pin for eating none of it.
+  begin
+    insert into public.pinned_foods (user_id, food_id, amount, updated_at)
+      values (alice, outside_food, 0, now());
+    raise exception 'A pin accepted an amount of zero';
+  exception when check_violation then null;
+       when insufficient_privilege then null;
+  end;
+
+  -- A pin may not name a food from another household, even one's own pin.
+  begin
+    insert into public.pinned_foods (user_id, food_id, updated_at)
+      values (alice, outside_food, now());
+    raise exception 'A pin named a food outside the household';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', partner, 'role', 'authenticated')::text, true);
+  select count(*) into visible from public.pinned_foods where user_id = alice;
+  if visible <> 0 then
+    raise exception 'A household partner can read another person''s pins';
+  end if;
+  update public.pinned_foods set amount = 9 where user_id = alice;
+  get diagnostics visible = row_count;
+  if visible <> 0 then
+    raise exception 'A household partner can change another person''s pins';
+  end if;
+  delete from public.pinned_foods where user_id = alice;
+  get diagnostics visible = row_count;
+  if visible <> 0 then
+    raise exception 'A household partner can unpin another person''s food';
+  end if;
+  begin
+    insert into public.pinned_foods (user_id, food_id, updated_at)
+      values (alice, shared_food, now());
+    raise exception 'A household partner can pin on another person''s behalf';
+  exception when insufficient_privilege then null;
+       when unique_violation then
+         raise exception 'A partner''s insert reached the row rather than the policy';
+  end;
+
+  -- And the owner cannot hand a pin to somebody else.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', alice, 'role', 'authenticated')::text, true);
+  begin
+    update public.pinned_foods set user_id = partner where user_id = alice;
+    raise exception 'A pin can be reassigned to another person';
+  exception when insufficient_privilege then null;
+  end;
+
+  reset role;
+  raise notice 'pinned food privacy guards passed';
+end $$;
+
 -- Ongoing targets are private even when two people share a household.
 do $$
 declare

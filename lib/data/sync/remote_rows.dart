@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/text/text_normaliser.dart';
 import '../local/hearth_database.dart';
+import '../local/pinned_food_store.dart';
 import '../mappers/shopping_mapper.dart';
 import '../mappers/sync_payload.dart';
 import '../remote/supabase_remote_gateway.dart';
@@ -534,6 +535,71 @@ class RemoteRows {
               userId: userId,
               recipeId: recipeId,
               createdAt: now,
+            ),
+          );
+    }
+  }
+
+  /// The same reconcile for one person's pinned foods (review N13).
+  ///
+  /// **This is how an unpin travels to the other phone**, and it is why
+  /// `pinned_foods` carries no `is_deleted` column. Non-negotiable 3 requires
+  /// a deletion to be able to travel, on the grounds that an absence cannot —
+  /// true of every table pulled by changed-since, which is every table that
+  /// rule names. This one is fetched whole, so absence is a positive signal
+  /// and arrives as one. [SupabaseRemoteGateway.softDeleteTables] records why
+  /// the two membership tables are deliberately out of that set: a flag as
+  /// well would be a second mechanism for the same fact, and the two would
+  /// eventually disagree.
+  ///
+  /// Unlike the pin itself, the *portion* does have an `updated_at`. The
+  /// server's is still taken: a pin edited on two phones is the same conflict
+  /// a favourite cannot have, and last-write-wins is what every other table
+  /// here does. The pending-write exception below is what protects the pin
+  /// made on a train.
+  Future<void> replacePins({
+    required String userId,
+    required Map<String, PinnedFood> remote,
+    required Future<bool> Function(String entityId) hasPendingWrite,
+  }) async {
+    final List<PinnedFoodRow> local = await (_db.select(
+      _db.pinnedFoods,
+    )..where(($PinnedFoodsTable p) => p.userId.equals(userId))).get();
+
+    for (final PinnedFoodRow row in local) {
+      if (remote.containsKey(row.foodId)) continue;
+      // The exception that matters: a pin tapped offline has not reached the
+      // server, so its absence there is silence rather than a removal.
+      // Without this, the first pull after pinning would undo it.
+      if (await hasPendingWrite('$userId/${row.foodId}')) continue;
+      await (_db.delete(_db.pinnedFoods)..where(
+            ($PinnedFoodsTable p) =>
+                p.userId.equals(userId) & p.foodId.equals(row.foodId),
+          ))
+          .go();
+    }
+
+    // Same guard as the favourites above: a pin naming a food this device has
+    // not got would break the local foreign key and take the whole pull down
+    // with it. The pin is not lost — the next pass, with the food present,
+    // writes it.
+    final Set<String> knownFoods = <String>{
+      for (final FoodRow row in await _db.select(_db.foods).get()) row.id,
+    };
+
+    for (final PinnedFood pin in remote.values) {
+      if (!knownFoods.contains(pin.foodId)) continue;
+      if (await hasPendingWrite('$userId/${pin.foodId}')) continue;
+      await _db
+          .into(_db.pinnedFoods)
+          .insertOnConflictUpdate(
+            PinnedFoodRow(
+              userId: userId,
+              foodId: pin.foodId,
+              servingOptionId: pin.servingOptionId,
+              amount: pin.amount,
+              sortOrder: pin.sortOrder,
+              updatedAt: pin.updatedAt,
             ),
           );
     }

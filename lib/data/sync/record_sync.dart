@@ -1,4 +1,5 @@
 import '../local/pending_write_store.dart';
+import '../local/pinned_food_store.dart';
 import '../local/preference_store.dart';
 import '../remote/remote_gateway.dart';
 import 'remote_rows.dart';
@@ -191,6 +192,10 @@ class RecordSync {
       final List<RemoteRecord> memberships = await _engine.fetchAll(
         'recipe_collections',
       );
+      // Pinned foods join these two because they are reconciled the same way
+      // — fetched whole, absence read as removal — and because that is what
+      // lets an unpin travel without an `is_deleted` column (review N13).
+      final List<RemoteRecord> pins = await _engine.fetchAll('pinned_foods');
       if (await _checkpoints.hasEnded(pass)) return null;
       final DateTime now = DateTime.now().toUtc();
 
@@ -202,6 +207,26 @@ class RecordSync {
         },
         hasPendingWrite: _queue.hasPendingFor,
         now: now,
+      );
+
+      await _rows.replacePins(
+        userId: pass.scope.userId,
+        remote: <String, PinnedFood>{
+          for (final RemoteRecord record in pins)
+            '${record.payload['food_id']}': PinnedFood(
+              foodId: '${record.payload['food_id']}',
+              servingOptionId: record.payload['serving_option_id'] as String?,
+              amount: (record.payload['amount'] as num?)?.toDouble(),
+              sortOrder: (record.payload['sort_order'] as num?)?.toInt() ?? 0,
+              // The server's own timestamp, not this device's clock: it is
+              // what a later pull compares against.
+              updatedAt:
+                  DateTime.tryParse('${record.payload['updated_at']}')
+                      ?.toUtc() ??
+                  now,
+            ),
+        },
+        hasPendingWrite: _queue.hasPendingFor,
       );
 
       await _rows.replaceMemberships(
