@@ -10,6 +10,7 @@ import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
@@ -91,8 +92,18 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
 
     return week.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object e, StackTrace s) =>
-          Center(child: Text('The week could not be read.\n$e')),
+      // Was `Text('The week could not be read.\n$e')` — the exception is a
+      // sentence for whoever wrote the code, and there was no way to try
+      // again (review N07).
+      error: (Object e, StackTrace s) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(gutter),
+          child: UnreadableNotice(
+            what: 'This week could not be read.',
+            onRetry: () => ref.invalidate(weekEntriesProvider),
+          ),
+        ),
+      ),
       data: (Map<DateTime, List<MealPlanEntry>> byDay) {
         Widget page(List<Widget> content) => ReadingColumn(
           child: ListView(

@@ -13,6 +13,7 @@ import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/recipe_art.dart';
 import '../../app/widgets/screen_title.dart';
 import '../../app/widgets/swipe_to_delete.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
@@ -132,8 +133,7 @@ class _LibraryList extends ConsumerWidget {
 
     return library.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object error, StackTrace stack) =>
-          _LibraryError(error: error, gutter: gutter),
+      error: (Object error, StackTrace stack) => _LibraryError(gutter: gutter),
       data: (List<Recipe> recipes) {
         // Computed here rather than in the header so the button knows
         // whether it would find anything before it is offered.
@@ -1112,34 +1112,23 @@ class _EmptyLibrary extends StatelessWidget {
   }
 }
 
-class _LibraryError extends StatelessWidget {
-  const _LibraryError({required this.error, required this.gutter});
+/// This one had the icon and the plain sentence already, and then printed
+/// the exception under them and offered nothing to do (review N07).
+class _LibraryError extends ConsumerWidget {
+  const _LibraryError({required this.gutter});
 
-  final Object error;
   final double gutter;
 
   @override
-  Widget build(BuildContext context) {
-    final HearthColors colors = context.colors;
-    return CentredMessage(
-      gutter: gutter,
-      children: <Widget>[
-        Icon(Icons.error_outline, color: colors.error),
-        const SizedBox(height: HearthSpacing.sm),
-        Text(
-          'The recipe library could not be read.',
-          style: context.text.body,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: HearthSpacing.xs),
-        Text(
-          '$error',
-          style: context.text.metadata.copyWith(color: colors.textMuted),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => CentredMessage(
+    gutter: gutter,
+    children: <Widget>[
+      UnreadableNotice(
+        what: 'Your recipe library could not be read.',
+        onRetry: () => ref.invalidate(recipeLibraryProvider),
+      ),
+    ],
+  );
 }
 
 /// The heart. Shared by the library card and the recipe screen.

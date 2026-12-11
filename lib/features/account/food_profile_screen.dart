@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../domain/models/food_profile.dart';
 
 /// What you want out of a recipe (spec §5.4, §5.8).
@@ -108,35 +109,16 @@ class _FoodProfileScreenState extends ConsumerState<FoodProfileScreen> {
       child: Center(
         child: Padding(
           padding: EdgeInsets.all(gutter),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Icon(
-                Icons.error_outline,
-                size: 32,
-                color: colors.textSecondary,
-                semanticLabel: 'Could not be read',
-              ),
-              const SizedBox(height: HearthSpacing.md),
-              Text(
-                'Your profile could not be read.',
-                textAlign: TextAlign.center,
-                style: context.text.sectionHeader,
-              ),
-              const SizedBox(height: HearthSpacing.sm),
-              Text(
+          // The consequence here is particular, so it is said in place of
+          // the general reassurance: the form is not drawn at all,
+          // because an empty one with a live Save is a way to overwrite
+          // what somebody wrote with nothing.
+          child: UnreadableNotice(
+            what: 'Your profile could not be read.',
+            reassurance:
                 'Nothing has changed. Editing is off until it loads, so an '
                 'empty form cannot be saved over what you wrote.',
-                textAlign: TextAlign.center,
-                style: context.text.body.copyWith(color: colors.textSecondary),
-              ),
-              const SizedBox(height: HearthSpacing.xl),
-              FilledButton(
-                onPressed: () => ref.invalidate(foodProfileProvider),
-                child: const Text('Try again'),
-              ),
-            ],
+            onRetry: () => ref.invalidate(foodProfileProvider),
           ),
         ),
       ),

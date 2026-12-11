@@ -11,6 +11,7 @@ import '../../app/widgets/figure_text.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../data/adapters/shopping_export.dart';
 import '../../data/auth/auth_gateway.dart';
 import '../../data/local/shopping_store.dart';
@@ -66,8 +67,17 @@ class ShoppingScreen extends ConsumerWidget {
           child: ReadingColumn(
             child: list.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (Object e, StackTrace s) =>
-                  Center(child: Text('The list could not be read.\n$e')),
+              // Review N07: a plain sentence and a way to try again, in
+              // place of the exception.
+              error: (Object e, StackTrace s) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(HearthSpacing.lg),
+                  child: UnreadableNotice(
+                    what: 'Your shopping list could not be read.',
+                    onRetry: () => ref.invalidate(shoppingListProvider),
+                  ),
+                ),
+              ),
               data: (ShoppingListSnapshot? snapshot) => _Body(
                 lines: snapshot?.lines ?? const <ShoppingLine>[],
                 gutter: gutter,

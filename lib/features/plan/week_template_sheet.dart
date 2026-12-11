@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/planning/week_template.dart';
 
@@ -110,9 +111,10 @@ class _ApplySheet extends ConsumerWidget {
       // "no saved weeks yet" — an answer about the saved weeks given by
       // something that never managed to ask (review N06).
       child: switch (saved) {
-        AsyncError(:final Object error) => _Unreadable(
-          error: error,
+        AsyncError() => UnreadableNotice(
+          what: 'Your saved weeks could not be read.',
           onRetry: () => ref.invalidate(weekTemplatesProvider),
+          compact: true,
         ),
         AsyncLoading() => const Padding(
           padding: EdgeInsets.symmetric(vertical: HearthSpacing.xl),
@@ -132,46 +134,6 @@ class _ApplySheet extends ConsumerWidget {
       },
     );
   }
-}
-
-/// What the sheet is when the saved weeks could not be read.
-class _Unreadable extends StatelessWidget {
-  const _Unreadable({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      Row(
-        children: <Widget>[
-          Icon(
-            Icons.error_outline,
-            size: 20,
-            color: context.colors.textSecondary,
-            semanticLabel: 'Could not be read',
-          ),
-          const SizedBox(width: HearthSpacing.sm),
-          Expanded(
-            child: Text(
-              'Your saved weeks could not be read.',
-              style: context.text.body,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: HearthSpacing.xs),
-      Text(
-        'Nothing has been lost — this is a read, not a write.',
-        style: context.text.metadata.copyWith(color: context.colors.textMuted),
-      ),
-      const SizedBox(height: HearthSpacing.md),
-      FilledButton(onPressed: onRetry, child: const Text('Try again')),
-    ],
-  );
 }
 
 /// The saved weeks, each with what it holds and what can be done to it.

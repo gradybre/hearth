@@ -14,6 +14,7 @@ import '../../app/widgets/minor_nutrient_bars.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../app/widgets/undo_snackbar.dart';
+import '../../app/widgets/unreadable_notice.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../domain/format/figure_format.dart';
 import '../../domain/models/food.dart';
@@ -88,8 +89,21 @@ class DayScreen extends ConsumerWidget {
 
     return entries.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (Object e, StackTrace s) =>
-          Center(child: Text('The day could not be read.\n$e')),
+      // The day is the screen Hearth opens on, so this is the failure most
+      // likely to be the first thing somebody sees. It said the exception
+      // and offered nothing (review N07).
+      error: (Object e, StackTrace s) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(HearthSpacing.lg),
+          child: UnreadableNotice(
+            what: 'This day could not be read.',
+            reassurance:
+                'Nothing has been lost — this is a read, not a write. '
+                'Anything you logged is still here.',
+            onRetry: () => ref.invalidate(dayEntriesProvider),
+          ),
+        ),
+      ),
       data: (List<MealPlanEntry> raw) {
         final List<ResolvedEntry> resolved = EntryResolver.resolveAll(
           raw,
