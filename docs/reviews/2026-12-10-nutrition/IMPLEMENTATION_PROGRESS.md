@@ -377,7 +377,105 @@ and app suites green at +4124.
   `ensureVisible` — a fact about the test, not the widget. The test taps
   the button now and says so.
 
-## Phase F — one nutrition language (N03, N10) · not started
+## Phase F — one nutrition language (N03, N10) · done
+
+Two commits. Both findings were bigger than reported, and in the same
+way: the review counted the *visible* symptoms and the cause was a
+mechanism nobody owned.
+
+### N03 — one place decides what a qualified figure says · `c489c83`
+
+Ten hand-written `≈` and `'about '` literals, as reported. Also three
+spellings of **incomplete** the review did not count — `' known'`,
+`' (known)'`, and nothing — so two facts had five spellings between six
+files.
+
+The package review screen said one fact three times: the `≈` written into
+the digits, the basis saying "(approximate)", and an `approximate:` flag
+beside them. And that flag reached only the semantics label, so a sighted
+reader and a screen-reader user were told different things by one widget.
+`Qualify.spoken` now *delegates to* `Qualify.phrase` rather than being a
+second implementation that happens to agree.
+
+`QualifiedFigure` holds the distinctions the app was blurring: missing
+(`null`) from measured zero (`0`), and approximate (fuzzy) from partial
+(short). Caveats accumulate upward through a total, so a scaled,
+portioned, summed recipe still says one of its ingredients was an AI
+estimate. `NutritionLine` takes digits plus a qualification and asserts in
+debug if a caller smuggles a marker into the digits.
+
+`ui_vocabulary_test` had the bug written down as its expectation —
+`'about ≈385 calories per can.'`. A test can lock a defect in place as
+well as catch one, and that one had been green since it was written.
+
+Two things found while doing it. Routing the logged-details line through
+`Qualify` dropped the `×`, which belongs to the unit rather than to a
+separator the sentence glues on. And putting `partial` on all four macros
+gave "200 kcal or more · P 10 g or more · …" — true and unreadable; the
+caveats ride on the calorie figure the macros break down.
+
+### N10 — a centred dot reads as "and also" · `d24a82d`
+
+**"Week pl…"** was not a layout oversight. The header already measured
+whether a title fits and dropped the heading when none did. The
+measurement used the bare typography token; the painted `Text` resolves it
+merged with the ambient `DefaultTextStyle`, which contributes
+`letterSpacing: 0.25`. Nine characters is 2.25 points of tracking nobody
+counted — measured 221 against a 222-point slot, chose the 45pt role, and
+handed the `Text` something 223.2 wide. `maxLines: 1` with
+`softWrap: false` paints no overflow stripe and throws nothing, so the
+only evidence was a missing "an".
+
+**The light-mode targets sheet** was two correct mechanisms combining.
+`InkCard` swaps `Theme.data` for its subtree — the whole reason one dark
+card works in both modes. `showModalBottomSheet` captures the launching
+context's inherited themes, so a menu looks like what it came from.
+Neither is wrong; together they drew the entire sheet in ink on a light
+phone. The navigator's own context sits above every card.
+
+**The Day row's chain was only ever spoken.** `_detail` built
+"Recipe · planned · 2 servings" and dotted a warning on the end — five
+parts — while on screen those are separate lines. A centred dot is read as
+nothing, so a screen-reader user heard a run-on where a sighted reader got
+structure: the same asymmetry N03 found between `≈` and "about".
+
+**Tests.** `nutrition_qualification_test` (14), `ui_vocabulary_test`
+(rewritten, +2), `week_title_truncation_test` (8 — two phone widths × four
+text scales, asserting `RenderParagraph.didExceedMaxLines`),
+`targets_sheet_theme_test` (2). About 30 assertions moved to the new
+wording across 12 files. Full suite green at +7021 ~322.
+
+**Two judgement calls, for the record.**
+
+- "Today · Monday 8 December" became "Today, Monday 8 December". The brief
+  rules out comma-separated metadata chains; my reading is that the rule
+  targets chains of unlike facts, and that a relative day and the date it
+  resolves to are one fact in apposition. Same call in the recipe plan
+  sheet. One line in two files if Brendan disagrees.
+- I first made that header two lines — better hierarchy, and it pushed the
+  food picker off a 320×568 phone, which is what
+  `log_sheet_action_visible_test` exists to catch. Reverted. Logging speed
+  beats tidiness when they compete.
+
+**Remaining limitations.**
+
+- **The dot sweep is partial and deliberately so.** 109 ` · ` sites exist
+  in `lib/`. This phase converted the ones N10 names — logging, the day
+  row, saved details, the day picker, the recipe plan sheet — and left the
+  thermostat (a different pillar), shopping, and the macro-column
+  summaries. A mechanical 109-site rewrite would be unreviewable and would
+  touch areas this packet is not about. The remaining count is the honest
+  measure of what is left.
+- `_nutritionBasis` still joins its macro breakdown with dots — "P 10 g ·
+  C 30 g · F 5 g". That is N10's "named macro columns with units", which
+  is a layout change to a prose string used in subtitles and semantics
+  labels, not a separator swap. It wants doing with the columns, not
+  before them.
+- The `QualifiedFigure` plumbing reaches `NutritionLine` and the six prose
+  builders. It does **not** yet reach the repository layer, so a stored
+  `usesApproximatePackageNutrition` boolean is still what travels; the
+  caveat set is reconstructed at the edge. Widening the stored shape is a
+  schema question and belongs with phase G if at all.
 
 ## Phase G — portions and two new features (N11, N12, N13) · not started
 
