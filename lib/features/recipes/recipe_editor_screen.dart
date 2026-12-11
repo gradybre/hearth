@@ -11,6 +11,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/error_summary.dart';
 import '../../app/widgets/form_section.dart';
+import '../../app/widgets/undo_snackbar.dart';
 import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/adapters/label_reader.dart';
 import '../../data/adapters/recipe_ai.dart';
@@ -573,12 +574,43 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       ingredientMatchRepositoryProvider,
     );
     if (foodId == clearFoodSentinel) {
-      // Unmatching still forgets without being asked, and that asymmetry is
-      // deliberate. Taking a food off a line is a statement that the stored
-      // rule is wrong; leaving the rule in place would re-apply it on the
-      // next recipe and there would be no way to get rid of it from here.
-      await matches.forget(ingredient.name);
-      ref.invalidate(rememberedMatchesProvider);
+      // Taking a food off this line is not a decision about the household
+      // (review N20). It used to be: one unmatch silently deleted the
+      // stored rule for everyone, on the reasoning that there was
+      // otherwise no way to be rid of it from here. `/food/preferences`
+      // lists every remembered wording with its own Forget now, so that
+      // reasoning no longer holds — and deleting a shared rule as a side
+      // effect of an edit to one recipe is exactly the kind of silent
+      // widening §5.3 exists to prevent.
+      //
+      // So the narrow action happens, and the wide one is offered. It is
+      // offered rather than merely available because the rule will fill
+      // this line in again next time the recipe is opened, and somebody
+      // who has just removed it should hear that from the app rather than
+      // discover it.
+      final String? remembered = ref
+          .read(rememberedMatchesProvider)
+          .value?[normaliseKey(ingredient.name)];
+      if (remembered != null && mounted) {
+        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            duration: undoWindow,
+            content: Text(
+              'Removed from this recipe. The household still matches '
+              '“${ingredient.name}”, so this line may fill in again.',
+            ),
+            action: SnackBarAction(
+              label: 'Forget it',
+              onPressed: () async {
+                await matches.forget(ingredient.name);
+                ref.invalidate(rememberedMatchesProvider);
+              },
+            ),
+          ),
+        );
+      }
     } else if (chosen.remember) {
       await matches.remember(ingredientString: ingredient.name, foodId: foodId);
       ref.invalidate(rememberedMatchesProvider);
@@ -641,7 +673,11 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                       Icons.qr_code_scanner,
                       'Scan the packet instead',
                     ),
-                    (_FixChoice.unmatch, Icons.link_off, 'Unmatch this line'),
+                    (
+                      _FixChoice.unmatch,
+                      Icons.link_off,
+                      'Remove from this recipe',
+                    ),
                     (
                       _FixChoice.noMatch,
                       Icons.grass_outlined,

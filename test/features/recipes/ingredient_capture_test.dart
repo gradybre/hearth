@@ -327,7 +327,7 @@ void main() {
       expect(find.text('Add a serving in tbsp'), findsOneWidget);
       expect(find.text('Match a different food'), findsOneWidget);
       expect(find.text('Scan the packet instead'), findsOneWidget);
-      expect(find.text('Unmatch this line'), findsOneWidget);
+      expect(find.text('Remove from this recipe'), findsOneWidget);
     });
 
     testWidgets('reading the packet is offered above picking another food', (
@@ -414,7 +414,7 @@ void main() {
     ) async {
       await openFixSheet(tester);
 
-      await tester.tap(find.text('Unmatch this line'));
+      await tester.tap(find.text('Remove from this recipe'));
       await pumpFrames(tester, frames: 12);
 
       expect(find.text('tap to match a food'), findsWidgets);

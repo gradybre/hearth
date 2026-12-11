@@ -201,7 +201,7 @@ void main() {
       "Read the packet's label",
       'Match a different food',
       'Scan the packet instead',
-      'Unmatch this line',
+      'Remove from this recipe',
       "Nothing to match — it's a seasoning",
     ]) {
       await tester.ensureVisible(find.text(choice));

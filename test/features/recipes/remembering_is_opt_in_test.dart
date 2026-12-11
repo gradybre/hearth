@@ -153,12 +153,16 @@ void main() {
     );
   });
 
-  testWidgets('unmatching still forgets, without being asked', (
+  testWidgets('removing from this recipe leaves the household rule', (
     WidgetTester tester,
   ) async {
-    // The asymmetry is deliberate. Taking a food off a line says the stored
-    // rule is wrong; leaving it in place would re-apply it to the next recipe
-    // with no way to get rid of it from here.
+    // It used to forget without being asked, on the reasoning that there was
+    // no other way to be rid of a bad rule from here. `/food/preferences`
+    // lists every remembered wording with its own Forget now, so deleting a
+    // shared rule as a side effect of editing one recipe is the silent
+    // widening §5.3 exists to prevent (review N20).
+    //
+    // The narrow act happens; the wide one is offered beside it.
     final HearthDatabase db = await openPickerFor(
       tester,
       line: '100 g black beans',
@@ -176,7 +180,45 @@ void main() {
     // the sheet on it.
     await tester.tap(find.text('Black beans'));
     await pumpFrames(tester, frames: 12);
-    await tester.tap(find.text('Unmatch'));
+    await tester.tap(find.text('Remove from this recipe'));
+    await pumpFrames(tester, frames: 20);
+
+    expect(
+      (await remembered(db)).where((IngredientMatchRow r) => r.foodId != null),
+      hasLength(1),
+      reason: 'the household did not ask for its rule to be deleted',
+    );
+    expect(find.text('Forget it'), findsOneWidget);
+    expect(
+      find.textContaining('may fill in again'),
+      findsOneWidget,
+      reason:
+          'the rule will re-apply next time the recipe is opened, and that '
+          'should be heard rather than discovered',
+    );
+  });
+
+  testWidgets('and Forget it takes the household rule away too', (
+    WidgetTester tester,
+  ) async {
+    final HearthDatabase db = await openPickerFor(
+      tester,
+      line: '100 g black beans',
+      name: 'black beans',
+      foods: beans(),
+    );
+
+    await tester.tap(find.byKey(const Key('picker-remember')));
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('picker-option-food-beans')));
+    await pumpFrames(tester, frames: 20);
+    expect(await remembered(db), hasLength(1));
+
+    await tester.tap(find.text('Black beans'));
+    await pumpFrames(tester, frames: 12);
+    await tester.tap(find.text('Remove from this recipe'));
+    await pumpFrames(tester, frames: 20);
+    await tester.tap(find.text('Forget it'));
     await pumpFrames(tester, frames: 20);
 
     final List<IngredientMatchRow> rows = await remembered(db);

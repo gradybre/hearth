@@ -434,12 +434,18 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                         : 'Match "${widget.ingredientName}"',
                     style: context.text.sectionHeader,
                   ),
+                  // Says which of the two it is (review N20). "Unmatch"
+                  // read as one act and did two: it took the food off this
+                  // line and deleted the household's stored rule with it.
+                  // Only the first happens here now; forgetting the rule
+                  // is offered afterwards, and lives in full at
+                  // /food/preferences.
                   if (widget.offerUnmatch && widget.currentFoodId != null)
                     TextButton(
                       onPressed: () =>
                           Navigator.of(context)
                               .pop(const FoodChoice(clearFoodSentinel)),
-                      child: const Text('Unmatch'),
+                      child: const Text('Remove from this recipe'),
                     ),
                 ],
               ),
