@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:meta/meta.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
@@ -378,6 +377,21 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
       ? 'From your own foods'
       : 'From a restaurant menu';
 
+  /// What the list in front of you is, said rather than implied.
+  ///
+  /// F03's fix scoped this list in Phase 1 and said nothing about it. A
+  /// scoped list that does not announce its scope reads as the whole library
+  /// with things missing from it — which is how somebody concludes a food
+  /// they own has been lost, and enters it again.
+  String get _ownKitchenHeading => widget.kind == RecipeKind.eatenOut
+      ? "This restaurant's menu"
+      : 'Your household foods';
+
+  /// The scope as a short badge, for the line above the heading.
+  String get _scopeBadge => widget.kind == RecipeKind.eatenOut
+      ? 'EATEN OUT FOODS ONLY'
+      : 'AT HOME FOODS ONLY';
+
   String get _otherKitchenNote => widget.kind == RecipeKind.eatenOut
       ? 'Not suggested for a meal you ordered. Choose one only if that is '
             'really what you ate.'
@@ -458,12 +472,12 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: Text(
-                      'Remember "${widget.ingredientName}" for the household',
+                      'Remember this choice for "${widget.ingredientName}"',
                       style: context.text.body,
                     ),
                     subtitle: Text(
-                      'Every future recipe using this wording will use the '
-                      'food you pick. Leave it off to fix just this one.',
+                      'Shared with your household for future recipes. '
+                      'Existing recipes stay as they are.',
                       style: context.text.metadata.copyWith(
                         color: colors.textSecondary,
                       ),
@@ -496,31 +510,6 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                   prefixIcon: Icon(Icons.search, color: colors.textMuted),
                 ),
               ),
-              const SizedBox(height: HearthSpacing.sm),
-              Wrap(
-                spacing: HearthSpacing.sm,
-                runSpacing: HearthSpacing.sm,
-                children: [
-                  _ScanButton(onScanned: _useScanned),
-                  if (canReadLabels(ref))
-                    TextButton.icon(
-                      key: const Key('ingredient-picker-label'),
-                      onPressed: _capturing
-                          ? null
-                          : () => _createFood(readLabel: true),
-                      icon: const Icon(Icons.document_scanner_outlined),
-                      label: const Text('Read label'),
-                    ),
-                  TextButton.icon(
-                    key: const Key('ingredient-picker-manual'),
-                    onPressed: _capturing
-                        ? null
-                        : () => _createFood(readLabel: false),
-                    icon: const Icon(Icons.edit_note),
-                    label: const Text('Enter nutrition'),
-                  ),
-                ],
-              ),
               const SizedBox(height: HearthSpacing.md),
               library.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -539,6 +528,21 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.kind != null) ...[
+                        Text(
+                          _scopeBadge,
+                          style: context.text.metadata.copyWith(
+                            color: colors.accent,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: HearthSpacing.xxs),
+                        Text(
+                          _ownKitchenHeading,
+                          style: context.text.sectionHeader,
+                        ),
+                        const SizedBox(height: HearthSpacing.sm),
+                      ],
                       if (visible.isEmpty)
                         _NoFoods(
                           hasAny: foods.isNotEmpty,
@@ -603,6 +607,62 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                       ExternalFoodResults(
                         query: _search.text,
                         onSaved: _useScanned,
+                      ),
+                      // Below the foods, not above them (review F18). Three
+                      // capture buttons sat between the search box and the
+                      // first result, so the commonest outcome by far — the
+                      // food is already here — was the one you had to read
+                      // past. They are the answer to a question you only ask
+                      // once the list has failed you, so they sit where that
+                      // happens and say which question they answer.
+                      const SizedBox(height: HearthSpacing.lg),
+                      // Below the foods, not above them (review F18). Three
+                      // capture buttons sat between the search box and the
+                      // first result, so the commonest outcome by far — the
+                      // food is already here — was the one you had to read
+                      // past. They are the answer to a question you only ask
+                      // once the list has failed you, so they sit where that
+                      // happens and say which question they answer.
+                      //
+                      // Shown rather than folded: this is a draggable sheet,
+                      // and a disclosure below a long list has to be scrolled
+                      // to before it can be opened — which in a sheet is the
+                      // same gesture that dismisses it.
+                      Text(
+                        "Can't find your food?",
+                        style: context.text.sectionHeader,
+                      ),
+                      const SizedBox(height: HearthSpacing.xs),
+                      Text(
+                        'Scan it, read its label, or enter it by hand.',
+                        style: context.text.metadata.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: HearthSpacing.sm),
+                      Wrap(
+                        spacing: HearthSpacing.sm,
+                        runSpacing: HearthSpacing.sm,
+                        children: <Widget>[
+                          _ScanButton(onScanned: _useScanned),
+                          if (canReadLabels(ref))
+                            TextButton.icon(
+                              key: const Key('ingredient-picker-label'),
+                              onPressed: _capturing
+                                  ? null
+                                  : () => _createFood(readLabel: true),
+                              icon: const Icon(Icons.document_scanner_outlined),
+                              label: const Text('Read label'),
+                            ),
+                          TextButton.icon(
+                            key: const Key('ingredient-picker-manual'),
+                            onPressed: _capturing
+                                ? null
+                                : () => _createFood(readLabel: false),
+                            icon: const Icon(Icons.edit_note),
+                            label: const Text('Enter nutrition'),
+                          ),
+                        ],
                       ),
                     ],
                   );

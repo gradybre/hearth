@@ -52,7 +52,7 @@ void main() {
   Future<void> openBuilder(WidgetTester tester) async {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
   }
 

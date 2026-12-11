@@ -61,7 +61,7 @@ Future<StubSource> openEditorWith(
   final StubSource source = StubSource(answers);
   await pumpHearthApp(tester, nutritionSources: <NutritionSource>[source]);
 
-  await addRecipeVia(tester, 'Write a recipe');
+  await addRecipeVia(tester, 'Write or paste a recipe');
   await pumpFrames(tester);
   await tester.enterText(
     find.byWidgetPredicate(

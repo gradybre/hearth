@@ -62,7 +62,7 @@ Future<void> openRecipeWith(
   required List<Food> foods,
 }) async {
   await pumpHearthApp(tester, foods: foods);
-  await addRecipeVia(tester, 'Write a recipe');
+  await addRecipeVia(tester, 'Write or paste a recipe');
   await pumpFrames(tester);
   await tester.enterText(
     find.byWidgetPredicate(

@@ -52,7 +52,7 @@ void main() {
           ).withHousehold(LocalAuthGateway.account.householdId),
         ],
       );
-      await addRecipeVia(tester, 'Write a recipe');
+      await addRecipeVia(tester, 'Write or paste a recipe');
       final ingredients = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&

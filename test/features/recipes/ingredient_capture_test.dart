@@ -66,7 +66,7 @@ Future<void> openIngredientPicker(
     photoPicker: FakeCamera(),
   );
 
-  await addRecipeVia(tester, 'Write a recipe');
+  await addRecipeVia(tester, 'Write or paste a recipe');
   await pumpFrames(tester);
 
   // The visible label sits above the field, so the field is found by its hint.
@@ -120,6 +120,10 @@ void main() {
       },
     );
 
+    // The capture methods moved below the foods (S16, review F18): the
+    // commonest outcome is that the food is already in the list, and three
+    // buttons used to sit between the search box and the first result.
+    await openPickerCapture(tester);
     await tester.tap(find.byIcon(Icons.qr_code_scanner).last);
     await pumpFrames(tester);
 
@@ -179,10 +183,16 @@ void main() {
       },
     );
 
+    // The capture methods moved below the foods (S16, review F18): the
+    // commonest outcome is that the food is already in the list, and three
+    // buttons used to sit between the search box and the first result.
+    await openPickerCapture(tester);
     await tester.tap(find.byIcon(Icons.qr_code_scanner).last);
     await pumpFrames(tester);
 
     await tester.enterText(find.byType(TextField).last, '8002210111110');
+    await pumpFrames(tester);
+    await tester.ensureVisible(find.text('Look it up'));
     await tester.tap(find.text('Look it up'));
     await pumpFrames(tester);
 

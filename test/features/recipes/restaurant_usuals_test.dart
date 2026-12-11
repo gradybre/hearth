@@ -207,7 +207,11 @@ void main() {
     await pumpFrames(tester);
     await _tap(tester, find.text('Discard choices'));
     expect(find.byType(EatOutScreen), findsNothing);
-    expect(find.text('Add'), findsOneWidget);
+    // Back to the ways in, not to the library: the method chooser is a
+    // screen now (S11), so it stays on the stack behind what it opened —
+    // which is what makes "‹ Back" mean "a different way in" rather than
+    // "give up".
+    expect(find.text('Add a recipe'), findsOneWidget);
     expect(await db.select(db.recipes).get(), hasLength(1));
     expect(await db.select(db.mealPlanEntries).get(), isEmpty);
     expect(tester.takeException(), isNull);
@@ -304,7 +308,7 @@ void main() {
     );
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Corner Kitchen'));
     await pumpFrames(tester, frames: 12);
@@ -973,7 +977,7 @@ Future<HearthDatabase> _openMenu(
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
     await _tap(tester, find.text('Add'));
-    await _tap(tester, find.text('Eat out'));
+    await _tap(tester, find.text('Build what you ordered'));
   } else {
     await tester.tap(find.text('Plan').last);
     await pumpFrames(tester);
