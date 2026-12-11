@@ -369,9 +369,13 @@ and app suites green at +4124.
   reviewable" is not done. Nothing records *when* a rule was remembered,
   so telling a pre-opt-in rule from a deliberate one needs a column. That
   is a schema change, so it belongs with phase G or nowhere.
-- The targets sheet's "Set targets" `TextButton` is not hit-testable at
-  its centre, though its `Text` is. Found while writing a test, worked
-  around there, and not yet diagnosed — it may be a real defect. Phase I.
+- ~~The targets sheet's "Set targets" `TextButton` is not hit-testable at
+  its centre.~~ **Wrong, and checked rather than carried to phase I.** A
+  hit test at the button's centre reaches its `RenderPointerListener`, one
+  `TextButton` matches that label, and tapping the button opens the sheet.
+  The original failure was that it sits below the fold until
+  `ensureVisible` — a fact about the test, not the widget. The test taps
+  the button now and says so.
 
 ## Phase F — one nutrition language (N03, N10) · not started
 

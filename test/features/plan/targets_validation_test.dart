@@ -31,7 +31,12 @@ void main() {
     // The day's own targets action, whatever it currently reads — "Set
     // targets" with none, "This week's targets · Change" with some.
     // No targets are seeded, so the day's door to them says so.
-    final Finder action = find.text('Set targets');
+    //
+    // The button, not its Text: an earlier version tapped the Text and I
+    // recorded that the button was not hit-testable at its centre. It is.
+    // The failure was that it sits below the fold until `ensureVisible`,
+    // which is the line below rather than anything about the widget.
+    final Finder action = find.widgetWithText(TextButton, 'Set targets');
     await tester.ensureVisible(action);
     await pumpFrames(tester, frames: 2);
     await tester.tap(action);
