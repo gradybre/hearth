@@ -7,6 +7,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/context_strip.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
@@ -97,7 +98,7 @@ class _RestaurantOrdersScreenState
           key: const Key('saved-orders-list'),
           padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
           children: <Widget>[
-            Text('Restaurant orders', style: context.text.screenTitle),
+            const ScreenTitle('Restaurant orders'),
             const SizedBox(height: HearthSpacing.xs),
             Row(
               children: <Widget>[

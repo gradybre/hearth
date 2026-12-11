@@ -10,6 +10,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/form_section.dart';
 import '../../app/widgets/labelled_field.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../data/adapters/photo_picker.dart';
 import '../../data/adapters/recipe_ai.dart';
 import '../../data/adapters/shared_content.dart';
@@ -215,7 +216,7 @@ class _RecipeImportScreenState extends ConsumerState<RecipeImportScreen> {
     final (String title, String source, IconData icon) = _heading(state);
 
     final List<Widget> body = <Widget>[
-      Text(title, style: context.text.screenTitle),
+      ScreenTitle(title),
       const SizedBox(height: HearthSpacing.xs),
       // The source said as an icon *and* a word: which method you are on is
       // the one fact this screen must not leave to be inferred from which

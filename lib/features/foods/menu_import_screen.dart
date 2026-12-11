@@ -7,6 +7,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/form_section.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../data/adapters/menu_reader.dart';
 import '../../data/adapters/pdf_pages.dart';
 import '../../data/adapters/photo_picker.dart';
@@ -671,7 +672,7 @@ class _MenuImportScreenState extends ConsumerState<MenuImportScreen> {
         child: ListView(
           padding: EdgeInsets.all(gutter),
           children: <Widget>[
-            Text('Add menu information', style: context.text.screenTitle),
+            const ScreenTitle('Add menu information'),
             const SizedBox(height: HearthSpacing.xs),
             // The scope, said where the typing happens (§5.2, Q1). A
             // household may transcribe a published menu item; it still lands

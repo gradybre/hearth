@@ -999,6 +999,18 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
 - **Dynamic type / font scaling** honored throughout — and *honoured*, not
   capped: a fixed height around a growing label is the same fault as ignoring
   the setting, one step further along.
+- **One exception, and it is the display face only.** The 45pt serif a screen
+  states its own name in stops growing at 1.6× (`ScreenTitle`). At three times
+  the text that face is 135 points a line, and on a 320pt phone "Where did you
+  eat?" ran to four of them: a viewport holding a title and nothing else — no
+  list, no search field, nothing to act on until you had scrolled past a wall
+  of your own screen's name. Everything else on those screens, the instruction
+  under the title included, keeps scaling without limit, which is the half of
+  this rule that matters: the person who set 3× set it to read the content.
+  Numbers are never capped — a calorie figure stated at screen-title size is
+  data, and §6.3's whole argument is that the layout gives way around a
+  growing number rather than the number giving way. A screen reader is
+  unaffected either way.
 - **Tested at the smallest supported size, not just the usual one.** 320
   points wide is an iPhone SE and people still use one. Several overflows at
   large text lived on screens the sweep already visited and passed at 390 —

@@ -11,6 +11,7 @@ import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/centred_message.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/recipe_art.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/models/food.dart';
@@ -168,7 +169,7 @@ class _LibraryList extends ConsumerWidget {
                   spacing: HearthSpacing.md,
                   runSpacing: HearthSpacing.sm,
                   children: <Widget>[
-                    Text('Recipes', style: context.text.screenTitle),
+                    const ScreenTitle('Recipes'),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[

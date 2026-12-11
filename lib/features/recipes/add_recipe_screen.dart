@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/screen_title.dart';
 
 /// Which way a recipe comes in, asked before any of them shows its fields
 /// (screen S11, spec §5.2, §5.3; review F14, F18).
@@ -40,7 +41,7 @@ class AddRecipeScreen extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.all(gutter),
           children: <Widget>[
-            Text('Add a recipe', style: context.text.screenTitle),
+            const ScreenTitle('Add a recipe'),
             const SizedBox(height: HearthSpacing.xs),
             Text(
               'Something you make at home.',

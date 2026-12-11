@@ -9,6 +9,7 @@ import '../../app/widgets/amount_action.dart';
 import '../../app/widgets/context_strip.dart';
 import '../../app/widgets/identity_line.dart';
 import '../../app/widgets/labelled_field.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
@@ -286,7 +287,7 @@ class _RestaurantOrderReviewScreenState
           children: <Widget>[
             IdentityLine(icon: Icons.storefront, name: widget.restaurant),
             const SizedBox(height: HearthSpacing.xs),
-            Text('Your order', style: context.text.screenTitle),
+            const ScreenTitle('Your order'),
             if (widget.intent case final LoggingIntent intent) ...<Widget>[
               const SizedBox(height: HearthSpacing.md),
               ContextStrip.forMeal(date: intent.date, slot: intent.slot),

@@ -9,6 +9,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/amount_action.dart';
 import '../../app/widgets/context_strip.dart';
 import '../../app/widgets/identity_line.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../domain/foods/menu_provenance.dart';
 import '../../domain/foods/restaurant_menu.dart';
 import '../../domain/foods/usual_order_projection.dart';
@@ -924,7 +925,7 @@ class _RestaurantsState extends State<_Restaurants> {
       key: const Key('restaurant-list'),
       padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
       children: <Widget>[
-        Text(_title(widget.intent), style: context.text.screenTitle),
+        ScreenTitle(_title(widget.intent)),
         if (widget.intent case final LoggingIntent intent) ...<Widget>[
           const SizedBox(height: HearthSpacing.md),
           ContextStrip.forMeal(date: intent.date, slot: intent.slot),
@@ -1235,7 +1236,7 @@ class _SingleItemState extends State<_SingleItem> {
       key: const Key('restaurant-items'),
       padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, gutter * 3),
       children: <Widget>[
-        Text(widget.restaurant, style: context.text.screenTitle),
+        ScreenTitle(widget.restaurant),
         const SizedBox(height: HearthSpacing.xs),
         Text(
           'Choose an item.',
@@ -1603,11 +1604,10 @@ class _MenuState extends State<_Menu> {
         // restaurant is not part of the name of the task (S19).
         IdentityLine(icon: Icons.storefront, name: widget.restaurant),
         const SizedBox(height: HearthSpacing.xs),
-        Text(
+        ScreenTitle(
           widget.customization == null
               ? 'Build your order'
               : 'Adjust the order',
-          style: context.text.screenTitle,
         ),
         if (widget.intent case final LoggingIntent intent) ...<Widget>[
           const SizedBox(height: HearthSpacing.md),

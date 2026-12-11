@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/screen_title.dart';
 import '../../domain/foods/food_concept.dart';
 import '../../domain/models/food.dart';
 
@@ -79,7 +80,7 @@ class _MatchingPreferencesScreenState
         child: ListView(
           padding: EdgeInsets.all(gutter),
           children: <Widget>[
-            Text('Household preferences', style: context.text.screenTitle),
+            const ScreenTitle('Household preferences'),
             const SizedBox(height: HearthSpacing.xs),
             Text(
               'Used for future recipes.',
