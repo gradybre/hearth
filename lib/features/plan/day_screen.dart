@@ -82,6 +82,7 @@ class DayScreen extends ConsumerWidget {
     final bool compact =
         MediaQuery.sizeOf(context).width < 372 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
+    final bool actionLeads = A11y.scaleOf(context) >= A11y.reflowThreshold;
 
     return entries.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -110,23 +111,48 @@ class DayScreen extends ConsumerWidget {
             children: <Widget>[
               _DayHeader(date: date),
               SizedBox(height: compact ? HearthSpacing.sm : HearthSpacing.lg),
-              _RemainingCard(
-                date: date,
-                rawEntries: raw,
-                entries: resolved,
-                targets: targets,
-                targetResolution: targetResolution,
-              ),
+              // The summary and the action, in the order the room allows.
+              //
+              // Ordinarily the action goes directly under the figure it
+              // changes: logging used to be a 24pt `+` at the end of a
+              // meal's heading — one per slot, each the smallest control on
+              // the screen, on the screen the success bar is measured on.
+              // The `+`s are still there for somebody who has already
+              // scrolled to the meal they mean; this is the way in for
+              // somebody who has just eaten.
+              //
+              // Above [A11y.reflowThreshold] they swap. The summary is five
+              // or six lines of large type by then and it pushed Log food
+              // clean off the bottom of the screen — at three times the text
+              // on a small phone the action was some two hundred points
+              // below the fold, on the one screen the app is judged on
+              // (review N09). Nothing is hidden and nothing shrinks: the
+              // order simply puts the thing you came to do first, at exactly
+              // the sizes where there is no room for both.
+              ...<Widget>[
+                if (actionLeads) ...<Widget>[
+                  _LogFoodButton(date: date),
+                  const SizedBox(height: HearthSpacing.lg),
+                  _RemainingCard(
+                    date: date,
+                    rawEntries: raw,
+                    entries: resolved,
+                    targets: targets,
+                    targetResolution: targetResolution,
+                  ),
+                ] else ...<Widget>[
+                  _RemainingCard(
+                    date: date,
+                    rawEntries: raw,
+                    entries: resolved,
+                    targets: targets,
+                    targetResolution: targetResolution,
+                  ),
+                  const SizedBox(height: HearthSpacing.lg),
+                  _LogFoodButton(date: date),
+                ],
+              ],
               const SizedBox(height: HearthSpacing.lg),
-              // The primary action, directly under the figure it changes.
-              // Logging used to be a 24pt `+` at the end of a meal's heading
-              // — one per slot, each the smallest control on the screen, on
-              // the screen the success bar is measured on. The `+`s are
-              // still there for somebody who has already scrolled to the
-              // meal they mean; this is the way in for somebody who has just
-              // eaten.
-              _LogFoodButton(date: date),
-              const SizedBox(height: HearthSpacing.xl),
               // "Meals", which the templates have always drawn and this
               // screen could not afford. It cost a line on the one
               // screen where the fold is the binding constraint —
