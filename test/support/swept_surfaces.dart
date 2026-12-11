@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +164,25 @@ class SweepTools {
   /// Returns the finder narrowed to the *last* match, not the first: with a
   /// sheet open the row behind the modal matches too and comes first, so
   /// acting on `.first` acts on the page underneath.
+  /// How many 120px drags it takes to cross the list that is on screen.
+  ///
+  /// `dragUntilVisible` defaults to 50, which is 6,000 logical pixels, and
+  /// that number is a trap: it is not a property of anything, so a list that
+  /// grows past it stops being searchable without anything saying so. The
+  /// archive export review at 3× measures 6,144 — it tipped over the default
+  /// when the app changed typeface, and the failure arrived as
+  /// `Bad state: No element` from inside Flutter, naming neither the screen
+  /// nor the budget. Ask the list how long it is instead.
+  int _dragsToCross() {
+    final double extent = _tester
+        .state<ScrollableState>(verticalScroller)
+        .position
+        .maxScrollExtent;
+    if (!extent.isFinite || extent <= 0) return 50;
+    // Headroom, because a lazy list gets longer as it builds.
+    return (extent / 120).ceil() + 20;
+  }
+
   Future<Finder> bring(Finder finder) async {
     if (finder.evaluate().isEmpty) {
       try {
@@ -172,30 +193,13 @@ class SweepTools {
           finder,
           verticalScroller,
           const Offset(0, -120),
+          maxIteration: _dragsToCross(),
         );
       } on StateError {
-        // Nothing below. A lazy list disposes the children it has scrolled
-        // past, so a widget above where this started is not merely off
-        // screen — it is out of the tree, and dragging further down will
-        // never find it. The planner's Day/Week control is one: it is at
-        // the top of the day's own list now rather than in a fixed band
-        // above it.
-        //
-        // Back to the top in one jump rather than fifty drags, then down
-        // again from there, so the search has covered the whole list.
-        final ScrollableState scroller = _tester.state<ScrollableState>(
-          verticalScroller,
-        );
-        scroller.position.jumpTo(scroller.position.minScrollExtent);
-        await pumpFrames(_tester, frames: 4);
-        if (finder.evaluate().isEmpty) {
-          await _tester.dragUntilVisible(
-            finder,
-            verticalScroller,
-            const Offset(0, -120),
-          );
-        }
+        // Nothing below, or nothing the drag could reach. Fall through to
+        // the walk, which does not depend on a gesture landing anywhere.
       }
+      if (finder.evaluate().isEmpty) await _walk(finder);
       await pumpFrames(_tester, frames: 4);
     }
 
@@ -205,6 +209,41 @@ class SweepTools {
     await _tester.ensureVisible(one);
     await pumpFrames(_tester, frames: 4);
     return one;
+  }
+
+  /// Walks the list a viewport at a time, moving the scroll position itself.
+  ///
+  /// `dragUntilVisible` synthesises a drag at the *centre of the viewport*,
+  /// and a drag that begins inside a text field is taken by the field: the
+  /// list never moves, and the failure arrives as "not found" rather than as
+  /// "could not scroll". The customize screen of a saved restaurant usual is
+  /// one — it has a search box, and at 3× that box is what sits in the middle
+  /// of a 454lp viewport, so the menu item eight screens down was reported
+  /// missing from a list it was in. Moving the position directly cannot be
+  /// intercepted by anything.
+  ///
+  /// A lazy list also gets longer as it builds, so the end is re-read on
+  /// every step rather than measured once.
+  Future<void> _walk(Finder finder) async {
+    final ScrollPosition position = _tester
+        .state<ScrollableState>(verticalScroller)
+        .position;
+    final double step = math.max(1, position.viewportDimension * 0.8);
+    double offset = position.minScrollExtent;
+    position.jumpTo(offset);
+    await pumpFrames(_tester, frames: 4);
+    while (finder.evaluate().isEmpty) {
+      if (offset >= position.maxScrollExtent) {
+        fail(
+          'Swept the whole list and never found $finder. '
+          'The list is ${position.maxScrollExtent.round()}lp long and '
+          'the viewport is ${position.viewportDimension.round()}lp.',
+        );
+      }
+      offset = math.min(offset + step, position.maxScrollExtent);
+      position.jumpTo(offset);
+      await pumpFrames(_tester, frames: 4);
+    }
   }
 
   /// Brings [finder] on screen and taps it.
@@ -1240,7 +1279,16 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       await tools.reach(find.text('Slow chilli with all the trimmings'));
       await tools.reach(find.text('Shop'));
     },
-    arrived: find.text('How many'),
+    // The sheet's own heading, which is at the top of it. This used to be
+    // 'How many', the label over one line's stepper — and that sits below
+    // the ingredient list, so at 3× on a small phone it is past the fold and
+    // a lazy list has not built it yet. Arrival is asserted without
+    // scrolling, so an arrival landmark has to be something the sheet shows
+    // on its first frame. 'How many' is still walked to, as a waypoint.
+    arrived: find.textContaining(
+      RegExp(r'^(Add ingredients|What do you need)'),
+    ),
+    waypoints: <Finder>[find.text('How many')],
     farEnd: find.text('Add to the list'),
   ),
   SweptSurface(

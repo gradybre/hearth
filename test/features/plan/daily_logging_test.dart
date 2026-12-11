@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hearth/app/theme/hearth_typography.dart';
 import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/data/local/plan_store.dart';
 import 'package:hearth/domain/models/food.dart';
@@ -83,6 +84,17 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 /// are what the card falls back to rather than what it opens with.
 const Size _narrow = Size(360, 780);
 
+/// The recents list's own copy of a name, told apart from the library rows
+/// underneath it by the face it is set in: a recent is a [listTitle], which
+/// is the serif, and a library row's name is body text.
+Finder _recentName(String label) => find.byWidgetPredicate(
+  (Widget widget) =>
+      widget is Text &&
+      widget.data == label &&
+      widget.style?.fontFamily == HearthTypography.serif,
+  description: 'a recents row named "$label"',
+);
+
 void main() {
   for (final int offset in <int>[-1, 0, 1]) {
     testWidgets(
@@ -159,7 +171,13 @@ void main() {
       expect(find.text('Recent breakfasts'), findsNothing);
       expect(find.text('Oats'), findsNothing);
       await _tap(tester, find.byTooltip('Back to recent meals'));
-      expect(find.text('Oats'), findsOneWidget);
+      // One *recent* row for the oats. The library sits underneath the
+      // recents on this view, so the food's own row carries the name a
+      // second time, and this used to ask for a single "Oats" anywhere in
+      // the tree. That passed only because the library row lay outside the
+      // list's build cache; a sans an eighth smaller brought it inside, so
+      // the assertion now says which of the two it means.
+      expect(_recentName('Oats'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, 'oat');
       await pumpFrames(tester);
       expect(find.text('Oat pancakes'), findsOneWidget);
