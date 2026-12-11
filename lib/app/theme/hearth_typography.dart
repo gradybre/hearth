@@ -4,37 +4,96 @@ import 'package:flutter/material.dart';
 ///
 /// A serif with character for titles, a quiet humanist sans for body and data.
 /// Both are bundled variable fonts, so weight is driven by an explicit
-/// [FontVariation] on the `wght` axis rather than relying on synthetic
-/// weights — and Fraunces' optical-size axis is tracked to the actual size, so
-/// a 32pt title and a 20pt header are drawn with the right letterforms rather
-/// than one scaled copy.
+/// [FontVariation] on the `wght` axis rather than relying on synthetic weights.
+///
+/// **The pairing is Lora and Inter** *(amended December 2026, N24)*. It was
+/// Fraunces and Source Sans 3, and the sizes in this file were measured off
+/// the November boards in those faces — so the swap had one question to
+/// answer before it could be called safe: does the same number still paint
+/// the same ink?
+///
+/// For the serif, yes, exactly. Lora and Fraunces both put their cap height
+/// at 0.700 em, so every serif token keeps its size and draws the same
+/// height of letter.
+///
+/// For the sans, no. Inter's cap is **0.7275 em** against Source Sans 3's
+/// **0.660**, so the same number paints about 10% larger — which is why the
+/// sans sizes here are not round. Each one is its old size times 0.660/0.7275
+/// (16 → 14.5, 15 → 13.5, 12 → 11, 36 → 32.5), so the ink on the page is the
+/// size it has always been and every layout measured against the November
+/// boards still holds. **The rendered text did not get smaller; only the
+/// number did.** Nothing here reduces what a reader sees, and the system text
+/// setting still multiplies all of it.
+///
+/// Said plainly because the numbers invite a well-meaning correction: a body
+/// style of 14.5 looks like a typo or a cramped choice, and raising it to 16
+/// would silently enlarge every line of the app by a tenth and push content
+/// off the bottom of small screens at large text.
+///
+/// **The same ratio governs the one-off sizes outside this file.** A handful
+/// of kitchen screens step between two tokens — cook-along's arm's-length
+/// paragraph, the kitchen navigation buttons, a stepper's own field — with a
+/// `copyWith(fontSize:)` on a sans token. Those numbers are in this measure
+/// too (24 → 21.75, 22 → 20, 20 → 18, 18 → 16.5, 17 → 15.5, 16 → 14.5). They
+/// were missed on the first pass of the swap and the cook screen's Back and
+/// Next buttons wrapped onto a second line at 3×, overflowing their column
+/// by fifty pixels with a keyboard open. A `copyWith(fontSize:)` on a
+/// *serif* token is unaffected, Lora's cap height being Fraunces'.
+///
+/// The optical-size axis moved with the pairing. Fraunces had one and Lora
+/// has not, so the serif is now weight alone; Inter has one, so the *sans*
+/// now tracks it instead — a 12pt label and a 36pt macro readout are drawn
+/// with letterforms made for those sizes rather than one scaled copy.
 ///
 /// Every numeric style carries [FontFeature.tabularFigures]. Macro columns
 /// have to align, and a live "142 g protein left" readout must not jitter as
 /// digits change.
 abstract final class HearthTypography {
-  static const String serif = 'Fraunces';
-  static const String sans = 'SourceSans3';
+  static const String serif = 'Lora';
+  static const String sans = 'Inter';
 
-  /// Fraunces' softness axis. ~50 rounds the sharp corners a little, reading
-  /// like ink spread on paper — a recipe box rather than a spreadsheet.
-  static const double _softness = 50;
+  /// Cap height as a fraction of the em, read from the font files.
+  ///
+  /// The point size of a style says nothing about how big it looks: Inter at
+  /// 14.5 and Source Sans 3 at 16 paint the same letter. So a test that means
+  /// "this reads at arm's length across a kitchen counter" multiplies by the
+  /// ratio and asserts the ink, which survives the next time the pairing
+  /// changes. Lora's 0.700 is Fraunces' as well, which is why no serif size
+  /// moved in December 2026.
+  static const double sansCapRatio = 0.7275;
+  static const double serifCapRatio = 0.700;
 
-  /// Fraunces' "wonk" axis stays at 0: the wonky letterforms are charming in a
-  /// specimen and a legibility cost at arm's length in a kitchen.
-  static const double _wonk = 0;
+  /// The cap height [size] points of the sans actually paints.
+  static double sansInk(double size) => size * sansCapRatio;
 
-  static List<FontVariation> _serifAxes(double weight, double opticalSize) =>
-      <FontVariation>[
-        FontVariation('wght', weight),
-        FontVariation('opsz', opticalSize),
-        const FontVariation('SOFT', _softness),
-        const FontVariation('WONK', _wonk),
-      ];
+  /// Lora's weight axis runs 400–700, which is the whole of its range.
+  ///
+  /// Worth writing down because it is narrower than Fraunces' 100–900: a
+  /// serif token asking for 300 or 800 would be clamped silently, and the
+  /// difference would read as a header that failed to land rather than as a
+  /// bad number.
+  static const double serifMinWeight = 400;
+  static const double serifMaxWeight = 700;
 
-  static List<FontVariation> _sansAxes(double weight) => <FontVariation>[
+  /// Inter's optical-size axis runs 14–32 and is clamped to it.
+  ///
+  /// Outside that range the axis is not merely ignored — it is pinned to the
+  /// nearest end — so [metadata] at 12 is drawn with the 14 letterforms and
+  /// [macroReadout] at 36 with the 32. Both are the right answer; neither is
+  /// an accident worth hiding.
+  static const double _sansOpszMin = 14;
+  static const double _sansOpszMax = 32;
+
+  static List<FontVariation> _serifAxes(double weight) => <FontVariation>[
     FontVariation('wght', weight),
   ];
+
+  static List<FontVariation> _sansAxes(double weight, [double? opticalSize]) =>
+      <FontVariation>[
+        FontVariation('wght', weight),
+        if (opticalSize != null)
+          FontVariation('opsz', opticalSize.clamp(_sansOpszMin, _sansOpszMax)),
+      ];
 
   /// Serif headers are drawn a step lighter in dark mode.
   ///
@@ -42,10 +101,10 @@ abstract final class HearthTypography {
   /// confident on cream reads as heavy and slightly smeared inverted.
   static double serifHeaderWeight({required bool isDark}) => isDark ? 500 : 600;
 
-  /// One serif header at a given size, with `opsz` tracked to that size.
+  /// One serif header at a given size.
   ///
-  /// Every serif style goes through here so the optical-size axis can never
-  /// drift from the rendered size — the thing the class doc promises.
+  /// Every serif style goes through here, so there is exactly one place that
+  /// decides how a Hearth heading is drawn.
   static TextStyle _serifHeader({
     required bool isDark,
     required double size,
@@ -55,7 +114,7 @@ abstract final class HearthTypography {
     fontSize: size,
     height: height,
     fontWeight: isDark ? FontWeight.w500 : FontWeight.w600,
-    fontVariations: _serifAxes(serifHeaderWeight(isDark: isDark), size),
+    fontVariations: _serifAxes(serifHeaderWeight(isDark: isDark)),
   );
 
   /// "Hearth", at the top of Home, and nothing else.
@@ -120,6 +179,14 @@ abstract final class HearthTypography {
   /// A shade smaller than [recipeTitle]: a recipe's name is the subject of
   /// its screen, and this is the subject of one card on a screen whose
   /// subject is the meals below it.
+  /// Draw this one with `FigureText`, not `Text`.
+  ///
+  /// It used to carry [FontFeature.tabularFigures] itself, so that a counting
+  /// readout could not jitter. Lora's `tnum` widens the space glyph as well
+  /// as the digits, which turned "2,100 kcal left" into "2,100  kcal  left";
+  /// `FigureText` puts the feature on the digits alone and keeps the promise
+  /// without the holes. Nothing stops a plain [Text] using this style — it
+  /// will simply have figures that shift as they change.
   static TextStyle heroReadout({required bool isDark}) => _serifHeader(
     // 39, off A2's "850 kcal left": 29 logical pixels of ascender on a
     // 390pt phone. At 34 the one figure the screen exists for was
@@ -127,7 +194,7 @@ abstract final class HearthTypography {
     isDark: isDark,
     size: 39,
     height: 1.05,
-  ).copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
+  );
 
   static TextStyle sectionHeader({required bool isDark}) =>
       _serifHeader(isDark: isDark, size: 20, height: 1.2);
@@ -144,50 +211,50 @@ abstract final class HearthTypography {
   /// Directions, notes, and general prose.
   static TextStyle body() => TextStyle(
     fontFamily: sans,
-    fontSize: 16,
+    fontSize: 14.5,
     height: 1.5,
     fontWeight: FontWeight.w400,
-    fontVariations: _sansAxes(400),
+    fontVariations: _sansAxes(400, 14.5),
   );
 
   /// An ingredient line. Same size as body, but its numbers must align down
   /// the list, so it takes tabular figures.
   static TextStyle ingredient() => TextStyle(
     fontFamily: sans,
-    fontSize: 16,
+    fontSize: 14.5,
     height: 1.5,
     fontWeight: FontWeight.w400,
-    fontVariations: _sansAxes(400),
+    fontVariations: _sansAxes(400, 14.5),
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
   );
 
   /// The large macro number on the day view.
   static TextStyle macroReadout() => TextStyle(
     fontFamily: sans,
-    fontSize: 36,
+    fontSize: 32.5,
     height: 1.0,
     fontWeight: FontWeight.w400,
-    fontVariations: _sansAxes(400),
+    fontVariations: _sansAxes(400, 32.5),
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
   );
 
   /// Labels under macro numbers, timestamps, source badges.
   static TextStyle metadata() => TextStyle(
     fontFamily: sans,
-    fontSize: 12,
+    fontSize: 11,
     height: 1.4,
     fontWeight: FontWeight.w500,
-    fontVariations: _sansAxes(500),
+    fontVariations: _sansAxes(500, 11),
     fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
   );
 
   /// Buttons and interactive labels.
   static TextStyle label() => TextStyle(
     fontFamily: sans,
-    fontSize: 15,
+    fontSize: 13.5,
     height: 1.3,
     fontWeight: FontWeight.w600,
-    fontVariations: _sansAxes(600),
+    fontVariations: _sansAxes(600, 13.5),
   );
 
   /// A Material [TextTheme] so stock widgets inherit the same type.
@@ -221,7 +288,7 @@ abstract final class HearthTypography {
       titleSmall: _serifHeader(isDark: isDark, size: 14, height: 1.3),
       bodyLarge: bodyStyle,
       bodyMedium: bodyStyle,
-      bodySmall: metadata().copyWith(fontSize: 13),
+      bodySmall: metadata().copyWith(fontSize: 12),
       labelLarge: label(),
       labelMedium: metadata(),
       labelSmall: metadata(),

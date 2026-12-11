@@ -211,22 +211,73 @@ void main() {
       );
     });
 
-    test('Fraunces axes are set deliberately', () {
+    test('the serif asks for weight and nothing Lora does not have', () {
+      // This replaced a test asserting Fraunces' SOFT, WONK and opsz axes.
+      // Lora has none of the three. An axis a font does not carry is not an
+      // error at runtime — it is silently dropped — so leaving them would
+      // have read for ever as deliberate styling that does nothing.
       final TextStyle title = HearthTypography.recipeTitle(isDark: false);
       final Map<String, double> axes = <String, double>{
         for (final FontVariation v in title.fontVariations!) v.axis: v.value,
       };
-      expect(axes['SOFT'], 50, reason: 'softened corners, ink-on-paper feel');
-      expect(axes['WONK'], 0, reason: 'wonk costs legibility at arm\'s length');
-      expect(
-        axes['opsz'],
-        title.fontSize,
-        reason: 'optical size should track the rendered size',
-      );
+      expect(axes.keys, <String>['wght']);
       expect(axes['wght'], 600);
     });
 
-    test('the screen title leads, and every serif tracks its optical size', () {
+    test('every serif weight is inside the range Lora actually has', () {
+      // Lora stops at 700, where Fraunces went to 900. A token asking for 800
+      // would be clamped without complaint, and the header would just look
+      // like it had failed to land.
+      final HearthTextStyles light = HearthTextStyles.of(isDark: false);
+      final HearthTextStyles dark = HearthTextStyles.of(isDark: true);
+      for (final HearthTextStyles styles in <HearthTextStyles>[light, dark]) {
+        for (final TextStyle style in <TextStyle>[
+          styles.masthead,
+          styles.screenTitle,
+          styles.screenSection,
+          styles.recipeTitle,
+          styles.listTitle,
+          styles.heroReadout,
+          styles.sectionHeader,
+          styles.dialogTitle,
+        ]) {
+          final double weight = style.fontVariations!
+              .firstWhere((FontVariation v) => v.axis == 'wght')
+              .value;
+          expect(
+            weight,
+            inInclusiveRange(
+              HearthTypography.serifMinWeight,
+              HearthTypography.serifMaxWeight,
+            ),
+            reason: 'Lora has no weight outside 400-700',
+          );
+        }
+      }
+    });
+
+    test('the sans tracks its optical size, clamped to Inter\'s range', () {
+      // The axis the serif gave up. Inter's opsz runs 14-32, so metadata at
+      // 11 and the macro readout at 32.5 are the two that have to clamp
+      // rather than ask for a size the font cannot draw.
+      final HearthTextStyles t = HearthTextStyles.of(isDark: false);
+      double opsz(TextStyle style) => style.fontVariations!
+          .firstWhere((FontVariation v) => v.axis == 'opsz')
+          .value;
+
+      // Every number here is the point size of the token beside it, which is
+      // the whole point of the axis: Inter is drawn for the size it is set
+      // at. The sizes are Source Sans 3's old ones times 0.660/0.7275 — the
+      // ratio of the two cap heights — so that the ink on the page is
+      // unchanged by the swap.
+      expect(opsz(t.body), 14.5);
+      expect(opsz(t.ingredient), 14.5);
+      expect(opsz(t.label), 14, reason: '13.5 is a hair below Inter\'s floor');
+      expect(opsz(t.metadata), 14, reason: '11 is below Inter\'s floor');
+      expect(opsz(t.macroReadout), 32, reason: '32.5 is above the ceiling');
+    });
+
+    test('the screen title leads, and every heading is the serif', () {
       // The November templates set the name of a screen above the name of a
       // recipe, and a recipe's name above a row in a list of them. Written
       // down because it is the one ordering the whole redesign leans on, and
@@ -236,37 +287,35 @@ void main() {
       expect(t.recipeTitle.fontSize!, greaterThan(t.listTitle.fontSize!));
       expect(t.listTitle.fontSize!, greaterThan(t.sectionHeader.fontSize!));
 
-      // The class promises opsz can never drift from the rendered size, and
-      // the two new tokens are the easiest place for that to be forgotten:
-      // both go through the same private constructor, and nothing but this
-      // says so out loud.
+      // Every one of them goes through the same private constructor, and
+      // nothing but this says out loud that they are all the serif. The
+      // optical-size half of this test went with Fraunces: Lora has no such
+      // axis, and the sans carries it now instead.
       for (final MapEntry<String, TextStyle> style in <String, TextStyle>{
         'screenTitle': t.screenTitle,
         'listTitle': t.listTitle,
         'recipeTitle': t.recipeTitle,
         'sectionHeader': t.sectionHeader,
       }.entries) {
-        final Map<String, double> axes = <String, double>{
-          for (final FontVariation v in style.value.fontVariations!)
-            v.axis: v.value,
-        };
         expect(
-          axes['opsz'],
-          style.value.fontSize,
-          reason: '${style.key} should track its own size',
+          style.value.fontFamily,
+          HearthTypography.serif,
+          reason: '${style.key} should be drawn in the serif',
         );
-        expect(style.value.fontFamily, HearthTypography.serif);
       }
     });
 
-    test('optical size differs between title and section header', () {
+    test('optical size differs between body and the macro readout', () {
+      // This used to compare two serif headers. The optical-size axis moved
+      // from the serif to the sans with the Lora/Inter pairing, so the pair
+      // worth holding apart is now a 16pt line of prose and a 36pt number.
       double opsz(TextStyle s) => <String, double>{
         for (final FontVariation v in s.fontVariations!) v.axis: v.value,
       }['opsz']!;
 
       expect(
-        opsz(HearthTypography.recipeTitle(isDark: false)),
-        isNot(opsz(HearthTypography.sectionHeader(isDark: false))),
+        opsz(HearthTypography.body()),
+        isNot(opsz(HearthTypography.macroReadout())),
       );
     });
   });
@@ -291,6 +340,34 @@ void main() {
         expect(serif, greaterThan(0));
       },
     );
+
+    test('a planned meal is set in a real italic, not a slanted roman', () {
+      // The reason four font files are bundled rather than two. If only the
+      // upright face were registered, Flutter would fake the italic with a
+      // skew — and a skewed roman keeps the roman's advance widths exactly,
+      // so this measurement is the one thing that can tell the two apart.
+      // Hearth italicises a planned meal and one aside on Home; both are set
+      // in the sans.
+      const String sample = 'Planned';
+      final TextStyle upright = HearthTypography.metadata();
+      final double roman = _widthOf(upright, sample);
+      final double italic = _widthOf(
+        upright.copyWith(fontStyle: FontStyle.italic),
+        sample,
+      );
+      expect(
+        italic,
+        isNot(closeTo(roman, 0.01)),
+        reason: 'identical advances mean the italic asset did not load',
+      );
+
+      final TextStyle title = HearthTypography.recipeTitle(isDark: false);
+      expect(
+        _widthOf(title.copyWith(fontStyle: FontStyle.italic), sample),
+        isNot(closeTo(_widthOf(title, sample), 0.01)),
+        reason: 'the serif italic is bundled too',
+      );
+    });
   });
 
   // Regression: the FilledButton style resolved only `pressed`, so a disabled
