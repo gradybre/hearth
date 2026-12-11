@@ -97,6 +97,40 @@ void main() {
     expect(find.text('Getting started'), findsNothing);
   });
 
+  testWidgets('the heading keeps its words whole at 3x on a small phone', (
+    WidgetTester tester,
+  ) async {
+    // It read "Gettin / g / starte / d" — the close button took enough of
+    // the row that the heading had less width than its own longest word,
+    // so the paragraph broke inside it. Nothing failed; it just could not
+    // be read.
+    await pumpHearthApp(
+      tester,
+      size: const Size(320, 568),
+      textScale: 3,
+      launchTarget: LaunchTarget.today,
+    );
+    await pumpFrames(tester, frames: 10);
+    await reachCard(tester);
+
+    final double heading = tester.getSize(find.text('Getting started')).width;
+    final double card = tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.text('Getting started'),
+                matching: find.byType(Padding),
+              )
+              .first,
+        )
+        .width;
+    expect(
+      heading,
+      greaterThan(card * 0.8),
+      reason: 'the heading needs the row to itself once the words are big',
+    );
+  });
+
   testWidgets('a library already in use never sees it', (
     WidgetTester tester,
   ) async {

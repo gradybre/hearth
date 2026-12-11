@@ -894,6 +894,16 @@ built under an unmoved scroll position — the mirror of a trap whose comment
 is already in that file, three lines above, about the expansion. And the
 `'Full recipe · 6 servings'` sites were two more of the dot chain.
 
+**And the picture found a defect the tests had not.** At 3x on a 320-point
+phone the card's heading read "Gettin / g / starte / d" — the dismiss
+button took enough of the row that the heading had less width than its own
+longest word, so the paragraph broke inside it. Nothing failed, no overflow
+was thrown, every assertion passed; it simply could not be read. The
+heading takes the row to itself past the same threshold the portion stepper
+and the batch weight field use, and a test now measures the heading against
+the card rather than asking whether it exists. This is the argument for
+rendering the screens rather than only asserting about them.
+
 **The gallery had no picture of a first use**, because every scene it draws
 is a household months in — which is exactly the state the getting-started
 card hides itself in. Three `today-first-use` scenes and a

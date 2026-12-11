@@ -54,27 +54,36 @@ class GettingStartedCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Getting started',
-                    style: context.text.sectionHeader,
+          // At ordinary text the heading and the dismiss share a row. Once
+          // the words are big they cannot: at 3x on a 320-point phone the
+          // button took enough of the row that the heading had less width
+          // than its own longest word, and it broke inside it —
+          // "Gettin / g / starte / d". Nothing failed; it just could not
+          // be read. Same threshold as the portion stepper and the batch
+          // weight field.
+          if (_tight(context))
+            Semantics(
+              header: true,
+              child: Text('Getting started', style: context.text.sectionHeader),
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Getting started',
+                      style: context.text.sectionHeader,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                key: const ValueKey<String>('getting-started-dismiss'),
-                icon: const Icon(Icons.close),
-                tooltip: 'Hide getting started',
-                onPressed: () =>
-                    ref.read(gettingStartedProvider.notifier).dismiss(),
-              ),
-            ],
-          ),
+                _dismiss(ref),
+              ],
+            ),
+          if (_tight(context))
+            Align(alignment: Alignment.centerRight, child: _dismiss(ref)),
           Text(
             // The sharing model, said once, where it matters.
             'Your library of foods and recipes is shared with your '
@@ -107,6 +116,17 @@ class GettingStartedCard extends ConsumerWidget {
     );
   }
 }
+
+/// Whether the words have grown past what one row can hold.
+bool _tight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 21;
+
+Widget _dismiss(WidgetRef ref) => IconButton(
+  key: const ValueKey<String>('getting-started-dismiss'),
+  icon: const Icon(Icons.close),
+  tooltip: 'Hide getting started',
+  onPressed: () => ref.read(gettingStartedProvider.notifier).dismiss(),
+);
 
 class _Step extends StatelessWidget {
   const _Step({required this.label, required this.detail, required this.onTap});
