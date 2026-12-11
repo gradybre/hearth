@@ -64,7 +64,10 @@ void main() {
     session.open(tester);
     session.container.read(selectedDateProvider.notifier).select(_week);
     await pumpFrames(tester, frames: 12);
-    expect(find.text('August 31 – September 6, 2026'), findsOneWidget);
+    expect(
+      find.text('Applies to August 31 – September 6, 2026'),
+      findsOneWidget,
+    );
     await _tap(tester, 'Save targets');
 
     expect(
@@ -86,8 +89,15 @@ void main() {
         tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
         isTrue,
       );
-      expect(find.text('September 28 – October 4, 2026'), findsOneWidget);
-      expect(find.text('Your daily targets, private to you.'), findsOneWidget);
+      expect(
+        find.text('Applies to September 28 – October 4, 2026'),
+        findsOneWidget,
+      );
+      // Review N15: the heading says what the numbers are, and the span
+      // they apply to is a separate line rather than a word in the
+      // heading that contradicts them.
+      expect(find.text('Private to you.'), findsOneWidget);
+      expect(find.textContaining('Applies to '), findsOneWidget);
       expect(await session.repository.targetsFor(addDays(_week, 7)), isNull);
       await _enterEdited(tester);
       await _tap(tester, 'Save targets');
@@ -390,7 +400,10 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    expect(find.text('September 28 – October 4, 2026'), findsOneWidget);
+    expect(
+      find.text('Applies to September 28 – October 4, 2026'),
+      findsOneWidget,
+    );
     await _expectOriginalFields(tester);
   });
 
@@ -544,7 +557,7 @@ void main() {
         // The week's own summary is unchanged and the call is a no-op
         // there.
         await openDayNutrition(tester);
-        final Finder action = find.text('Using ongoing targets · Change');
+        final Finder action = find.text('Change ongoing targets');
         await tester.scrollUntilVisible(
           action,
           200,
@@ -554,8 +567,11 @@ void main() {
         expect(find.textContaining('Same as last week'), findsNothing);
         await tester.tap(action);
         await pumpFrames(tester, frames: 12);
-        expect(find.text('Weekly targets'), findsOneWidget);
-        expect(find.text('September 28 – October 4, 2026'), findsOneWidget);
+        expect(find.text('Daily targets'), findsOneWidget);
+        expect(
+          find.text('Applies to September 28 – October 4, 2026'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -591,7 +607,7 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           expect(find.text('Set targets'), findsOneWidget);
-          expect(find.text('Using ongoing targets · Change'), findsNothing);
+          expect(find.text('Change ongoing targets'), findsNothing);
           expect(find.textContaining('2101'), findsNothing);
         },
       );

@@ -698,9 +698,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
       // the figures they explain — behind "Nutrition details" since
       // board A2 collapsed the card to its headline.
       await tools.reach(find.text('Nutrition details'));
-      await tools.reach(find.text('This week’s targets · Change'));
+      await tools.reach(find.text('Change this week’s targets'));
     },
-    arrived: find.text('Weekly targets'),
+    arrived: find.text('Daily targets'),
     waypoints: <Finder>[find.text('Use these targets each new week')],
     farEnd: find.text('Save targets'),
   ),
@@ -712,9 +712,9 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Diary');
       await tools.reach(find.text('Nutrition details'));
-      await tools.reach(find.text('Using ongoing targets · Change'));
+      await tools.reach(find.text('Change ongoing targets'));
     },
-    arrived: find.text('Weekly targets'),
+    arrived: find.text('Daily targets'),
     waypoints: <Finder>[
       find.text('This week only'),
       find.text('From this week onward'),

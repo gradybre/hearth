@@ -896,6 +896,18 @@ class _ManageSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: HearthSpacing.md),
+            // What a rebuild will actually do to this list, before it does
+            // it (review N16). The sentence below has always said which
+            // half survives; it could not say how much of each there is,
+            // and "replaces what the plan put here" reads very differently
+            // against two lines and against twenty.
+            if (lines.isNotEmpty) ...<Widget>[
+              Text(
+                _rebuildPreview(lines),
+                style: context.text.body.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: HearthSpacing.sm),
+            ],
             FilledButton(
               onPressed: onRebuild,
               child: const Text('Build from the plan'),
@@ -910,6 +922,20 @@ class _ManageSheet extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// How many lines a rebuild would replace, and how many it would keep.
+  static String _rebuildPreview(List<ShoppingLine> lines) {
+    final int byHand = lines.where((ShoppingLine l) => l.isManual).length;
+    final int fromPlan = lines.length - byHand;
+    final String replaced = fromPlan == 1
+        ? '1 line from the plan'
+        : '$fromPlan lines from the plan';
+    if (byHand == 0) return 'This will rebuild $replaced.';
+    final String kept = byHand == 1
+        ? '1 you added by hand'
+        : '$byHand you added by hand';
+    return 'This will rebuild $replaced and keep $kept.';
   }
 
   Future<void> _pickRange(
@@ -1506,18 +1532,27 @@ class _LineTile extends StatelessWidget {
     );
     if (packed != null) return packed;
 
+    // Shelf precision, not conversion precision (review N16). A 227-gram
+    // need printed itself "8.01 oz": exact, and two decimals of a figure
+    // nobody can weigh out. The list keeps the exact number; this is what
+    // the row says.
     final Quantity? buy = resolved.toBuy;
-    if (buy != null) return FoodQuantityFormat.format(buy, food: food);
+    if (buy != null) return FoodQuantityFormat.forShelf(buy, food: food);
     if (line.planned.isEmpty) return '';
     // The recipes could only say it two ways at once, so both are shown
     // rather than one being guessed at (spec §5.7).
     return line.planned
-        .map((Quantity q) => FoodQuantityFormat.format(q, food: food))
+        .map((Quantity q) => FoodQuantityFormat.forShelf(q, food: food))
         .join(' + ');
   }
 
-  /// The arithmetic underneath, when there is any worth showing.
-  String? get _detail {
+  /// The arithmetic underneath, one fact per line.
+  ///
+  /// These were a single ` · `-joined chain, which the brief rules out —
+  /// and a comma chain in its place would read no better: "added by hand,
+  /// recipes call for 2 cans, have 1 lb, plus some to taste" is four
+  /// unrelated statements wearing one sentence. Each gets its own line.
+  List<String>? get _detail {
     final ResolvedShoppingLine resolved = _resolved;
     final List<String> parts = <String>[
       // Said, because a rebuild keeps it and drops the rest — and until now
@@ -1533,10 +1568,10 @@ class _LineTile extends StatelessWidget {
       // rounding nobody can judge.
       ?PackDisplay.shortfall(line: resolved.line, pack: resolved.pack),
       if (line.onHand != null)
-        'have ${FoodQuantityFormat.format(line.onHand!, food: food)}',
+        'have ${FoodQuantityFormat.forShelf(line.onHand!, food: food)}',
       if (line.hasUnquantified) 'plus some to taste',
     ];
-    return parts.isEmpty ? null : parts.join(' · ');
+    return parts.isEmpty ? null : parts;
   }
 
   @override
@@ -1552,7 +1587,10 @@ class _LineTile extends StatelessWidget {
       GroceryLineState.notNeeded => 'Not needed',
       GroceryLineState.remaining => null,
     };
-    final String detail = <String>[?status, ?_detail].join(' · ');
+    // Each fact on its own line (review N16, and the brief's rule against
+    // dot and comma chains). The state first, because it changes whether
+    // the rest is still worth reading.
+    final List<String> detail = <String>[?status, ...?_detail];
     // The amount and the pencil, which C3 draws as one thing at the end
     // of the row: the figure you read at the shelf, and the mark saying
     // it can be corrected. One tap target, because they are one answer
@@ -1580,8 +1618,12 @@ class _LineTile extends StatelessWidget {
     );
 
     return Semantics(
+      // One sentence for a screen reader, which is the one place a chain
+      // is the right shape: a reader hears a row in sequence whatever the
+      // page does with the lines.
       label:
-          '${line.name}${_amount.isEmpty ? '' : ', $_amount'}${detail.isEmpty ? '' : ', $detail'}',
+          '${line.name}${_amount.isEmpty ? '' : ', $_amount'}'
+          '${detail.isEmpty ? '' : ', ${detail.join('. ')}'}',
       excludeSemantics: true,
       checked: done,
       onTap: () => onTick(!done),
@@ -1644,10 +1686,10 @@ class _LineTile extends StatelessWidget {
                                   : TextDecoration.none,
                             ),
                           ),
-                          if (detail.isNotEmpty) ...<Widget>[
+                          for (final String note in detail) ...<Widget>[
                             const SizedBox(height: HearthSpacing.xxs),
                             Text(
-                              detail,
+                              note,
                               style: text.metadata.copyWith(
                                 color: colors.textMuted,
                               ),

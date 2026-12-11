@@ -184,6 +184,7 @@ class MinorProgress {
     this.countedParts = 0,
     this.coverage = MinorCoverage.notRecorded,
     this.availability = SavedNutritionAvailability.complete,
+    this.isAuthoredTarget = false,
   });
 
   final MinorNutrient nutrient;
@@ -203,6 +204,16 @@ class MinorProgress {
   bool get hasTarget => target > 0;
   bool get canCompare =>
       hasTarget && availability == SavedNutritionAvailability.complete;
+
+  /// Whether [target] is a figure somebody chose, rather than the Daily
+  /// Value standing in for one (review N15).
+  ///
+  /// `MacroTargets.hasOwnTarget` has answered this since the optional
+  /// nutrients were added, and nothing read it: a 28 g fiber bar looked
+  /// identical whether Brendan picked 28 or whether the FDA did. Carried
+  /// here rather than recomputed in the widget, because the widget has the
+  /// resolved target and no longer knows where it came from.
+  final bool isAuthoredTarget;
 
   /// How many of the things that counted said nothing about this nutrient.
   ///
@@ -463,6 +474,7 @@ class DayProgress {
       countedParts: countedParts,
       coverage: coverage.of(nutrient),
       availability: availability,
+      isAuthoredTarget: targets?.hasOwnTarget(nutrient) ?? false,
     );
   }
 

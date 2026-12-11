@@ -270,4 +270,40 @@ void main() {
     expect(find.textContaining('things to fix'), findsNothing);
     expect(find.textContaining('Nothing is wrong'), findsOneWidget);
   });
+  testWidgets('a brand sits on its own line, not chained to the name', (
+    WidgetTester tester,
+  ) async {
+    // Review N14, and the brief's rule against centred-dot separators:
+    // "Skyr · Arla" joined two unlike facts, and a brand is not part of a
+    // name. The food's own page already puts it on its own line.
+    await openRepair(
+      tester,
+      foods: <Food>[
+        aFood(
+          'Skyr',
+          id: 'skyr',
+          brand: 'Arla',
+          servingOptions: const <ServingOption>[],
+        ),
+      ],
+    );
+
+    expect(find.text('Skyr'), findsOneWidget);
+    expect(find.text('Arla'), findsOneWidget);
+    expect(find.text('Skyr · Arla'), findsNothing);
+    // And the screen reader still hears both, in order.
+    final Finder row = find.ancestor(
+      of: find.text('Skyr'),
+      matching: find.byType(Semantics),
+    );
+    expect(
+      tester
+          .widgetList<Semantics>(row)
+          .any(
+            (Semantics s) =>
+                s.properties.label?.startsWith('Skyr. Arla') ?? false,
+          ),
+      isTrue,
+    );
+  });
 }

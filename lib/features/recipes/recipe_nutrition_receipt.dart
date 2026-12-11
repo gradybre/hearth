@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/widgets/fact_pair.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/format/quantity_format.dart';
@@ -343,36 +345,32 @@ class RecipeNutritionReceiptScreen extends StatelessWidget {
                 style: context.text.metadata,
               ),
               const SizedBox(height: HearthSpacing.lg),
-              Text(basis, style: context.text.sectionHeader),
-              Text(
-                receipt.hasValidYield
-                    ? 'Displayed yield: ${_number(recipe.servings)} ${recipe.servings == 1 ? 'serving' : 'servings'}.'
-                    : 'Yield is not set. Per serving needs a positive recipe yield.',
-                style: context.text.body,
+              // Review N14: the basis and the yield as two labelled facts,
+              // before any of the calculation's vocabulary. This screen used
+              // to open with "Per serving" as a heading and then four
+              // paragraphs about scaling, multipliers and approximate
+              // packages — all true, none of it the question somebody
+              // arrives with, which is what this number is and what is
+              // missing from it.
+              FactPairRow(
+                pairs: <FactPair>[
+                  FactPair(label: 'Basis', value: basis),
+                  FactPair(
+                    label: 'Recipe yield',
+                    value: receipt.hasValidYield
+                        ? '${_number(recipe.servings)} '
+                              '${recipe.servings == 1 ? 'serving' : 'servings'}'
+                        : 'Not set',
+                  ),
+                ],
               ),
-              if (receipt.isScaled)
-                Text(
-                  'As written: ${_number(receipt.authoredRecipe.servings)} servings. '
-                  'Whole dish is scaled to ${_number(recipe.servings)} servings; '
-                  'Per serving is unchanged.',
-                  style: context.text.body,
-                ),
-              const SizedBox(height: HearthSpacing.sm),
-              Text(
-                'Ingredient amounts and serving multipliers describe the whole dish. '
-                'Contributions below are ${receipt.wholeDish ? 'for the Whole dish' : 'Per serving'}.',
-                style: context.text.body,
-              ),
-              if (calculation.usesApproximatePackageNutrition)
-                Text(
-                  'Uses approximate package servings',
-                  style: context.text.body,
-                ),
               const SizedBox(height: HearthSpacing.lg),
               if (shown != null) ...<Widget>[
                 Text(
                   calculation.isIncomplete
-                      ? 'Known contributions · ${receipt.resolvedCount} of ${receipt.requiredCount} ingredients counted'
+                      ? 'Known contributions, from '
+                            '${receipt.resolvedCount} of '
+                            '${receipt.requiredCount} ingredients'
                       : '${receipt.resolvedCount} ${receipt.resolvedCount == 1 ? 'ingredient' : 'ingredients'} counted',
                   style: context.text.label,
                 ),
@@ -391,7 +389,35 @@ class RecipeNutritionReceiptScreen extends StatelessWidget {
                 ),
               if (calculation.incompleteReason case final String reason)
                 Text(reason, style: context.text.body),
+              // The route to the fix, from the summary rather than from the
+              // bottom of the page (review N14). Absent in the editor,
+              // where the ingredient list it would open is already on
+              // screen behind this sheet.
+              if (!isDraft && receipt.missingCount > 0) ...<Widget>[
+                const SizedBox(height: HearthSpacing.md),
+                FilledButton.icon(
+                  key: const ValueKey<String>('receipt-review-missing'),
+                  onPressed: () => context.push('/recipe/${recipe.id}/edit'),
+                  icon: const Icon(Icons.link_off),
+                  label: Text(
+                    receipt.missingCount == 1
+                        ? '1 ingredient needs matching'
+                        : '${receipt.missingCount} ingredients need matching',
+                    semanticsLabel:
+                        'Review missing information: '
+                        '${receipt.missingCount} '
+                        '${receipt.missingCount == 1 ? 'ingredient needs' : 'ingredients need'} '
+                        'matching',
+                  ),
+                ),
+              ],
               const SizedBox(height: HearthSpacing.xl),
+              // The calculation's own vocabulary, folded away (review N14).
+              // Every sentence here is worth having and none of it is the
+              // first question, so it is one tap rather than four paragraphs
+              // above the number.
+              _HowThisWasWorkedOut(receipt: receipt, basis: basis),
+              const SizedBox(height: HearthSpacing.lg),
               for (int i = 0; i < receipt.ingredients.length; i++) ...<Widget>[
                 Divider(color: context.colors.outline),
                 Padding(
@@ -471,8 +497,15 @@ class _IngredientReceipt extends StatelessWidget {
             style: context.text.body,
           ),
         if (serving != null && part.servingCount != null) ...<Widget>[
+          // Two facts about the serving, each with its own label, rather
+          // than one chained by a dot: the dot read as "and also" and left
+          // the calories looking like part of the basis.
           Text(
-            'Serving basis: ${_servingBasis(serving)} · ${_value(serving.macros.kcal)} kcal',
+            'Serving basis: ${_servingBasis(serving)}',
+            style: context.text.body,
+          ),
+          Text(
+            'That serving is ${_value(serving.macros.kcal)} kcal',
             style: context.text.body,
           ),
           Text(
@@ -484,9 +517,12 @@ class _IngredientReceipt extends StatelessWidget {
           Text('Uses approximate package servings', style: context.text.body),
         const SizedBox(height: HearthSpacing.sm),
         if (contribution != null) ...<Widget>[
+          // "Included, per serving" — the basis is what the figure below is
+          // counted against, so it reads as a qualifier rather than as a
+          // second item in a list.
           Text(
-            '${contribution.isBelowNothing ? 'Included adjustment' : 'Included'} · '
-            '${row.wholeDish ? 'Whole dish' : 'Per serving'}',
+            '${contribution.isBelowNothing ? 'Included adjustment' : 'Included'}, '
+            '${row.wholeDish ? 'whole dish' : 'per serving'}',
             style: context.text.label,
           ),
           _ReceiptNutrients(macros: contribution),
@@ -536,8 +572,11 @@ class _ReceiptNutrients extends StatelessWidget {
         Text(
           macros.minor(nutrient) == null
               ? '${nutrient.label}: not stated'
+              // "known so far" rather than "known · partial": the dot was
+              // doing the work of a word, and the word is clearer to read
+              // and to hear. The brief rules out centred-dot separators.
               : '${nutrient.label}: ${_value(macros.minor(nutrient)!)} ${nutrient.unit}'
-                    '${coverage?.of(nutrient) == MinorCoverage.partial ? ' known · partial' : ''}',
+                    '${coverage?.of(nutrient) == MinorCoverage.partial ? ', known so far' : ''}',
           style: context.text.body,
         ),
     ],
@@ -592,4 +631,62 @@ String _value(double value) {
   return formatted.contains('.') && !formatted.contains('e')
       ? formatted.replaceFirst(RegExp(r'\.?0+$'), '')
       : formatted;
+}
+
+/// The calculation's own vocabulary, one tap away (review N14).
+///
+/// Scaling, serving multipliers and approximate package servings are all
+/// worth saying and none of them is the first question. They used to sit in
+/// four paragraphs between the heading and the number.
+class _HowThisWasWorkedOut extends StatelessWidget {
+  const _HowThisWasWorkedOut({required this.receipt, required this.basis});
+
+  final RecipeNutritionReceipt receipt;
+  final String basis;
+
+  @override
+  Widget build(BuildContext context) {
+    final Recipe recipe = receipt.recipe;
+    return Theme(
+      // The divider the tile draws by default would read as a section rule
+      // on a page that uses one between ingredients.
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: const ValueKey<String>('receipt-how-worked-out'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: HearthSpacing.md),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text('How this was worked out', style: context.text.label),
+        children: <Widget>[
+          if (!receipt.hasValidYield)
+            Text(
+              'Yield is not set. Per serving needs a positive recipe yield.',
+              style: context.text.body,
+            ),
+          if (receipt.isScaled) ...<Widget>[
+            Text(
+              'As written: ${_number(receipt.authoredRecipe.servings)} servings. '
+              'Whole dish is scaled to ${_number(recipe.servings)} servings; '
+              'Per serving is unchanged.',
+              style: context.text.body,
+            ),
+            const SizedBox(height: HearthSpacing.sm),
+          ],
+          Text(
+            'Ingredient amounts and serving multipliers describe the whole '
+            'dish. Contributions below are '
+            '${receipt.wholeDish ? 'for the Whole dish' : 'Per serving'}.',
+            style: context.text.body,
+          ),
+          if (receipt.calculation.usesApproximatePackageNutrition) ...<Widget>[
+            const SizedBox(height: HearthSpacing.sm),
+            Text(
+              'Uses approximate package servings.',
+              style: context.text.body,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

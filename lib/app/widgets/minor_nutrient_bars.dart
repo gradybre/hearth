@@ -159,6 +159,15 @@ class _Bar extends StatelessWidget {
       coverage = coverage.isEmpty ? null : coverage;
     }
 
+    // Whose number the bar is measured against (review N15). A 28 g fiber
+    // target looked the same whether Brendan chose 28 or the FDA did, and
+    // the two mean different things: one is a goal he set, the other is a
+    // reference standing in until he does. Said only where it can be read
+    // — a bar with no target to compare against has no source to name.
+    final String? source = !nutrient.canCompare || nutrient.isAuthoredTarget
+        ? null
+        : 'target is the Daily Value, not one you set';
+
     final Widget contents = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -208,6 +217,10 @@ class _Bar extends StatelessWidget {
           const SizedBox(height: HearthSpacing.xxs),
           Text(note, style: text.metadata.copyWith(color: colors.textMuted)),
         ],
+        if (source case final String note) ...<Widget>[
+          const SizedBox(height: HearthSpacing.xxs),
+          Text(note, style: text.metadata.copyWith(color: colors.textMuted)),
+        ],
       ],
     );
 
@@ -222,6 +235,7 @@ class _Bar extends StatelessWidget {
           '${kind.label}, '
           '${nutrient.isKnown ? amounts : 'not stated${nutrient.canCompare ? ', of ${_number(nutrient.target)} ${kind.unit}' : ''}'}.'
           '${coverage == null ? '' : ' $coverage.'}'
+          '${source == null ? '' : ' The $source.'}'
           '${indicator == null ? '' : ' ${indicator.semanticLabel}'}',
       hint: onTap == null
           ? null

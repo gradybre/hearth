@@ -29,7 +29,7 @@ void main() {
     );
     await pumpFrames(tester, frames: 8);
     // The day's own targets action, whatever it currently reads — "Set
-    // targets" with none, "This week's targets · Change" with some.
+    // targets" with none, "Change this week's targets" with some.
     // No targets are seeded, so the day's door to them says so.
     //
     // The button, not its Text: an earlier version tapped the Text and I

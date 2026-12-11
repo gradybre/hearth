@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
@@ -204,6 +205,19 @@ class _AmountSheetState extends State<_AmountSheet> {
 
   void _apply() => Navigator.of(context).pop(_draft);
 
+  /// Whether offering to record a package size would help this line.
+  ///
+  /// Only for a line with a food to record it against, a weight or a volume
+  /// to divide, and no pack size already — a count ("3 cans") is already
+  /// the number you carry to the till, and a line with no food has nowhere
+  /// to put the answer.
+  bool _packWorthSetting(Quantity? buy) =>
+      widget.food != null &&
+      widget.food!.packSize == null &&
+      buy != null &&
+      !buy.isZero &&
+      (buy.kind == UnitKind.mass || buy.kind == UnitKind.volume);
+
   /// [typed] as a decision of its own, or null when it is only the recipes'
   /// own amount retyped — which should not leave the line wearing an
   /// "edited" mark it did not earn.
@@ -319,6 +333,25 @@ class _AmountSheetState extends State<_AmountSheet> {
                       ),
                       if (_valid && packs != null)
                         Text(packs, style: context.text.body),
+                      // Review N16: where the thing comes in packs, the row
+                      // leads with how many. Where Hearth does not know the
+                      // pack, this is the door to telling it — asked here,
+                      // because "how much do I buy" is the question that
+                      // makes a pack size worth entering, and the shelf is
+                      // where you find out it was missing.
+                      if (_valid && packs == null && _packWorthSetting(buy))
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            key: const ValueKey<String>('set-package-size'),
+                            onPressed: () {
+                              final String id = widget.food!.id;
+                              Navigator.of(context).pop();
+                              context.push('/food/$id');
+                            },
+                            child: const Text('Set a package size'),
+                          ),
+                        ),
                       Text(
                         'Total needed minus have at home.',
                         style: context.text.metadata.copyWith(

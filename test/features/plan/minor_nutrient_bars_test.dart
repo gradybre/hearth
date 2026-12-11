@@ -181,7 +181,7 @@ void main() {
       tester,
       eaten: const Macros(kcal: 400, fiberG: 14),
     );
-    final Finder change = find.text('This week’s targets · Change');
+    final Finder change = find.text('Change this week’s targets');
     await tester.ensureVisible(change);
     await tester.tap(change);
     await pumpFrames(tester, frames: 12);
@@ -291,6 +291,57 @@ void main() {
 
       expect(find.textContaining('at least this'), findsNothing);
       expect(find.textContaining('did not say'), findsNothing);
+    });
+  });
+  group('review N15 — a reference target says it is one', () {
+    testWidgets('the Daily Value is named as the Daily Value', (
+      WidgetTester tester,
+    ) async {
+      await openDay(
+        tester,
+        eaten: const Macros(kcal: 400, fiberG: 6, sodiumMg: 300),
+        withTargets: const MacroTargets(
+          kcal: 2000,
+          proteinG: 150,
+          carbG: 200,
+          fatG: 70,
+        ),
+      );
+
+      // Nothing was chosen for fiber, so 28 g is the FDA's figure standing
+      // in for one — which a bar used to present as Brendan's own goal.
+      expect(
+        find.text('target is the Daily Value, not one you set'),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('a figure somebody chose does not explain itself', (
+      WidgetTester tester,
+    ) async {
+      await openDay(
+        tester,
+        eaten: const Macros(kcal: 400, fiberG: 6, sodiumMg: 300),
+        withTargets: const MacroTargets(
+          kcal: 2000,
+          proteinG: 150,
+          carbG: 200,
+          fatG: 70,
+          fiberG: 40,
+        ),
+      );
+
+      final Finder fiberRow = find.byKey(
+        const ValueKey<String>('minor-total-fiber'),
+      );
+      expect(
+        find.descendant(
+          of: fiberRow,
+          matching: find.text('target is the Daily Value, not one you set'),
+        ),
+        findsNothing,
+        reason: 'An authored goal needs no caveat; the other two still do.',
+      );
     });
   });
 }

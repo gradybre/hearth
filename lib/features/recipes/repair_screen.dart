@@ -257,7 +257,12 @@ class _FoodRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Row(
-    title: brand == null || brand!.isEmpty ? name : '$name · $brand',
+    title: name,
+    // The brand on its own line, which is what the food's own page does.
+    // "Skyr · Arla" chained two unlike facts with a dot, and the brief
+    // rules that out; a brand is also not part of the name, so a row that
+    // joins them reads as a food nobody has in the cupboard.
+    brand: brand == null || brand!.isEmpty ? null : brand,
     detail: detail,
     footnote: null,
     icon: Icons.error_outline,
@@ -272,10 +277,12 @@ class _Row extends StatelessWidget {
     required this.footnote,
     required this.icon,
     required this.onTap,
+    this.brand,
   });
 
   final String title;
   final String detail;
+  final String? brand;
   final String? footnote;
   final IconData icon;
   final VoidCallback onTap;
@@ -285,7 +292,7 @@ class _Row extends StatelessWidget {
     final HearthColors colors = context.colors;
     return Semantics(
       button: true,
-      label: <String?>[title, detail, footnote].nonNulls.join('. '),
+      label: <String?>[title, brand, detail, footnote].nonNulls.join('. '),
       onTap: onTap,
       container: true,
       excludeSemantics: true,
@@ -311,6 +318,15 @@ class _Row extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(title, style: context.text.body),
+                        if (brand case final String brand) ...<Widget>[
+                          const SizedBox(height: HearthSpacing.xxs),
+                          Text(
+                            brand,
+                            style: context.text.metadata.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: HearthSpacing.xxs),
                         Text(
                           detail,

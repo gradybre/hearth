@@ -78,11 +78,15 @@ class TargetSourceAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => showMacroTargetsSheet(context),
+    // "Change ongoing targets" rather than "Using ongoing targets ·
+    // Change": the dot was carrying a state and a verb at once, and this
+    // is a button, so the verb belongs at the front where a screen reader
+    // reaches it first. The brief rules out the dot either way.
     child: Text(
       resolution?.source == TargetSource.ongoing
-          ? 'Using ongoing targets · Change'
+          ? 'Change ongoing targets'
           : hasTargets
-          ? 'This week’s targets · Change'
+          ? 'Change this week’s targets'
           : 'Set targets',
     ),
   );
@@ -377,12 +381,16 @@ class _MacroTargetsSheetState extends ConsumerState<_MacroTargetsSheet> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(HearthSpacing.lg),
             children: <Widget>[
-              Text('Weekly targets', style: context.text.sectionHeader),
+              // "Daily targets", because that is what the numbers are
+              // (review N15). "Weekly targets" described daily figures: the
+              // week is the span they apply to, not the quantity they
+              // measure, and the span now says so on its own line.
+              Text('Daily targets', style: context.text.sectionHeader),
               const SizedBox(height: HearthSpacing.xs),
-              Text(_weekRange, style: context.text.body),
+              Text('Applies to $_weekRange', style: context.text.body),
               const SizedBox(height: HearthSpacing.xxs),
               Text(
-                'Your daily targets, private to you.',
+                'Private to you.',
                 style: context.text.metadata.copyWith(color: colors.textMuted),
               ),
               if (_initial == null && sameAccount) ...<Widget>[

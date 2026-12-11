@@ -302,7 +302,7 @@ void main() {
       'remain separate from the total actions',
       (WidgetTester tester) async {
         await _open(tester, expanded: expanded);
-        await _tap(tester, find.text('This week’s targets · Change'));
+        await _tap(tester, find.text('Change this week’s targets'));
         expect(find.byType(NutrientContributorsScreen), findsNothing);
         // The sheet's own key, not a control inside it. This asserted the
         // "Use these targets each new week" checkbox, which the sheet only
@@ -807,7 +807,7 @@ void main() {
             );
           }
           for (final Finder control in <Finder>[
-            find.text('This week’s targets · Change'),
+            find.text('Change this week’s targets'),
             find.text(expanded ? 'Less' : 'Nutrition details'),
           ]) {
             await tester.ensureVisible(control);
