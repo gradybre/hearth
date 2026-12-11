@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -93,6 +94,33 @@ Future<void> showLogSheet(
     ),
   );
 }
+
+/// How much of the screen the sheet takes when it opens on the confirm view.
+///
+/// The action has to be on screen when the sheet opens: logging speed is the
+/// success bar and a drag before every meal is the opposite of it. A flat
+/// half of the screen used to manage that by eight logical pixels on a
+/// 390×844 phone, which is to say by luck — the action's label and its button
+/// shared a line in Source Sans 3 and wrap in Inter, and one row appearing is
+/// worth fifty pixels. On a 320×568 phone a half never managed it at all.
+///
+/// So it asks for the room the deepest ordinary confirm view needs — a
+/// package food with a weight serving, a volume serving and an approximate
+/// package note, on a day that is not today — and takes more of a small
+/// screen to get it. It is an *opening* size, not a limit: both halves of
+/// this sheet scroll, and it still drags to [_sheetMaxSize].
+///
+/// At large text sizes the view is far taller than any fraction of a phone,
+/// and it scrolls then as it always has. `log_sheet_action_visible_test.dart`
+/// is what holds this.
+const double _confirmContentHeight = 470;
+const double _sheetMinSize = 0.35;
+const double _sheetMaxSize = 0.95;
+
+double _confirmOpeningSize(double screenHeight) => math.min(
+  _sheetMaxSize,
+  math.max(0.62, _confirmContentHeight / screenHeight),
+);
 
 class _LogSheet extends ConsumerStatefulWidget {
   const _LogSheet({
@@ -1223,9 +1251,11 @@ class _LogSheetState extends ConsumerState<_LogSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
-        initialChildSize: hasChoice ? 0.5 : 0.8,
-        minChildSize: 0.35,
-        maxChildSize: 0.95,
+        initialChildSize: hasChoice
+            ? _confirmOpeningSize(MediaQuery.sizeOf(context).height)
+            : 0.8,
+        minChildSize: _sheetMinSize,
+        maxChildSize: _sheetMaxSize,
         expand: false,
         builder: (BuildContext context, ScrollController controller) =>
             DecoratedBox(
@@ -2258,14 +2288,22 @@ class _PortionStepperState extends State<_PortionStepper> {
   @override
   Widget build(BuildContext context) {
     final HearthColors colors = context.colors;
+    final Widget label = Text(
+      'Portion',
+      style: context.text.metadata.copyWith(color: colors.textSecondary),
+    );
 
-    return Row(
+    // The word and the stepper stop sharing a line before the largest text
+    // sizes. "Portion", two kitchen-sized buttons and a 76pt field came to
+    // 9.6 logical pixels more than a small phone has at 3×, and a `Spacer`
+    // cannot give back room that was never there. Same answer, and the same
+    // threshold, as the quantity stepper on the shopping sheet: put the
+    // label above rather than squeeze or shrink anything.
+    final bool stacks = MediaQuery.textScalerOf(context).scale(14) > 21;
+
+    final Row stepper = Row(
       children: <Widget>[
-        Text(
-          'Portion',
-          style: context.text.metadata.copyWith(color: colors.textSecondary),
-        ),
-        const Spacer(),
+        if (!stacks) ...<Widget>[label, const Spacer()],
         IconButton(
           onPressed: widget.servings <= widget.step
               ? null
@@ -2279,7 +2317,7 @@ class _PortionStepperState extends State<_PortionStepper> {
             controller: _field,
             focusNode: _focus,
             textAlign: TextAlign.center,
-            style: context.text.ingredient.copyWith(fontSize: 20),
+            style: context.text.ingredient.copyWith(fontSize: 18),
             // The full keyboard, filtered — no numeric pad on iOS carries
             // both "." and "/", and a portion is written both ways. Same
             // reasoning as the serving-size field in the food editor.
@@ -2318,6 +2356,12 @@ class _PortionStepperState extends State<_PortionStepper> {
           icon: const Icon(Icons.add_circle_outline),
         ),
       ],
+    );
+
+    if (!stacks) return stepper;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[label, stepper],
     );
   }
 }
