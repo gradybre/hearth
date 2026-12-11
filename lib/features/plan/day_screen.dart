@@ -7,6 +7,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/figure_text.dart';
 import '../../app/widgets/ink_card.dart';
 import '../../app/widgets/macro_rings.dart';
 import '../../app/widgets/minor_nutrient_bars.dart';
@@ -711,7 +712,7 @@ class _DayHero extends StatelessWidget {
                 runSpacing: HearthSpacing.xxs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Text(headline, style: context.text.heroReadout),
+                  FigureText(headline, style: context.text.heroReadout),
                   if (indicator != null)
                     Icon(indicator.icon, size: 20, color: tone),
                 ],

@@ -7,6 +7,7 @@ import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
+import '../../app/widgets/figure_text.dart';
 import '../../app/widgets/reading_column.dart';
 import '../../app/widgets/swipe_to_delete.dart';
 import '../../app/widgets/undo_snackbar.dart';
@@ -1057,7 +1058,7 @@ class _ListTitle extends StatelessWidget {
           ),
         ),
         SizedBox(height: compact ? HearthSpacing.xs : HearthSpacing.sm),
-        Text(
+        FigureText(
           showAll
               ? '$total ${total == 1 ? 'item' : 'items'}'
               : '$remaining left to buy',

@@ -4,6 +4,7 @@ import '../a11y/accessibility.dart';
 import '../theme/hearth_colors.dart';
 import '../theme/hearth_spacing.dart';
 import '../theme/hearth_theme.dart';
+import 'figure_text.dart';
 
 /// A calorie figure and the portion it describes, which cannot be separated.
 ///
@@ -60,7 +61,7 @@ class NutritionLine extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Flexible(child: Text(figure, style: figureStyle)),
+        Flexible(child: FigureText(figure, style: figureStyle)),
         const SizedBox(width: HearthSpacing.xs),
         Text(
           unit,
