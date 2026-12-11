@@ -6,6 +6,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/fact_pair.dart';
 import '../../app/widgets/nutrition_line.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/parsing/amount_parser.dart';
@@ -172,13 +173,22 @@ class PackageReviewScreen extends StatelessWidget {
                     if (whole != null && !conflicts) ...<Widget>[
                       const Divider(height: HearthSpacing.lg),
                       NutritionLine(
-                        figure:
-                            '${draft.packageServingsApproximate ? '≈' : ''}'
-                            '${whole.kcal.round()}',
-                        basis: draft.packageServingsApproximate
-                            ? 'for the whole package (approximate)'
-                            : 'for the whole package',
-                        approximate: draft.packageServingsApproximate,
+                        // This was the call site that said it twice: the
+                        // marker written into the string, the flag passed
+                        // beside it, and the basis saying
+                        // "(approximate)" a third time (review N03). One
+                        // statement now, and the basis says what the
+                        // figure is of rather than what is wrong with it.
+                        figure: '${whole.kcal.round()}',
+                        basis: 'for the whole package',
+                        qualification: QualifiedFigure(
+                          whole.kcal,
+                          caveats: draft.packageServingsApproximate
+                              ? const <NutritionCaveat>{
+                                  NutritionCaveat.approximatePackage,
+                                }
+                              : const <NutritionCaveat>{},
+                        ),
                       ),
                       const SizedBox(height: HearthSpacing.sm),
                       FactPairRow(

@@ -196,6 +196,9 @@ void main() {
       await _reveal(tester, find.text('125.123456789 g'));
       await _reveal(
         tester,
+        // The × moved into the unit, which is what it belongs to: the
+        // phrase is "about 0.736 × 170 g pot", one qualified figure
+        // rather than a prefix glued to a hand-built string (review N03).
         find.text('Equivalent to about 0.736 × 170 g pot at log time.'),
       );
       for (final String reading in <String>[

@@ -10,6 +10,7 @@ import 'package:hearth/app/widgets/identity_line.dart';
 import 'package:hearth/app/widgets/labelled_field.dart';
 import 'package:hearth/app/widgets/nutrition_line.dart';
 import 'package:hearth/app/widgets/status_badge.dart';
+import 'package:hearth/domain/format/nutrition_qualification.dart';
 
 /// The shared vocabulary the food and recipe redesign is written in.
 ///
@@ -292,20 +293,70 @@ void main() {
     testWidgets('an approximate figure says so when read aloud', (
       WidgetTester tester,
     ) async {
+      // This test used to assert 'about ≈385 calories per can.' — the
+      // marker read aloud *and* the word for it, because the caller wrote
+      // the ≈ into the digits and set the flag separately. The bug was
+      // written down here as the expectation (review N03).
       await pumpVocabulary(
         tester,
         const NutritionLine(
-          figure: '≈385',
+          figure: '385',
           basis: 'per can',
-          approximate: true,
+          qualification: QualifiedFigure(
+            385,
+            caveats: <NutritionCaveat>{NutritionCaveat.approximatePackage},
+          ),
           emphasis: NutritionEmphasis.row,
         ),
       );
 
+      expect(find.text('≈385'), findsOneWidget, reason: 'the marker is drawn');
       expect(
         spokenAt(tester, find.text('≈385')),
-        'about ≈385 calories per can.',
+        'about 385 calories per can.',
       );
+    });
+
+    testWidgets('and a partial figure is a floor, not a fuzzy number', (
+      WidgetTester tester,
+    ) async {
+      await pumpVocabulary(
+        tester,
+        const NutritionLine(
+          figure: '420',
+          basis: 'per serving',
+          qualification: QualifiedFigure(
+            420,
+            caveats: <NutritionCaveat>{NutritionCaveat.partial},
+          ),
+          emphasis: NutritionEmphasis.row,
+        ),
+      );
+
+      expect(find.text('420+'), findsOneWidget);
+      expect(
+        spokenAt(tester, find.text('420+')),
+        '420 calories or more per serving.',
+      );
+    });
+
+    testWidgets('a missing figure is a dash, never a zero', (
+      WidgetTester tester,
+    ) async {
+      await pumpVocabulary(
+        tester,
+        const NutritionLine(
+          figure: '0',
+          basis: 'per serving',
+          unit: 'fiber',
+          qualification: QualifiedFigure.missing(),
+          emphasis: NutritionEmphasis.row,
+        ),
+      );
+
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+      expect(spokenAt(tester, find.text('—')), 'fiber not known per serving.');
     });
 
     testWidgets('a row figure sits beside its basis until the type grows', (

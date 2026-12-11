@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/format/nutrition_qualification.dart';
 import '../a11y/accessibility.dart';
 import '../theme/hearth_colors.dart';
 import '../theme/hearth_spacing.dart';
@@ -19,21 +20,26 @@ import 'figure_text.dart';
 /// there is no way to render the figure through this without handing it a
 /// basis, and no later layout change can lift one away from the other.
 ///
-/// [approximate] marks a figure derived from a rounded label count — "about
-/// 3½ servings per can" gives an approximate whole-can number, and the
-/// qualification travels with it into new log snapshots.
+/// **The widget owns the qualifier, not the caller** (review N03). It used
+/// to take a caller-formatted `figure` *and* a separate `approximate` flag,
+/// and the flag reached only the semantics label — so the package review
+/// screen wrote the `≈` into the string by hand and passed the flag as
+/// well, stating one fact twice in two places that could disagree. Now the
+/// caller hands over digits and a [QualifiedFigure], and [Qualify] decides
+/// how both a reader and a screen reader hear it.
 class NutritionLine extends StatelessWidget {
   const NutritionLine({
     required this.figure,
     required this.basis,
     this.unit = 'calories',
-    this.approximate = false,
+    this.qualification = const QualifiedFigure.exact(0),
     this.emphasis = NutritionEmphasis.headline,
     super.key,
   });
 
-  /// The number as it reads — "110", "≈385". Formatted by the caller, which
-  /// is the only place that knows the rounding rule that applies.
+  /// The number already rounded, and nothing else — "110", "385". The
+  /// caller owns the rounding rule, because only it knows which applies;
+  /// it does not own the qualifier.
   final String figure;
 
   /// What the figure is *of*: "per ½ cup (117 g)", "per can", "per serving".
@@ -43,7 +49,13 @@ class NutritionLine extends StatelessWidget {
   /// Said after the figure. "calories" in prose; the editor says "Calories".
   final String unit;
 
-  final bool approximate;
+  /// What is true about [figure] beyond its digits: approximate, partial,
+  /// an AI estimate, missing. Default exact.
+  ///
+  /// Its own `value` is not read here — the caller has already rounded it
+  /// into [figure] — only its caveats.
+  final QualifiedFigure qualification;
+
   final NutritionEmphasis emphasis;
 
   @override
@@ -55,13 +67,26 @@ class NutritionLine extends StatelessWidget {
       NutritionEmphasis.quiet => context.text.label,
     };
 
-    final String spokenApprox = approximate ? 'about ' : '';
+    // In build rather than the constructor, which stays const: the check
+    // is on a String and so cannot be evaluated at compile time. It is a
+    // debug-mode guard against the habit this widget was built to end —
+    // a marker written into the digits by hand, which is how the visible
+    // and spoken forms came to disagree (review N03).
+    assert(
+      !figure.contains('≈') &&
+          !figure.contains('+') &&
+          !figure.startsWith('about'),
+      'Hand the digits over plain and let `qualification` say the rest. '
+      'Got "$figure".',
+    );
+
+    final String shown = Qualify.visible(qualification, digits: figure);
     final Widget figureAndUnit = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Flexible(child: FigureText(figure, style: figureStyle)),
+        Flexible(child: FigureText(shown, style: figureStyle)),
         const SizedBox(width: HearthSpacing.xs),
         Text(
           unit,
@@ -82,7 +107,9 @@ class NutritionLine extends StatelessWidget {
         A11y.scaleOf(context) >= A11y.reflowThreshold;
 
     return Semantics(
-      label: '$spokenApprox$figure $unit $basis.',
+      label:
+          '${Qualify.spoken(qualification, digits: figure, unit: unit)} '
+          '$basis.',
       excludeSemantics: true,
       child: below
           ? Column(

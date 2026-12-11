@@ -184,7 +184,10 @@ void main() {
       expect(find.text('1 of 2 ingredients counted'), findsOneWidget);
       expect(
         find.text(
-          '4 servings · 60 kcal each known · 240 kcal whole dish known',
+          // Was "60 kcal each known · 240 kcal whole dish known" — this
+          // file's own word for partial, said twice (review N03).
+          '4 servings · 60 kcal or more each · '
+          '240 kcal or more whole dish',
         ),
         findsOneWidget,
       );

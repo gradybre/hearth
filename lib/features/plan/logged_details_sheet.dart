@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/parsing/amount_parser.dart';
 import '../../domain/planning/logged_portion.dart';
@@ -239,10 +240,25 @@ class LoggedDetailsSheet extends StatelessWidget {
     final String shown = exact.contains('/') || rounded == count || rounded == 0
         ? exact
         : _number(rounded);
-    final bool approximate =
-        snapshot.usesApproximatePackageNutrition || parseAmount(shown) != count;
-    return 'Equivalent to ${approximate ? 'about ' : ''}$shown × '
-        '${portion.nutritionServing.label} at log time.';
+    // Two different reasons to be approximate, which this line used to
+    // collapse into one hand-written 'about ' (review N03). They are
+    // genuinely different — the package's rounded serving count, and a
+    // portion whose displayed amount no longer parses back to the stored
+    // one — and a reader who taps through wants to know which.
+    final QualifiedFigure qualified = QualifiedFigure(
+      count,
+      caveats: <NutritionCaveat>{
+        if (snapshot.usesApproximatePackageNutrition)
+          NutritionCaveat.approximatePackage,
+        if (parseAmount(shown) != count) NutritionCaveat.approximateConversion,
+      },
+    );
+    // The unit carries its own `×`, which is part of how the figure reads
+    // — "about 0.736 × 170 g pot" — not a separator the sentence adds
+    // around a bare number.
+    return 'Equivalent to '
+        '${Qualify.phrase(qualified, digits: shown, unit: '× ${portion.nutritionServing.label}')} '
+        'at log time.';
   }
 
   String _recordedAt(BuildContext context, DateTime capturedAt) {

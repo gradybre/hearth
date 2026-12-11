@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/reading_column.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
@@ -64,13 +65,23 @@ class RecipeNutritionSummary extends StatelessWidget {
     final String yield = validYield
         ? '${_number(recipe.servings)} ${recipe.servings == 1 ? 'serving' : 'servings'}'
         : 'Recipe yield needs a positive number of servings';
-    final String qualification = macros.isIncomplete ? ' known' : '';
-    final String approximation = macros.usesApproximatePackageNutrition
-        ? 'about '
-        : '';
+    // "385 kcal each known" is not a sentence anybody says. This file had
+    // its own word for partial and its own prefix for approximate, and
+    // three others had different ones (review N03). One phrase now:
+    // "about 385 kcal or more each".
+    final Set<NutritionCaveat> caveats = <NutritionCaveat>{
+      if (macros.isIncomplete) NutritionCaveat.partial,
+      if (macros.usesApproximatePackageNutrition)
+        NutritionCaveat.approximatePackage,
+    };
+    String kcal(double value) => Qualify.phrase(
+      QualifiedFigure(value, caveats: caveats),
+      digits: '${value.round()}',
+      unit: 'kcal',
+    );
     final String basis = validYield && resolved > 0
-        ? '$yield · $approximation${macros.perServing.kcal.round()} kcal each$qualification · '
-              '$approximation${macros.total.kcal.round()} kcal whole dish$qualification'
+        ? '$yield · ${kcal(macros.perServing.kcal)} each · '
+              '${kcal(macros.total.kcal)} whole dish'
         : yield;
 
     return Column(
@@ -550,7 +561,20 @@ String _multiplier(double value, {required bool approximate}) {
       ? mantissa
       : '${mantissa}e${pieces.last}';
   final bool rounded = double.tryParse(number) != value;
-  return '${approximate || rounded ? 'about ' : ''}${number.replaceFirst('-', '−')}';
+  // A multiplier has no unit, so this is the one place that wants the
+  // prefix without a noun after it (review N03). It still comes from
+  // `Qualify` rather than a tenth hand-written literal: `phrase` with an
+  // empty unit, trimmed.
+  return Qualify.phrase(
+    QualifiedFigure(
+      value,
+      caveats: approximate || rounded
+          ? const <NutritionCaveat>{NutritionCaveat.approximateConversion}
+          : const <NutritionCaveat>{},
+    ),
+    digits: number.replaceFirst('-', '−'),
+    unit: '',
+  ).trim();
 }
 
 // Cooking fractions are useful for ordinary portions, but a receipt must

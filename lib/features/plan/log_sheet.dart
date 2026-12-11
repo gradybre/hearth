@@ -19,6 +19,7 @@ import '../../data/repositories/plan_repository.dart';
 import '../../domain/foods/eatable_foods.dart';
 import '../../domain/foods/food_query.dart';
 import '../../domain/foods/usual_order_projection.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/macros.dart';
 import '../../domain/models/recipe.dart';
@@ -39,15 +40,35 @@ import 'day_picker_sheet.dart';
 import 'entry_resolver.dart';
 import 'logging_intent.dart';
 
+/// The macro summary under a portion.
+///
+/// `known` and `approximate` used to put `' (known)'` and `'about '` into
+/// this string by hand — two facts this file spelled its own way, and three
+/// other files spelled differently again (review N03). Both are caveats
+/// now, and [Qualify] writes them.
 String _nutritionBasis(
   String basis,
   Macros macros, {
   bool known = false,
   bool approximate = false,
-}) =>
-    '$basis · ${approximate ? 'about ' : ''}${macros.kcal.round()} kcal '
-    '· P ${macros.proteinG.round()} g · C ${macros.carbG.round()} g '
-    '· F ${macros.fatG.round()} g${known ? ' (known)' : ''}';
+}) {
+  final Set<NutritionCaveat> caveats = <NutritionCaveat>{
+    if (approximate) NutritionCaveat.approximatePackage,
+    if (known) NutritionCaveat.partial,
+  };
+  // Each fact once. The caveats ride on the calorie figure, which is what
+  // the macros are a breakdown of — saying "or more" four times would be
+  // true and unreadable, which is the trap of moving a per-sentence
+  // qualifier onto per-figure data.
+  final String kcal = Qualify.phrase(
+    QualifiedFigure(macros.kcal, caveats: caveats),
+    digits: '${macros.kcal.round()}',
+    unit: 'kcal',
+  );
+  return '$basis · $kcal '
+      '· P ${macros.proteinG.round()} g · C ${macros.carbG.round()} g '
+      '· F ${macros.fatG.round()} g';
+}
 
 /// Adds something to a slot, or confirms something already planned.
 ///

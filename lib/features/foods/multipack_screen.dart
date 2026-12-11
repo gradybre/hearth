@@ -8,6 +8,7 @@ import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/identity_line.dart';
 import '../../app/widgets/labelled_field.dart';
 import '../../app/widgets/nutrition_line.dart';
+import '../../domain/format/nutrition_qualification.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/models/package_nutrition.dart';
 import '../../domain/parsing/amount_parser.dart';
@@ -440,12 +441,21 @@ class _MultipackScreenState extends State<MultipackScreen> {
             ),
             const SizedBox(height: HearthSpacing.xs),
             NutritionLine(
-              figure:
-                  '${approximate ? '≈' : ''}${_round(perContainer * count)}',
+              // The digits, plain. The `≈` used to be written in here by
+              // hand *and* declared again through `approximate:` — one
+              // fact in two places (review N03).
+              figure: _round(perContainer * count),
               basis: wholeAmount.isEmpty
                   ? 'per whole pack'
                   : 'per whole pack ($wholeAmount)',
-              approximate: approximate,
+              qualification: QualifiedFigure(
+                perContainer * count,
+                caveats: approximate
+                    ? const <NutritionCaveat>{
+                        NutritionCaveat.approximatePackage,
+                      }
+                    : const <NutritionCaveat>{},
+              ),
               emphasis: NutritionEmphasis.quiet,
             ),
           ],
