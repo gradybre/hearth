@@ -11,10 +11,10 @@ all three additive data contracts land in Phase 2.
 |---|---|---|
 | 0 | Shared UI vocabulary | **Done** — 84 tests green |
 | 1 | Correct misleading behaviour (F01–F07) | **Done** |
-| 2a | Data contracts + migration | Not started |
-| 2b | Serving-first editor, create-from-log | Not started |
+| 2a | Data contracts + migration | **Done** |
+| 2b | Serving-first editor, create-from-log | **Done** |
 | 3 | Homemade creation and matching | **Done** |
-| 4 | Restaurant tasks | Not started |
+| 4 | Restaurant tasks | **Done** |
 | 5 | Fit, acceptance, full suite | Not started |
 
 ---
@@ -429,3 +429,130 @@ overlays.
 
 The library's new household line overflowed a 320pt phone by 133 points at
 three times the text. The rail's own accessibility test caught it.
+
+---
+
+## Phase 4 — Restaurant tasks · complete
+
+S17–S20, S28–S30, S36. The flow asks **where** before it asks **what**, and
+what it ends in now depends on what was ordered rather than on the only
+screen that existed.
+
+### S17/S18 — three stages, not two
+
+`eat_out_screen.dart` had two: every chain's every item at once, then the
+recipe editor. It has three.
+
+1. **Which restaurant** (`restaurant-list`), with its own search. Nobody's
+   items are on screen until a chain is chosen, which is the F16 fix — a
+   menu is only legible once it is one menu.
+2. **That chain's items** (`restaurant-items`), led by the household's saved
+   orders, and with the two routes out named: tap an item to log it as
+   itself, or **Build an order with several items**.
+3. **The builder**, unchanged in what it does, reached deliberately.
+
+The second stage is the F15 fix. A box of nuggets is a food, and the recipe
+editor had no question about it worth asking — it wanted a yield, a prep
+time, cooking steps and a photograph. Tapping an item now ends in the
+portion sheet with `initialFoodId`, and the sheet says what it is about to
+do: *"Logs the menu item directly. No recipe will be created."*
+
+Going back is staged too: **Back to the menu** from the builder (asking
+first if anything is picked), **Back to restaurants** from the menu.
+
+### S19/S20 — the order review
+
+New: `restaurant_order_review_screen.dart`, at `/recipe/order`. What the
+builder used to hand to the recipe editor it hands here: the restaurant as
+an identity line, the day and meal as a `ContextStrip`, one field (what to
+call it), the whole order's calories under **ONE WHOLE ORDER**, and the
+components as they were picked. **Edit components** pops back to the builder
+with the picks intact; the action at the foot is `LoggingIntent.action`, so
+the meal it was built for is named at the end of the build.
+
+Variation support moved here with it, and out of the recipe editor
+entirely — the editor's `variationOf` / `variationPhotoUrl` /
+`variationSourceRecipeId` parameters, its photo-retention retry and its
+saved-order log-sheet branch are gone. Photo retention is now
+`variation_photo.dart`, called from one place.
+
+`RecipeDraft.asNewRecipe()` is new, and load-bearing: a variation is a copy
+of a saved order and a copy carries the original's id, on the draft and on
+each of its sections. Saved as-is it would overwrite the household's saved
+usual. The editor used to sever that identity itself; the review screen does
+it now, and a test pushes a deliberately identity-carrying draft at the
+route to prove it.
+
+### S29/S30 — the portion sheet knows it is a restaurant
+
+`log_sheet.dart` leads its confirm view with an `IdentityLine` naming the
+restaurant (a recipe's notes for an eaten-out order, a food's brand for a
+menu item), carries the direct-log note above the actions, and gained
+`savedOrder` — the note that says the order is saved and only the portion is
+left to approve, so cancelling the sheet is not a loss.
+
+### S36 — saved orders have a screen, and a half of the library
+
+New: `restaurant_orders_screen.dart` at `/recipe/orders`, and
+`restaurant_orders.dart`, which both it and the library's restaurant scope
+render. One widget, because a second copy would be the one that forgot to
+revalidate the menu before logging. Each order offers **Log this** /
+**Customize** / **Details**, its name opens it, and the household's three
+guards (a missing component, a twice-applied modifier, a menu that changed
+while the review was open) moved into `log_usual_order.dart` so both screens
+share them.
+
+`RestaurantMenu.groupOrders` is new, with `allOrdersFor` under it —
+`usualOrders` keeps its cap of three because the restaurant stage is a
+shortcut, while the library half is the list itself and a fourth order
+missing from it would be a bug.
+
+### S28 — "Add menu information", and a typed item
+
+`menu_import_screen.dart` leads with what it is for rather than with the
+paste box: *Add menu information*, *"Restaurant foods stay in Restaurant
+menus."*, then **Choose a nutrition guide** (PDF, photo, screenshot) and
+**Or paste published nutrition**.
+
+New: an **Enter a published item manually** disclosure — the Q1 decision
+made usable. Its fields compose the comma-separated line the parser already
+reads and append it to the paste box, so a typed item is read, reviewed and
+saved by exactly the same path as a pasted one: one parser, one review, one
+set of rules about what a menu food is. A section is written only when the
+box does not already end under it, and a blank column is left blank rather
+than written as a zero (§5.5 — a column nobody filled in is a fact nobody
+recorded).
+
+### Deviations
+
+- **No At home / Restaurant segmented control on S17.** The restaurant flow
+  is reached from a named way in ("Build what you ordered") and from the
+  library's restaurant half; a control that could switch to homemade would
+  be a fourth route to the recipe editor rather than a clarification.
+- **Section `FilterChip`s kept, rather than S19's dropdown.** The chips are
+  visible, have an accessibility test of their own that already caught a
+  reflow bug at 3× text, and a dropdown hides how many sections there are.
+- **S28 has no separate "Review menu items" step.** The parsed-lines preview
+  on the same screen already *is* that review — it names what it could not
+  read, flags what it doubted, and Save counts what it will write. A second
+  screen showing the same list would be rule 4 satisfied twice.
+- **The order review has no photo field.** A restaurant order is a receipt,
+  not a recipe. A variation that already owns a photo keeps it; nothing on
+  this screen offers to choose one.
+
+### Found while building
+
+An eaten-out recipe with no restaurant in its notes was dropped from
+`groupOrders` entirely — present in the database, on no screen, which to the
+household is indistinguishable from having been deleted. It gets a **No
+restaurant recorded** group, last, rather than a guess at a name.
+
+"Build an order with several items" was below the fold on a forty-row menu,
+which made the item stage look as though tapping one row was the only thing
+you could do there. It sits above the search now: it is a choice between two
+routes, not a footnote to one of them.
+
+The restaurant save action used to be two wordings — the editor's
+`LoggingIntent.action` for a fresh build and a variation-specific string
+that ignored whether the meal was in the past. One wording now, so a future
+restaurant meal is *added to* dinner and a past one is *logged*.
