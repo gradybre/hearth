@@ -72,6 +72,11 @@ void main() {
     await pumpFrames(tester);
     await tester.tap(find.byIcon(Icons.more_vert));
     await pumpFrames(tester, frames: 12);
+    // The menu has four entries since S24 put household preferences at the
+    // top of it, and at three times the text on a 320pt phone the last of
+    // them is past the bottom of the menu's own scroll.
+    await tester.ensureVisible(find.text('Foods with no pack size'));
+    await pumpFrames(tester);
     await tester.tap(find.text('Foods with no pack size'));
     await pumpFrames(tester, frames: 12);
     return db;

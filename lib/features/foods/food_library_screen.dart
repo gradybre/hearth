@@ -363,6 +363,13 @@ class _MaintenanceMenu extends StatelessWidget {
     tooltip: 'More',
     onSelected: (String path) => context.push(path),
     itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+      // First, because it is the only one of the four that is about a
+      // decision rather than a defect: the other three are lists of things
+      // to put right.
+      PopupMenuItem<String>(
+        value: '/food/preferences',
+        child: Text('Household preferences', style: context.text.body),
+      ),
       PopupMenuItem<String>(
         value: '/food/merge',
         child: Text('Duplicate foods', style: context.text.body),

@@ -1299,6 +1299,23 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     farEnd: find.text('Use a link instead'),
   ),
   SweptSurface(
+    name: 'what the household has decided about matching',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/foods/matching_preferences_screen.dart',
+    foods: <Food>[_preferredBeans()],
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Foods');
+      await tools.reach(find.byIcon(Icons.more_vert));
+      await tools.reach(find.text('Household preferences'));
+    },
+    arrived: find.text('Household preferences'),
+    waypoints: <Finder>[
+      find.text('Two different choices'),
+      find.text('Foods you prefer'),
+    ],
+    farEnd: find.textContaining('Remembered wording wins'),
+  ),
+  SweptSurface(
     name: 'the ways to add a food',
     opensFrom: 'lib/features/foods/add_food_sheet.dart',
     open: (WidgetTester tester, SweepTools tools) async {
@@ -1437,6 +1454,21 @@ Food _savedMultipack() => const FoodDraft(
 ).confirmPackageNutrition().toFood(idFactory: _yoghurtId);
 
 String _yoghurtId() => 'f-yoghurt-pack';
+
+/// A household preference, so S24 has something in its first list.
+///
+/// The remembered half is left empty on purpose: it is written by a tap on
+/// another screen, and seeding the table from here would be the sweep
+/// arranging a state the app never produces.
+Food _preferredBeans() => aFood(
+  'Black beans',
+  id: 'f-preferred-beans',
+  brand: 'Everyday Pantry',
+  isDefault: true,
+  servingOptions: <ServingOption>[
+    aServing(amount: 100, unit: Units.gram, macros: const Macros(kcal: 91)),
+  ],
+);
 
 Future<void> _openUsual(SweepTools tools) async {
   await tools.tab('Recipes');

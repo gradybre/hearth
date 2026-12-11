@@ -8,6 +8,7 @@ import '../features/account/settings_screen.dart';
 import '../features/foods/barcode_scan_screen.dart';
 import '../features/foods/food_editor_screen.dart';
 import '../features/foods/ingredient_food_capture.dart';
+import '../features/foods/matching_preferences_screen.dart';
 import '../features/foods/menu_import_screen.dart';
 import '../features/foods/merge_screen.dart';
 import '../features/foods/pack_size_screen.dart';
@@ -184,6 +185,11 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       path: '/recipe/import/text',
       builder: (BuildContext context, GoRouterState state) =>
           const RecipeImportScreen(method: RecipeImportMethod.text),
+    ),
+    GoRoute(
+      path: '/food/preferences',
+      builder: (BuildContext context, GoRouterState state) =>
+          const MatchingPreferencesScreen(),
     ),
     GoRoute(
       path: '/food/menu-import',

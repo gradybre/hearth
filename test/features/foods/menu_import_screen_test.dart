@@ -28,7 +28,7 @@ void main() {
   Future<void> openImporter(WidgetTester tester) async {
     await tester.tap(find.text('Recipes').last);
     await pumpFrames(tester);
-    await addRecipeVia(tester, 'Eat out');
+    await addRecipeVia(tester, 'Build what you ordered');
     await pumpFrames(tester, frames: 12);
     await tester.tap(find.text('Paste a menu'));
     await pumpFrames(tester, frames: 12);
