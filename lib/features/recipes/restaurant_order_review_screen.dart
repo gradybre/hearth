@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -71,6 +73,14 @@ class _RestaurantOrderReviewScreenState
   String? _saveError;
   bool _photoFailed = false;
 
+  /// Whether the saved usual this came from has a picture to inherit.
+  ///
+  /// Looked up rather than assumed: a variation of an order nobody has
+  /// photographed must not promise a photograph. Asked once, on the way in,
+  /// because the answer cannot change while this screen is open — the order
+  /// being copied is not editable from here.
+  bool _keepsPhoto = false;
+
   /// The recipe this screen has already written, if it has.
   ///
   /// A save that lands and then fails on the way to the meal must be
@@ -79,6 +89,32 @@ class _RestaurantOrderReviewScreenState
   bool _photoRetained = false;
 
   bool get _isVariation => widget.variationOf != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isVariation) unawaited(_lookUpInheritedPhoto());
+  }
+
+  /// Asks whether there is a picture on the order being copied.
+  ///
+  /// The old path through the recipe editor said "the photo from your saved
+  /// usual will be kept" in its artwork section. This screen has no artwork
+  /// section — a chain's bowl is not photographed here — and losing the
+  /// sentence with it left the retention silent: the variation came back with
+  /// a picture nobody had been told about, which is the same surprise in the
+  /// other direction.
+  Future<void> _lookUpInheritedPhoto() async {
+    final bool inherits;
+    if (widget.variationSourceRecipeId case final String source) {
+      inherits =
+          widget.variationPhotoUrl != null ||
+          await ref.read(recipePhotoStoreProvider).fileNameFor(source) != null;
+    } else {
+      inherits = widget.variationPhotoUrl != null;
+    }
+    if (mounted && inherits) setState(() => _keepsPhoto = true);
+  }
 
   String? get _nameError =>
       _name.trim().isEmpty ? 'Give the order a name' : null;
@@ -300,6 +336,15 @@ class _RestaurantOrderReviewScreenState
                 'Based on $base. Your saved usual stays unchanged.',
                 style: context.text.body,
               ),
+              if (_keepsPhoto) ...<Widget>[
+                const SizedBox(height: HearthSpacing.xs),
+                Text(
+                  'The photo from your saved usual will be kept.',
+                  style: context.text.metadata.copyWith(
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
             ],
             const SizedBox(height: HearthSpacing.lg),
             LabelledField(

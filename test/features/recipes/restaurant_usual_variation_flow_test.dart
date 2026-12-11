@@ -621,6 +621,37 @@ void main() {
     },
   );
 
+  group('what the variation says it will inherit', () {
+    // The old path through the recipe editor said this in its artwork
+    // section. The order review has no artwork section -- a chain's bowl is
+    // not photographed in the app -- and the sentence went with it, so the
+    // variation came back carrying a picture nobody had been told about.
+    const String kept = 'The photo from your saved usual will be kept.';
+
+    testWidgets('a photographed usual says its photo is kept', (
+      WidgetTester tester,
+    ) async {
+      await _openVariation(
+        tester,
+        icons: _NoDrawing(),
+        original: savedUsual().copyWith(
+          photoUrl: 'fixture-household/saved-usual/hero.jpg',
+        ),
+      );
+      await SweepTools(tester).bring(find.text(kept));
+      expect(find.text(kept), findsOneWidget);
+    });
+
+    testWidgets('an unphotographed one promises nothing', (
+      WidgetTester tester,
+    ) async {
+      // A promise about a photograph that does not exist is worse than
+      // silence: it is the screen telling you something was carried over.
+      await _openVariation(tester, icons: _NoDrawing());
+      expect(find.text(kept), findsNothing);
+    });
+  });
+
   testWidgets('leaving variation review preserves only the original usual', (
     WidgetTester tester,
   ) async {
