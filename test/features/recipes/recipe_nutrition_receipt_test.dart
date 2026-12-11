@@ -96,6 +96,15 @@ Future<HearthDatabase> openReceiptRecipe(
     viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
   );
   await pumpFrames(tester);
+  // A restaurant order is in the library's other half (S22). Asked of the
+  // recipe, not of the screen: at three times the text an absent title
+  // means "below the fold" at least as often as "in the other half".
+  if (chosen.kind == RecipeKind.eatenOut) {
+    await pressReceiptTarget(
+      tester,
+      find.byKey(const Key('recipe-scope-Restaurant orders')),
+    );
+  }
   await pressReceiptTarget(tester, find.text(chosen.title));
   // The reader ends on a closed "Nutrition per serving" now, which is
   // what board B draws. Every test in this file is about what is behind
@@ -366,6 +375,47 @@ void main() {
       expect(find.text('Displayed yield: 8 servings.'), findsOneWidget);
     },
   );
+
+  testWidgets('the coverage line is there whether or not anything is missing', (
+    WidgetTester tester,
+  ) async {
+    // It used to appear only when something was missing, which meant a
+    // recipe whose every ingredient was counted and a recipe nobody had
+    // ever checked looked exactly alike (S15). The count is a fact about
+    // the figure above it, not a warning.
+    await openReceiptRecipe(tester);
+
+    expect(find.byKey(_coverageKey), findsOneWidget);
+    expect(find.textContaining('ingredients counted'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(_coverageKey),
+        matching: find.byIcon(Icons.error_outline),
+      ),
+      findsNothing,
+      reason: 'nothing is missing, so nothing is flagged',
+    );
+  });
+
+  testWidgets('and when something is, it says so in words and in an icon', (
+    WidgetTester tester,
+  ) async {
+    // Never colour alone (§6.3).
+    await openReceiptRecipe(tester, recipe: beansRecipe(partial: true));
+
+    expect(
+      find.descendant(
+        of: find.byKey(_coverageKey),
+        matching: find.byIcon(Icons.error_outline),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Known totals stay visible'),
+      findsOneWidget,
+      reason: 'an incomplete figure is still a figure worth reading',
+    );
+  });
 
   testWidgets(
     'coverage opens the same receipt and separates missing from optional',

@@ -33,7 +33,22 @@ Future<void> openStew(
   );
   await pumpFrames(tester);
   // The row, not the reader. On a wide window the pane has already
-  // opened this recipe, so its name is on screen twice.
+  // opened this recipe, so its name is on screen twice — and a restaurant
+  // order is in the library's other half (S22).
+  if (chosen.kind == RecipeKind.eatenOut) {
+    await tester.tap(find.byKey(const Key('recipe-scope-Restaurant orders')));
+    await pumpFrames(tester, frames: 12);
+  }
+  // Scrolled to at large text: the heading, the household line and the
+  // scope switch are most of a 320pt phone's height at three times the
+  // text, so the first row is below them and has not been built.
+  if (find.text(chosen.title).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(chosen.title),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.tap(find.text(chosen.title).first);
   await pumpFrames(tester, frames: 12);
 }

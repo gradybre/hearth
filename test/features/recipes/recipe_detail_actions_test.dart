@@ -47,8 +47,11 @@ Future<HearthDatabase> openDinner(
     extraOverrides: extraOverrides,
   );
   await pumpFrames(tester);
-  await tester.tap(find.text(chosen.title));
-  await pumpFrames(tester, frames: 12);
+  await openRecipeNamed(
+    tester,
+    chosen.title,
+    eatenOut: chosen.kind == RecipeKind.eatenOut,
+  );
   return db;
 }
 

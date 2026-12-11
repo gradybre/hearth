@@ -100,7 +100,12 @@ class RecipeNutritionSummary extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Icon(Icons.info_outline, size: 20),
+                Text(
+                  'Review ›',
+                  style: context.text.metadata.copyWith(
+                    color: context.colors.accent,
+                  ),
+                ),
               ],
             ),
           ),
@@ -131,21 +136,52 @@ class RecipeNutritionSummary extends StatelessWidget {
         ),
         const SizedBox(height: HearthSpacing.sm),
         if (canShowNumbers) ...<Widget>[
-          if (macros.isIncomplete)
-            TextButton(
-              key: const ValueKey<String>('recipe-nutrition-coverage'),
-              onPressed: () => _explain(context),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(
-                  HearthTouch.androidTarget,
-                  HearthTouch.androidTarget,
-                ),
-                alignment: Alignment.centerLeft,
+          // The count is a fact about the figure above it, so it is said
+          // whether or not anything is missing (S15). It used to appear only
+          // when something was — which meant a complete recipe and a recipe
+          // nobody had checked looked exactly alike.
+          TextButton(
+            key: const ValueKey<String>('recipe-nutrition-coverage'),
+            onPressed: () => _explain(context),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(
+                HearthTouch.androidTarget,
+                HearthTouch.androidTarget,
               ),
-              child: Text(
-                'Known nutrition · $resolved of $counted ingredients counted',
-                style: context.text.metadata,
+              alignment: Alignment.centerLeft,
+            ),
+            child: Wrap(
+              spacing: HearthSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  '$resolved of $counted ingredients counted',
+                  style: context.text.metadata.copyWith(
+                    color: macros.isIncomplete
+                        ? context.colors.accent
+                        : context.colors.textSecondary,
+                  ),
+                ),
+                // Never colour alone (§6.3): the state that matters carries
+                // an icon as well as a tint.
+                if (macros.isIncomplete)
+                  Icon(
+                    Icons.error_outline,
+                    size: 16,
+                    color: context.colors.accent,
+                  ),
+              ],
+            ),
+          ),
+          if (macros.isIncomplete)
+            Text(
+              counted - resolved == 1
+                  ? 'One ingredient needs review. Known totals stay visible.'
+                  : '${counted - resolved} ingredients need review. Known '
+                        'totals stay visible.',
+              style: context.text.metadata.copyWith(
+                color: context.colors.textMuted,
               ),
             ),
           if (MediaQuery.textScalerOf(context).scale(14) <= 21)
