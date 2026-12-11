@@ -63,6 +63,7 @@ class SweptSurface {
     this.farEnd,
     this.waypoints = const <Finder>[],
     this.isInline = false,
+    this.isRoutedScreen = false,
     this.withOngoingTargets = false,
     this.withLoggedMeal = false,
     this.withLabelReader = false,
@@ -80,6 +81,18 @@ class SweptSurface {
   /// A view toggled within a page, rather than a sheet or dialog. Its source
   /// must exist, but it cannot account for an unswept overlay in that file.
   final bool isInline;
+
+  /// A whole screen the router owns, which opens nothing itself.
+  ///
+  /// The staleness guard asks whether a declared source still opens a sheet,
+  /// a dialog or a `MaterialPageRoute`, because an entry left behind after
+  /// its sheet is gone reads as coverage that does not exist. A screen
+  /// reached by `context.push('/some/route')` has no opener of its own — the
+  /// router has it — so without this flag, walking one and writing it down
+  /// is reported as a stale entry. It is not [isInline]: an inline view also
+  /// stops accounting for overlays in its file, and these screens should
+  /// still have to account for theirs.
+  final bool isRoutedScreen;
 
   /// Exercises the ongoing editor's distinct scope and stop controls.
   final bool withOngoingTargets;
@@ -675,8 +688,8 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/app/widgets/unsaved_work_guard.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Write a recipe'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Write or paste a recipe'));
       // Dirty first: a clean editor leaves without asking, which is the
       // point of it, and would sweep nothing.
       await tester.enterText(find.byType(TextField).first, 'Short ribs');
@@ -690,8 +703,8 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     opensFrom: 'lib/features/recipes/eat_out_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
-      await tools.reach(find.text('Eat out'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Build what you ordered'));
       await tools.reach(find.text('Chopt'));
       // Something has to be picked before there is anything to review.
       await tools.reach(find.text('Harvest Bowl'));
@@ -1234,13 +1247,56 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
   ),
   SweptSurface(
     name: 'the ways to add a recipe',
-    opensFrom: 'lib/features/recipes/add_recipe_sheet.dart',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/add_recipe_screen.dart',
     open: (WidgetTester tester, SweepTools tools) async {
       await tools.tab('Recipes');
-      await tools.reach(find.text('Add'));
+      await tools.reach(find.byKey(const Key('recipe-add')));
     },
-    arrived: find.text('Write a recipe'),
-    farEnd: find.text('Generate with AI'),
+    // The screen's own title, not its first row: at three times the text
+    // the heading and its one line of lead fill a 320pt phone, so the rows
+    // are below the fold and a lazy list has not built them. `arrived` is
+    // checked where the sweep lands; the rows are waypoints, which are
+    // scrolled to.
+    arrived: find.text('Add a recipe'),
+    waypoints: <Finder>[
+      find.text('Write or paste a recipe'),
+      find.text('Create with AI'),
+    ],
+    farEnd: find.text('Build what you ordered'),
+  ),
+  SweptSurface(
+    name: 'importing a recipe from a link',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/recipe_import_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Import from a link'));
+    },
+    arrived: find.text('Import a recipe'),
+    waypoints: <Finder>[
+      find.text('From a link'),
+      find.text('Recipe link'),
+      find.text("You'll review the result"),
+    ],
+    farEnd: find.text('Use photos instead'),
+  ),
+  SweptSurface(
+    name: 'importing a recipe from pictures',
+    isRoutedScreen: true,
+    opensFrom: 'lib/features/recipes/recipe_import_screen.dart',
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.byKey(const Key('recipe-add')));
+      await tools.reach(find.text('Import photos or screenshots'));
+    },
+    arrived: find.text('Import photos'),
+    waypoints: <Finder>[
+      find.text('Choose pictures'),
+      find.textContaining('images'),
+    ],
+    farEnd: find.text('Use a link instead'),
   ),
   SweptSurface(
     name: 'the ways to add a food',
@@ -1385,7 +1441,7 @@ String _yoghurtId() => 'f-yoghurt-pack';
 Future<void> _openUsual(SweepTools tools) async {
   await tools.tab('Recipes');
   await tools.reach(find.text('Add'));
-  await tools.reach(find.text('Eat out'));
+  await tools.reach(find.text('Build what you ordered'));
   await tools.reach(find.text('Corner Kitchen'));
 }
 
@@ -1422,7 +1478,7 @@ Future<void> _openIngredientReview(
 ) async {
   await tools.tab('Recipes');
   await tools.reach(find.text('Add'));
-  await tools.reach(find.text('Write a recipe'));
+  await tools.reach(find.text('Write or paste a recipe'));
   await tester.enterText(
     await tools.bring(find.widgetWithText(TextField, 'Braised short ribs')),
     'Ingredient review supper',

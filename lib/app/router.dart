@@ -14,6 +14,7 @@ import '../features/foods/pack_size_screen.dart';
 import '../features/foods/seasonings_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/plan/logging_intent.dart';
+import '../features/recipes/add_recipe_screen.dart';
 import '../features/recipes/default_sweep_screen.dart';
 import '../features/recipes/eat_out_screen.dart';
 import '../features/recipes/recipe_chat_screen.dart';
@@ -151,15 +152,38 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           const DefaultSweepScreen(),
     ),
     GoRoute(
+      path: '/recipe/add',
+      builder: (BuildContext context, GoRouterState state) =>
+          const AddRecipeScreen(),
+    ),
+    GoRoute(
       path: '/recipe/import',
       builder: (BuildContext context, GoRouterState state) =>
           // `extra` carries what another app shared, when the screen was
-          // opened by a share rather than by tapping Import.
+          // opened by a share rather than by tapping Import. The method is
+          // read off what was shared, so this route needs no suffix.
           RecipeImportScreen(
             shared: state.extra is SharedContent
                 ? state.extra! as SharedContent
                 : null,
           ),
+    ),
+    // One screen per source (S12, S13), chosen on S11 before any field is
+    // shown. The bare `/recipe/import` above stays for the share extension.
+    GoRoute(
+      path: '/recipe/import/link',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RecipeImportScreen(method: RecipeImportMethod.link),
+    ),
+    GoRoute(
+      path: '/recipe/import/photos',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RecipeImportScreen(method: RecipeImportMethod.photos),
+    ),
+    GoRoute(
+      path: '/recipe/import/text',
+      builder: (BuildContext context, GoRouterState state) =>
+          const RecipeImportScreen(method: RecipeImportMethod.text),
     ),
     GoRoute(
       path: '/food/menu-import',

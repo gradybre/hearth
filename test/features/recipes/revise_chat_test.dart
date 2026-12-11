@@ -23,7 +23,7 @@ void main() {
 
   Future<FakeAi> openEditorViaImport(WidgetTester tester, FakeAi ai) async {
     await pumpHearthApp(tester, recipeAi: ai, photoPicker: FakePicker());
-    await addRecipeVia(tester, 'Import a recipe');
+    await addRecipeVia(tester, 'Import photos or screenshots');
     await pumpFrames(tester);
     await tester.tap(find.text('Choose pictures'));
     await pumpFrames(tester);
@@ -63,15 +63,24 @@ void main() {
     // The reader cannot know from the page which end of a range was meant.
     final FakeAi ai = FakeAi(answer: ribs());
     await pumpHearthApp(tester, recipeAi: ai, photoPicker: FakePicker());
-    await addRecipeVia(tester, 'Import a recipe');
+    await addRecipeVia(tester, 'Import photos or screenshots');
     await pumpFrames(tester);
     await tester.tap(find.text('Choose pictures'));
     await pumpFrames(tester);
+    // The notes live behind a disclosure now (S12/S13): the import screen
+    // leads with the method's own inputs, and an instruction for the
+    // reading is the rare case rather than the common one.
+    await tester.scrollUntilVisible(
+      find.text('Instructions for the import'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Instructions for the import'));
+    await pumpFrames(tester, frames: 12);
     await tester.enterText(
-      find.widgetWithText(
-        TextField,
-        'Take the higher number in any range. '
-        'This serves 6, not 4.',
+      find.descendant(
+        of: find.byKey(const Key('import-notes')),
+        matching: find.byType(TextField),
       ),
       'Take the higher number in any range.',
     );
@@ -145,7 +154,7 @@ void main() {
     // Same rule as every other AI surface: a box that leads nowhere is worse
     // than no box.
     await pumpHearthApp(tester);
-    await addRecipeVia(tester, 'Write a recipe');
+    await addRecipeVia(tester, 'Write or paste a recipe');
     await pumpFrames(tester);
 
     expect(find.text('Ask for a change'), findsNothing);

@@ -595,10 +595,86 @@ class FakePdf implements PdfPages {
 /// tapped them directly. They are rows in one sheet now (U05), and going
 /// through it is what a person does — a test that reached past it would stop
 /// noticing if the sheet broke.
+/// Brings the food picker's "Can't find your food?" row into view (S16).
+///
+/// Scanning, reading a label and entering nutrition by hand moved below the
+/// list of foods (review F18). The commonest outcome by far is that the food
+/// is already there, and three capture buttons used to sit between the search
+/// box and the first result.
+Future<void> openPickerCapture(WidgetTester tester) async {
+  // The last of the three, so bringing it into view brings the whole row:
+  // an empty list makes the "no foods yet" panel tall enough that the header
+  // can be on screen while the buttons under it are not.
+  final Finder last = find.byKey(const Key('ingredient-picker-manual'));
+  if (last.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      last,
+      200,
+      scrollable: find.byKey(const Key('ingredient-food-picker-scroll')),
+    );
+  }
+  await tester.ensureVisible(last);
+  await pumpFrames(tester);
+  // ensureVisible stops the moment the target touches the edge, which on a
+  // sheet with a bottom inset leaves the row straddling it. A short further
+  // drag puts all three buttons inside the viewport.
+  await tester.drag(
+    find.byKey(const Key('ingredient-food-picker-scroll')),
+    const Offset(0, -140),
+  );
+  await pumpFrames(tester);
+}
+
+/// Opens the recipe editor's folded half (S14).
+///
+/// Everything a recipe works without — the photo, the sketch, the two times,
+/// cuisine, tags, the eaten-out switch and the notes — sits behind one
+/// disclosure now, so the screen opens on the title, the yield, the
+/// ingredients and the directions rather than three screens of decoration
+/// (review F14). A test that wants one of those fields has to say so, the
+/// same way a person does.
+Future<void> openRecipeDetails(WidgetTester tester) async {
+  final Finder header = find.text('Timing, notes & recipe details');
+  if (header.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      header,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(header);
+  await pumpFrames(tester);
+  // Idempotent: tapping an open section shuts it, and a test that opens the
+  // details twice in one editor would otherwise close them on the second go
+  // and then fail to find a field it had already seen.
+  final Finder shut = find.descendant(
+    of: find.byKey(const Key('recipe-details')),
+    matching: find.byIcon(Icons.expand_more),
+  );
+  if (shut.evaluate().isEmpty) return;
+  await tester.tap(header);
+  // The section cross-fades, so the children are laid out a frame or two
+  // after the tap rather than during it.
+  await pumpFrames(tester, frames: 12);
+}
+
 Future<void> addRecipeVia(WidgetTester tester, String way) async {
   await tester.tap(find.text('Add'));
   await pumpFrames(tester, frames: 12);
-  await tester.tap(find.text(way));
+  // Five rows of prose at three times the text run past a 568-point screen,
+  // and a lazy list has not built the last of them at all — so the row has to
+  // be reached before it can be tapped.
+  final Finder row = find.text(way);
+  if (row.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+  await tester.ensureVisible(row);
+  await pumpFrames(tester);
+  await tester.tap(row);
   await pumpFrames(tester, frames: 16);
 }
 
@@ -708,5 +784,43 @@ Future<void> openDayNutrition(WidgetTester tester) async {
   await tester.ensureVisible(header.first);
   await pumpFrames(tester);
   await tester.tap(header.first);
+  await pumpFrames(tester, frames: 12);
+}
+
+/// Opens a recipe from the library by name, whichever half it is in.
+///
+/// The library opens on homemade (S22), so a restaurant order is one named
+/// tap away rather than in the list already. [eatenOut] says which half to
+/// look in; it is asked of the recipe rather than inferred from the screen,
+/// because at three times the text an absent title means "below the fold"
+/// at least as often as "in the other half", and guessing wrong sends the
+/// test to the restaurant list and loses the recipe for good.
+///
+/// Tests about the scope switch itself drive it directly — see
+/// `library_scope_test.dart`.
+Future<void> openRecipeNamed(
+  WidgetTester tester,
+  String title, {
+  bool eatenOut = false,
+}) async {
+  if (eatenOut) {
+    final Finder other = find.byKey(
+      const Key('recipe-scope-Restaurant orders'),
+    );
+    if (other.evaluate().isNotEmpty) {
+      await tester.tap(other);
+      await pumpFrames(tester, frames: 12);
+    }
+  }
+  if (find.text(title).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(title),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(find.text(title).first);
+  await pumpFrames(tester);
+  await tester.tap(find.text(title).first);
   await pumpFrames(tester, frames: 12);
 }

@@ -114,24 +114,26 @@ AiRecipe shortRibs({List<AiUncertainty> uncertain = const <AiUncertainty>[]}) =>
       ],
     );
 
-/// Scrolls the read button into view, then taps it.
+/// Taps the read button, scrolling to it first if it is in the list.
 ///
-/// The screen is a ListView and the button sits under the photo, link, text
-/// and notes fields, so on a phone-sized test surface it is not built until it
-/// is scrolled to. A bare tap finds nothing and reads as the button being
-/// missing rather than merely below the fold.
-Future<void> tapRead(WidgetTester tester) async {
-  final Finder button = find.text('Read the recipe');
-  // scrollUntilVisible rather than ensureVisible: a ListView does not build
-  // what is below the fold at all, so there is no element to make visible —
-  // the list has to be scrolled until one exists.
-  // An explicit scrollable: the text fields carry their own, so the default
-  // finder matches several and cannot choose.
-  await tester.scrollUntilVisible(
-    button,
-    200,
-    scrollable: find.byType(Scrollable).first,
-  );
+/// The button is pinned to the bottom of the screen at ordinary text sizes
+/// and joins the scroll past the reflow threshold, so this copes with both.
+Future<void> tapRead(
+  WidgetTester tester, {
+  String label = 'Read 1 image',
+}) async {
+  final Finder button = find.text(label);
+  if (button.evaluate().isEmpty) {
+    // scrollUntilVisible rather than ensureVisible: a ListView does not build
+    // what is below the fold at all, so there is no element to make visible.
+    // An explicit scrollable: the text fields carry their own, so the default
+    // finder matches several and cannot choose.
+    await tester.scrollUntilVisible(
+      button,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await pumpFrames(tester);
   await tester.tap(button);
   await pumpFrames(tester);
@@ -151,11 +153,12 @@ Future<void> openImport(
   WidgetTester tester, {
   RecipeAiSource? ai,
   PhotoPicker? picker,
+  String way = 'Import photos or screenshots',
 }) async {
   await pumpHearthApp(tester, recipeAi: ai, photoPicker: picker);
-  // Through the menu, as a person does. This tapped the old import button's
-  // icon directly; that icon is now a row inside the Add recipe sheet (U05).
-  await addRecipeVia(tester, 'Import a recipe');
+  // Through the menu, as a person does. The method is chosen there now (S11)
+  // rather than by four fields stacked on one screen.
+  await addRecipeVia(tester, way);
 }
 
 void main() {
@@ -172,9 +175,10 @@ void main() {
     await tester.tap(find.text('Add'));
     await pumpFrames(tester, frames: 12);
 
-    expect(find.text('Import a recipe'), findsOneWidget);
-    expect(find.text('Write a recipe'), findsOneWidget);
-    expect(find.text('Generate with AI'), findsOneWidget);
+    expect(find.text('Import from a link'), findsOneWidget);
+    expect(find.text('Import photos or screenshots'), findsOneWidget);
+    expect(find.text('Write or paste a recipe'), findsOneWidget);
+    expect(find.text('Create with AI'), findsOneWidget);
   });
 
   testWidgets('several pictures are one recipe, and it says so', (
@@ -189,7 +193,7 @@ void main() {
 
     await tester.tap(find.text('Choose pictures'));
     await pumpFrames(tester);
-    await tapRead(tester);
+    await tapRead(tester, label: 'Read 2 images');
     await pumpFrames(tester, frames: 20);
 
     expect(ai.extractCalls, 1);
@@ -201,12 +205,7 @@ void main() {
   ) async {
     await openImport(tester, ai: FakeAi(answer: shortRibs()));
 
-    final Finder button = find.widgetWithText(FilledButton, 'Read the recipe');
-    await tester.scrollUntilVisible(
-      button,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final Finder button = find.widgetWithText(FilledButton, 'Read 0 images');
     await pumpFrames(tester);
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
   });
@@ -251,7 +250,7 @@ void main() {
 
     await tester.tap(find.text('Choose pictures'));
     await pumpFrames(tester);
-    await tapRead(tester);
+    await tapRead(tester, label: 'Read 2 images');
     await pumpFrames(tester, frames: 20);
 
     expect(find.text('Check and save'), findsOneWidget);
@@ -268,7 +267,7 @@ void main() {
     await pumpFrames(tester, frames: 20);
 
     expect(find.text('Check and save'), findsNothing);
-    expect(find.text('Import a recipe'), findsOneWidget);
+    expect(find.text('Import photos'), findsOneWidget);
   });
 
   testWidgets('what the reader was unsure of is named, not just counted', (
@@ -313,6 +312,7 @@ void main() {
     expect(find.text('The reader was busy.'), findsOneWidget);
     // §5.3's fail-soft: nothing the user captured is lost.
     expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Picture 1 of 1'), findsOneWidget);
 
     await tester.tap(find.text('Try again'));
     await pumpFrames(tester, frames: 20);
@@ -371,20 +371,30 @@ void imageLimitTests() {
 
     expect(picker.lastMax, 10);
     expect(find.text('5 of 10 pictures'), findsOneWidget);
-    // Still room for more, where three would already have been full.
-    expect(find.text('Choose pictures'), findsOneWidget);
+    expect(find.text('Picture 1 of 5'), findsOneWidget);
+    // Still room for more, where three would already have been full. Said as
+    // the absence of the full message rather than the presence of the add
+    // button, which sits below five picture cards and is therefore not built.
+    expect(find.textContaining('Remove one to add another'), findsNothing);
   });
 
   testWidgets('picking more than ten stops at ten rather than silently', (
     WidgetTester tester,
   ) async {
-    // The strip scrolls sideways, so counting the pictures on screen counts
-    // only the visible ones. The line under it is the honest total.
+    // Counting the cards on screen counts only the ones built, so the
+    // heading's own total is what this asks about.
     await openImport(tester, picker: FakePicker(count: 14));
     await tester.tap(find.text('Choose pictures'));
     await pumpFrames(tester);
 
     expect(find.text('10 of 10 pictures'), findsOneWidget);
+    // And the limit says itself rather than the add button simply vanishing.
+    await tester.scrollUntilVisible(
+      find.textContaining('Remove one to add another'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Remove one to add another'), findsOneWidget);
     expect(find.text('Choose pictures'), findsNothing);
   });
 }

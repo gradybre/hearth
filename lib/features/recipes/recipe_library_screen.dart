@@ -18,7 +18,6 @@ import '../../domain/recipes/default_sweep.dart';
 import '../../domain/recipes/macro_calculator.dart';
 import '../../domain/recipes/recipe_artwork.dart';
 import '../../domain/recipes/recipe_query.dart';
-import 'add_recipe_sheet.dart';
 import 'recipe_detail_screen.dart';
 import 'recipe_filter_bar.dart';
 import 'recipe_icon.dart';
@@ -310,10 +309,11 @@ class _AddRecipeButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Add recipe',
-      onTap: () => showAddRecipeSheet(context),
+      onTap: () => context.push('/recipe/add'),
       excludeSemantics: true,
       child: OutlinedButton.icon(
-        onPressed: () => showAddRecipeSheet(context),
+        key: const Key('recipe-add'),
+        onPressed: () => context.push('/recipe/add'),
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.accent,
           side: BorderSide(color: colors.accent),
@@ -392,6 +392,7 @@ class _NoMatches extends StatelessWidget {
 
   final double gutter;
   final RecipeFilter filter;
+
   final VoidCallback onClear;
 
   @override
