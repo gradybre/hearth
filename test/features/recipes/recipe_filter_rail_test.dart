@@ -541,4 +541,46 @@ void main() {
       'chilli',
     );
   });
+
+  group('the unselected tab is still readable ink', () {
+    // CI caught this and the local suite did not: "Filters" failed the
+    // WCAG text-contrast guideline in dark mode on Linux, 2.12 against a
+    // floor of 4.5, while passing on macOS. The cause was not colour —
+    // no colour could have fixed it. Phase A re-derived the sans sizes to
+    // hold cap height, so `label` went from 15pt to 13.5pt, and this one
+    // call site draws the unselected tab a weight lighter. Thin ink at
+    // 13.5 averages close enough to the ground that the guideline, which
+    // samples rendered pixels, measures almost no contrast at all.
+    //
+    // Asserted on the resolved style rather than through the guideline,
+    // because the guideline is what could not be reproduced here.
+    testWidgets('is not drawn thinner than the smaller size can carry', (
+      WidgetTester tester,
+    ) async {
+      await openLibrary(tester);
+
+      final TextStyle? style = tester.widget<Text>(find.text('Filters')).style;
+      expect(
+        style?.fontWeight?.value,
+        greaterThanOrEqualTo(500),
+        reason: 'w400 at 13.5pt is below the contrast guideline on Linux',
+      );
+    });
+
+    testWidgets('and keeps the optical size its size asked for', (
+      WidgetTester tester,
+    ) async {
+      await openLibrary(tester);
+
+      // Replacing `fontVariations` wholesale drops every axis the token
+      // set, not just the one being changed. It cost nothing while the
+      // sans was Source Sans 3, which has no optical-size axis; Inter has
+      // one, and this was the only call site in `lib/` doing it.
+      final TextStyle? style = tester.widget<Text>(find.text('Filters')).style;
+      expect(
+        style?.fontVariations?.map((FontVariation v) => v.axis),
+        containsAll(<String>['wght', 'opsz']),
+      );
+    });
+  });
 }

@@ -95,6 +95,26 @@ abstract final class HearthTypography {
           FontVariation('opsz', opticalSize.clamp(_sansOpszMin, _sansOpszMax)),
       ];
 
+  /// The same sans style at a different weight, **keeping its other axes**.
+  ///
+  /// `copyWith(fontVariations: …)` replaces the whole list, so a call site
+  /// changing the weight silently drops the optical size with it. That cost
+  /// nothing while the sans was Source Sans 3, which has no `opsz` axis;
+  /// Inter has one, and the one call site doing it by hand lost it the day
+  /// the pairing changed. Changing a weight is the only reason anything
+  /// outside this class has ever wanted to touch the axes, so it is the
+  /// only thing offered.
+  static TextStyle atWeight(TextStyle style, double weight) => style.copyWith(
+    fontWeight: FontWeight.values.firstWhere(
+      (FontWeight w) => w.value >= weight,
+      orElse: () => FontWeight.w900,
+    ),
+    fontVariations: <FontVariation>[
+      FontVariation('wght', weight),
+      ...?style.fontVariations?.where((FontVariation v) => v.axis != 'wght'),
+    ],
+  );
+
   /// Serif headers are drawn a step lighter in dark mode.
   ///
   /// Light text on a dark ground blooms — the same weight that reads as

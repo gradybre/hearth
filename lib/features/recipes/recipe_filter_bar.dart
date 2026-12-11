@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
+import '../../app/theme/hearth_typography.dart';
 import '../../data/local/collection_store.dart';
 import '../../domain/recipes/recipe_query.dart';
 import 'recipe_filters_sheet.dart';
@@ -441,10 +442,20 @@ class _FilterTab extends StatelessWidget {
     final HearthColors colors = context.colors;
     final TextStyle style = selected
         ? context.text.label.copyWith(color: colors.textPrimary)
-        : context.text.label.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w400,
-            fontVariations: const <FontVariation>[FontVariation('wght', 400)],
+        // A step lighter than the selected tab, but not two. At 400 this
+        // failed the WCAG text-contrast guideline in dark mode on CI's
+        // Linux — 2.12 against a floor of 4.5 — while passing on macOS,
+        // because the guideline samples rendered pixels and thin ink at
+        // 13.5pt averages close to the ground it sits on. No colour could
+        // have fixed that; the ink was too thin to measure. It read as
+        // 15pt until Phase A re-derived the sans sizes to hold cap height.
+        //
+        // Through `atWeight`, which keeps the optical-size axis. Replacing
+        // `fontVariations` by hand dropped it, and that cost nothing until
+        // the sans became a face that has one.
+        : HearthTypography.atWeight(
+            context.text.label.copyWith(color: colors.textSecondary),
+            500,
           );
 
     final Widget face = pill
