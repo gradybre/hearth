@@ -13,11 +13,13 @@ import '../../app/theme/theme_choice.dart';
 import '../../core/build_info.dart';
 import '../../data/adapters/data_export.dart';
 import '../../data/auth/auth_gateway.dart';
+import '../../data/local/pending_write_store.dart';
 import '../../data/sync/sync_engine.dart';
 import 'export_review_screen.dart';
 import 'food_archive_screen.dart';
 import 'report_problem_screen.dart';
 import 'settings_kit.dart';
+import 'stuck_changes.dart';
 
 /// Everything that is set rather than cooked, as an index (review §7.8).
 ///
@@ -821,7 +823,10 @@ class _SyncPanel extends ConsumerWidget {
         // leaves two devices quietly disagreeing with no way back. An edit
         // re-issues an upsert; a deletion cannot be re-issued, because the
         // row is already gone from the screen.
-        if ((status.result?.stranded ?? 0) > 0)
+        //
+        // Read from the settled status, so the rows stay put while a pass
+        // runs rather than vanishing and coming back underneath a thumb.
+        if ((status.settled.result?.stranded ?? 0) > 0) ...<Widget>[
           SettingsActionRow(
             icon: Icons.refresh,
             title: 'Try the stuck changes again',
@@ -832,8 +837,88 @@ class _SyncPanel extends ConsumerWidget {
                     await ref.read(syncControllerProvider.notifier).sync();
                   },
           ),
+          // The other way back, for when the change itself is what the
+          // server refuses and asking again only strands it again.
+          SettingsActionRow(
+            icon: Icons.delete_outline,
+            title: 'Discard the stuck changes',
+            subtitle: 'Use the version already synced instead',
+            isDestructive: true,
+            onTap: status.isSyncing ? null : () => _discardStuck(context, ref),
+          ),
+        ],
       ],
     );
+  }
+
+  /// Lists what would go, asks, and only then lets go of it.
+  ///
+  /// Afterwards the checkpoints are forgotten and a pass runs, so the
+  /// records those writes were holding back take the server's copy — the
+  /// other phone's version — rather than staying out of step for good.
+  /// Something that never reached the server at all stays as it is here.
+  static Future<void> _discardStuck(BuildContext context, WidgetRef ref) async {
+    final PendingWriteStore queue = ref.read(pendingWriteStoreProvider);
+    final List<PendingWrite> stuck = await queue.stranded();
+    if (stuck.isEmpty || !context.mounted) return;
+
+    final int n = stuck.length;
+    final bool confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (BuildContext context) => AlertDialog(
+            // Scrolls, so the buttons stay reachable when the type is turned
+            // up, and with a long list (§6.3).
+            scrollable: true,
+            title: Text(
+              n == 1 ? 'Discard 1 stuck change?' : 'Discard $n stuck changes?',
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (final PendingWrite write in stuck)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(describeStuckChange(write)),
+                        Text(
+                          describeStuckWhen(write),
+                          style: context.text.metadata.copyWith(
+                            color: context.colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: HearthSpacing.sm),
+                Text(
+                  '${n == 1 ? 'It has' : 'They have'} been refused several '
+                  'times and will not be sent. This phone will take the '
+                  'version already synced instead. This cannot be undone.',
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+
+    await queue.discardStranded();
+    await ref.read(syncCheckpointsProvider).forgetEverything();
+    await ref.read(syncControllerProvider.notifier).sync();
   }
 
   /// What the panel — and the index row that leads to it — says out loud.

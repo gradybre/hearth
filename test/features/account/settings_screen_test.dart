@@ -1,20 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/providers.dart';
 import 'package:hearth/app/shell/launch_target.dart';
+import 'package:hearth/app/sync_controller.dart';
 import 'package:hearth/app/theme/hearth_theme.dart';
 import 'package:hearth/app/theme/theme_choice.dart';
 import 'package:hearth/core/build_info.dart';
 import 'package:hearth/data/adapters/data_export.dart';
 import 'package:hearth/data/auth/auth_gateway.dart';
 import 'package:hearth/data/local/hearth_database.dart';
+import 'package:hearth/data/local/pending_write_store.dart';
 import 'package:hearth/data/local/preference_store.dart';
 import 'package:hearth/data/local/recipe_store.dart';
+import 'package:hearth/data/sync/sync_engine.dart';
 import 'package:hearth/features/account/settings_kit.dart';
 import 'package:hearth/features/account/settings_screen.dart';
 
@@ -51,6 +55,9 @@ Future<SettingsHarness> pumpSettings(
   /// seam the loading frame is not observable — and a branch no test can
   /// reach is a branch nothing holds.
   Future<DateTime?>? lastFullSync,
+
+  /// What the sync panel last heard. Idle unless a test is about a result.
+  SyncStatus? syncStatus,
 }) async {
   // Tall enough for the whole screen: it is a ListView, so anything below the
   // fold is simply not built, and a finder cannot scroll to what does not
@@ -76,7 +83,9 @@ Future<SettingsHarness> pumpSettings(
         authGatewayProvider.overrideWithValue(auth),
         // The sync panel lives on this screen; neither of these should reach
         // a database or a clock in a widget test.
-        syncControllerProvider.overrideWith(FakeSyncController.new),
+        syncControllerProvider.overrideWith(
+          () => FakeSyncController(syncStatus),
+        ),
         pendingWriteCountProvider.overrideWith(
           (Ref ref) => Stream<int>.value(0),
         ),
@@ -391,6 +400,158 @@ void main() {
         isSemantics(isLiveRegion: true, label: refusal),
       );
       handle.dispose();
+    });
+  });
+
+  group('a change that stopped trying (spec §7.2)', () {
+    // Retry is right when the server was wrong. When the write itself is
+    // what the server refuses, retrying strands it again — and it holds its
+    // record back from the other phone's copy for good. So it can be let go
+    // of, deliberately, after being told exactly what would go.
+
+    const SyncStatus stuck = SyncStatus.done(
+      SyncResult(pushed: 0, failed: 0, stillQueued: 1, stranded: 1),
+    );
+
+    Future<HearthDatabase> withOneStuck() async {
+      final HearthDatabase db = HearthDatabase.forTesting(
+        NativeDatabase.memory(),
+      );
+      addTearDown(db.close);
+      final PendingWriteStore queue = PendingWriteStore(db);
+      await queue.enqueue(
+        entityTable: 'macro_targets',
+        entityId: 'target-1',
+        operation: WriteOperation.upsert,
+        payload: const <String, Object?>{'week_start_date': '2026-11-24'},
+        queuedAt: DateTime.utc(2026, 11, 24, 18),
+      );
+      await db
+          .update(db.pendingWrites)
+          .write(
+            const PendingWritesCompanion(
+              attempts: Value<int>(PendingWriteStore.maxAttempts),
+            ),
+          );
+      // Still being asked, so a discard must leave it alone.
+      await queue.enqueue(
+        entityTable: 'meal_plan_entries',
+        entityId: 'lunch',
+        operation: WriteOperation.upsert,
+        payload: const <String, Object?>{'id': 'lunch'},
+        queuedAt: DateTime.utc(2026, 12, 15, 12),
+      );
+      return db;
+    }
+
+    Future<void> openDiscard(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text('Discard the stuck changes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Discard the stuck changes'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('is offered only when there is one', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester, page: const SyncSettingsScreen());
+
+      expect(find.text('Discard the stuck changes'), findsNothing);
+    });
+
+    testWidgets('names each change before anything is discarded', (
+      WidgetTester tester,
+    ) async {
+      final HearthDatabase db = await withOneStuck();
+      await pumpSettings(
+        tester,
+        page: const SyncSettingsScreen(),
+        database: db,
+        syncStatus: stuck,
+      );
+
+      await openDiscard(tester);
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(
+            'Saving the macro targets for the week of Nov 24',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining('cannot be undone'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('and backing out discards nothing', (
+      WidgetTester tester,
+    ) async {
+      final HearthDatabase db = await withOneStuck();
+      await pumpSettings(
+        tester,
+        page: const SyncSettingsScreen(),
+        database: db,
+        syncStatus: stuck,
+      );
+
+      await openDiscard(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final int left = (await tester.runAsync(
+        () => PendingWriteStore(db).count(),
+      ))!;
+      expect(left, 2);
+    });
+
+    testWidgets('confirmed, it lets go of only the stuck one', (
+      WidgetTester tester,
+    ) async {
+      final HearthDatabase db = await withOneStuck();
+      await pumpSettings(
+        tester,
+        page: const SyncSettingsScreen(),
+        database: db,
+        syncStatus: stuck,
+      );
+
+      await openDiscard(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final PendingWriteStore queue = PendingWriteStore(db);
+      expect(await tester.runAsync(queue.strandedCount), 0);
+      expect(
+        await tester.runAsync(() => queue.hasPendingFor('lunch')),
+        isTrue,
+        reason: 'a discard aimed at a stuck change took a waiting one too',
+      );
+      // And the checkpoints were forgotten, so the next pass reads the
+      // server's copy of the record back — otherwise discarding the write
+      // leaves this phone disagreeing with the other one for ever.
+      final String? cleared = await tester.runAsync<String?>(
+        () => PreferenceStore(db).read('sync.checkpoints_cleared'),
+      );
+      expect(cleared, '1');
     });
   });
 

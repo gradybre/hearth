@@ -152,19 +152,20 @@ class PendingWriteStore {
 
     final List<PendingWriteRow> rows = await query.get();
     return <PendingWrite>[
-      for (final PendingWriteRow row in rows)
-        PendingWrite(
-          sequence: row.sequence,
-          entityTable: row.entityTable,
-          entityId: row.entityId,
-          operation: operationFromSql(row.operation),
-          payload: _decode(row.payload),
-          queuedAt: row.queuedAt,
-          attempts: row.attempts,
-          lastError: row.lastError,
-        ),
+      for (final PendingWriteRow row in rows) _toWrite(row),
     ];
   }
+
+  PendingWrite _toWrite(PendingWriteRow row) => PendingWrite(
+    sequence: row.sequence,
+    entityTable: row.entityTable,
+    entityId: row.entityId,
+    operation: operationFromSql(row.operation),
+    payload: _decode(row.payload),
+    queuedAt: row.queuedAt,
+    attempts: row.attempts,
+    lastError: row.lastError,
+  );
 
   /// Whether this record has a local change that has not reached the server.
   ///
@@ -281,6 +282,46 @@ class PendingWriteStore {
         );
     return stranded;
   }
+
+  /// The writes that have stopped being asked, oldest first.
+  ///
+  /// For the confirmation before [discardStranded]: nobody should agree to
+  /// lose something without being told what it is.
+  Future<List<PendingWrite>> stranded() async {
+    final List<PendingWriteRow> rows =
+        await (_db.select(_db.pendingWrites)
+              ..where(
+                ($PendingWritesTable t) =>
+                    t.attempts.isBiggerOrEqualValue(maxAttempts),
+              )
+              ..orderBy(<OrderClauseGenerator<$PendingWritesTable>>[
+                ($PendingWritesTable t) => OrderingTerm.asc(t.sequence),
+              ]))
+            .get();
+    return <PendingWrite>[
+      for (final PendingWriteRow row in rows) _toWrite(row),
+    ];
+  }
+
+  /// Lets go of the writes that have stopped being asked.
+  ///
+  /// The one place a write leaves this queue without reaching the server,
+  /// and it is the user's decision, never the queue's: [retryStranded] is
+  /// right when the server was wrong, but when the write itself is what the
+  /// server refuses, asking again only strands it again — and while it sits
+  /// here its record will not take the other phone's copy. Settings lists
+  /// what would go, says it cannot be undone, and only then calls this.
+  ///
+  /// Only stranded writes. One still waiting out a backoff is still the
+  /// queue's to send, and nothing about the stuck one says anything about
+  /// it. Because [enqueue] supersedes, a stranded write is the only one its
+  /// record has, so removing it frees the record entirely.
+  Future<int> discardStranded() =>
+      (_db.delete(_db.pendingWrites)..where(
+            ($PendingWritesTable t) =>
+                t.attempts.isBiggerOrEqualValue(maxAttempts),
+          ))
+          .go();
 
   /// Records a failure and leaves the write queued to try again later.
   ///
