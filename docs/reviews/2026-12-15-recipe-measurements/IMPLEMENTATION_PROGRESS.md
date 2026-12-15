@@ -129,3 +129,59 @@ borrow the chopped figure; an unresolved line yields null, never zero.
 - Library is 6 rows against the packet's ask of broad category coverage.
 - Kitchen-boundary change not yet made.
 - Counts not parsed from USDA portions.
+
+## Phase 4 — the consolidated review (done)
+
+`lib/features/recipes/measurement_review_screen.dart` takes plain data and
+callbacks; `measurement_review_route.dart` is the half that knows where the
+answers come from and go. Reachable at `/recipe/:id/measurements`, entered
+from a line above the nutrition figures on the recipe detail that appears
+only when something is outstanding.
+
+On the reported salad: **2 choices, 5 ready, no AI.**
+
+| line | before | after |
+| --- | --- | --- |
+| 2 cups lettuce, chopped or torn | no serving in cup | Choose preparation (57 g / 72 g) |
+| 3 oz cooked chicken breast | resolved | 85 g |
+| ¼ cup shredded cheddar | resolved | 1 serving |
+| 2 tbsp raisins | *no serving in tbsp. Tap to fix.* | Choose preparation (145 g/cup vs 165 g packed) |
+| 1 tbsp bacon bits | resolved | 1 serving |
+| 1 tbsp sunflower seeds | *no serving in tbsp. Tap to fix.* | About 8.8 g — USDA SR28 |
+| 2 tbsp balsamic vinegar | *no serving in tbsp. Tap to fix.* | About 32 g — USDA SR27 |
+
+### What the pictures and the sweep caught that the assertions did not
+
+Four things, none of which any passing test was about:
+
+1. The first render used `listTitle` and `screenSection` — the tokens for a
+   recipe's row in the library and for a heading that divides a whole screen.
+   On seven short lines that is a 34pt serif over 23pt names wrapping to two
+   lines each, and the salad ran off the bottom of a phone. They are
+   ingredient lines and subheads; the scale already had `ingredient` (14.5)
+   and `sectionHeader` (20).
+2. At 2x text on a 320pt phone a row's name and its answer were 297 pixels
+   wider than the screen.
+3. The preparation sheet had no visible dismissal, only a drag handle.
+4. At 3x text the sheet overflowed the bottom by 174 pixels; a bottom sheet
+   does not scroll its child for you.
+
+(2) and (4) are the same defect in two places, which is why the reflow lives
+in `lib/app/widgets/reflowing_row.dart` now rather than in one screen.
+
+### Gallery
+
+`HEARTH_RENDER=1 HEARTH_RENDER_DIR=<dir> flutter test test/render --tags render`
+draws the review at phone, dark, desktop and 320pt/3x. The directory is
+outside the repo by default, so the images never dirty the tree.
+
+## Still open
+
+- Phase 1b: USDA portions through the Edge Function.
+- Phase 3: widening the curated library past the six sourced rows.
+- Kitchen boundary: restaurant foods out of recipe matching.
+- Phase 5: the opt-in AI fallback.
+- Nothing reads a saved choice back into logging or the shopping list yet —
+  the resolver and the store are wired to the review screen only.
+- The dev project's library holds one stub recipe, not the seven-ingredient
+  salad, so the simulator pass cannot show the real dish without creating it.
