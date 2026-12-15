@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/remote/supabase_remote_gateway.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   group('which tables go through a function', () {
@@ -116,6 +117,59 @@ void main() {
           reason: '$table has no page order',
         );
       }
+    });
+  });
+
+  group('a refusal is not an outage (spec §7.1)', () {
+    bool outage(String? code, [String message = 'refused']) =>
+        SupabaseRemoteGateway.looksLikeOutage(
+          PostgrestException(message: message, code: code),
+        );
+
+    test('a check constraint the row breaks is a refusal', () {
+      // The regression. A macro target queued for a Tuesday "week start"
+      // broke `macro_targets_week_start_date_check` (SQLSTATE 23514), and
+      // "23514" parsed as a number above 500 — so it read as the server being
+      // down. The push stopped at it on every pass, and three weeks of one
+      // phone's writes, a recipe edit among them, queued up behind a single
+      // write that could never be sent.
+      expect(
+        outage(
+          '23514',
+          'new row for relation "macro_targets" violates check constraint '
+              '"macro_targets_week_start_date_check"',
+        ),
+        isFalse,
+      );
+    });
+
+    test('other all-digit SQLSTATEs are refusals too', () {
+      // Unique violation, foreign key, row-level security, not-null: every
+      // one is the write's fault, and every one is five digits.
+      for (final String code in <String>['23505', '23503', '42501', '23502']) {
+        expect(outage(code), isFalse, reason: code);
+      }
+    });
+
+    test('an HTTP 5xx with no SQLSTATE is still an outage', () {
+      // A gateway in front of PostgREST answering with an HTML page leaves
+      // the client nothing but the status to go on.
+      for (final String code in <String>['500', '502', '503', '504']) {
+        expect(outage(code), isTrue, reason: code);
+      }
+    });
+
+    test('a 4xx status is a refusal', () {
+      expect(outage('400'), isFalse);
+      expect(outage('409'), isFalse);
+    });
+
+    test('the conditions that pass on their own still wait', () {
+      expect(outage(null), isTrue, reason: 'no code at all');
+      expect(outage('PGRST301'), isTrue, reason: 'session aged out');
+      expect(outage('PGRST202'), isTrue, reason: 'function not deployed yet');
+      expect(outage('42883'), isTrue, reason: 'function not deployed yet');
+      expect(outage('XX000', 'connection reset by peer'), isTrue);
     });
   });
 }

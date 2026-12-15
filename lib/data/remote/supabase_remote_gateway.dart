@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/pending_write_store.dart';
@@ -144,7 +145,7 @@ class SupabaseRemoteGateway implements RemoteGateway {
     } on PostgrestException catch (error) {
       // A refusal, not an outage. Let it fail the write so it stops being
       // retried and the reason is recorded against it.
-      if (_looksLikeOutage(error)) throw RemoteUnavailable(error.message);
+      if (looksLikeOutage(error)) throw RemoteUnavailable(error.message);
       rethrow;
     }
   }
@@ -427,9 +428,18 @@ class SupabaseRemoteGateway implements RemoteGateway {
   /// of trouble. None of those are anything the write did wrong, and all of
   /// them would otherwise burn a phone's whole outbox in under a minute,
   /// because passes are triggered by local writes rather than by a clock.
-  static bool _looksLikeOutage(PostgrestException error) {
+  @visibleForTesting
+  static bool looksLikeOutage(PostgrestException error) {
     final String message = error.message.toLowerCase();
-    final int? status = int.tryParse(error.code ?? '');
+    // `code` carries an HTTP status only when the body was not PostgREST's
+    // own (a gateway's error page, say). Otherwise it is a SQLSTATE — and a
+    // SQLSTATE can be all digits: `23514`, a check constraint the row
+    // breaks, parses as a number far above 500. Read as a status, that
+    // refusal looked like the server being down, the push stopped at it on
+    // every pass, and everything queued behind it waited for weeks. Only
+    // three digits is a status.
+    final String code = error.code ?? '';
+    final int? status = code.length == 3 ? int.tryParse(code) : null;
     return error.code == null ||
         // Anything the server says is its own fault, not the request's.
         (status != null && status >= 500) ||
