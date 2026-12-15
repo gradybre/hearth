@@ -185,3 +185,37 @@ outside the repo by default, so the images never dirty the tree.
   the resolver and the store are wired to the review screen only.
 - The dev project's library holds one stub recipe, not the seven-ingredient
   salad, so the simulator pass cannot show the real dish without creating it.
+
+## Kitchen boundary — restaurant foods leave ingredient matching
+
+Brendan's call, 2026-12-15. The previous fix was a split rather than a
+filter: menu items stayed reachable under "From a restaurant menu", once the
+search asked for them. That is now removed for a recipe you cook. Keeping a
+bowl's component one search away mostly kept it one mistaken tap away.
+
+Two things deliberately survive, each with a test:
+
+- **A line already matched to a menu item keeps it and keeps showing it.**
+  Scoping what is *offered* is not permission to overrule a decision somebody
+  already made; a list that stops offering a food must not also stop
+  admitting the one already chosen, or the line reads as unmatched and
+  invites being overwritten.
+- **A meal you ordered still reaches your own foods.** That is not ingredient
+  matching, and somebody eating out may genuinely have had something of their
+  own alongside it.
+
+Two suites were rewritten against the new rule rather than deleted:
+`picker_kitchen_scope_test.dart` (6 tests, including "searching its own name
+does not summon it back" — the strongest form of the old trigger) and
+`eaten_out_test.dart`'s "its components are not offered to a recipe you
+cook", which previously asserted the opposite on purpose.
+
+### A flake worth naming
+
+`test/tool/resolve_target_test.dart` and `test/tool/check_suite_coverage_test.dart`
+both shell out to `dart run`, and in a cold worktree that intermittently dies
+inside `parseOtoolArchitectureSections` (`package:dartdev/src/native_assets_macos.dart`)
+with a null-check error while bundling native assets. It has now hit each of
+them once, on different runs, and both pass warm. It is a toolchain race in
+`dart run`, not a test or a product defect — but it will fail a cold CI run
+at random, so it is written down here rather than rediscovered.

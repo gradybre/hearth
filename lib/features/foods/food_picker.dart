@@ -34,10 +34,16 @@ Future<FoodChoice?> showFoodPicker(
   /// one (spec §5.2, review F03).
   ///
   /// Null where the question does not apply — a picker opened from the food
-  /// library is not standing in any recipe. Given a kind, the other kitchen
-  /// is still reachable, under a heading that says so: the matcher decides
-  /// what is picked *for* you, and this still has to let somebody pick
-  /// anything on purpose.
+  /// library is not standing in any recipe.
+  ///
+  /// For a recipe you cook, the other kitchen is not offered at all: a bowl's
+  /// component is not a thing you cook with, and keeping it one search away
+  /// mostly kept it one mistaken tap away. For a meal you ordered, your own
+  /// foods stay reachable under a heading — that is not ingredient matching,
+  /// and somebody eating out may genuinely have had something of their own
+  /// alongside it. Whatever is already on the line always shows, from either
+  /// kitchen, because this scopes what is offered and never overrules a
+  /// choice somebody already made.
   RecipeKind? kind,
 
   /// Whether this sheet may offer to remember the wording at all.
@@ -342,6 +348,23 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
           food.id == widget.currentFoodId;
       (mine ? own : elsewhere).add(food);
     }
+
+    // Brendan's call, 2026-12-15: restaurant foods leave ingredient matching
+    // entirely. The heading and its note were the careful version of an
+    // offer that should not be made — a bowl's component is not a thing you
+    // cook with, and keeping it one search away mostly meant keeping it one
+    // mistaken tap away.
+    //
+    // Only this direction. Logging a meal you ordered still reaches your own
+    // foods, because that is not ingredient matching and somebody eating out
+    // may genuinely have had something from their own kitchen with it.
+    //
+    // `own` already holds whatever is on the line, from either kitchen, so a
+    // line matched to a menu item before this keeps it and keeps showing it.
+    // Dropping the list is not permission to overwrite a decision somebody
+    // already made.
+    if (!wantRestaurant) return (own, const <Food>[]);
+
     return (own, elsewhere);
   }
 
