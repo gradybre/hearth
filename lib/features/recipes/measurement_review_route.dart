@@ -244,10 +244,7 @@ class _Option extends StatelessWidget {
           leading: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                measure.preparation ?? 'As stated',
-                style: context.text.body,
-              ),
+              Text(measure.label ?? 'As stated', style: context.text.body),
               if (measure.source.displayName != null)
                 Text(measure.source.displayName!, style: context.text.metadata),
             ],

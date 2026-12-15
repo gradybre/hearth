@@ -97,6 +97,10 @@ abstract final class MeasureLibrary {
         ),
         grams: 57,
         preparation: 'chopped',
+        // USDA states this row as `cup, chopped (1/2" pieces, loosely
+        // packed)`. Beside "shredded", "chopped" alone is the difference
+        // between 114 g and 144 g described in one word nobody can picture.
+        description: 'chopped, \u00bd-inch pieces, loosely packed',
         basis: EdibleBasis.loose,
         isApproximate: true,
         source: _sr28('11252'),

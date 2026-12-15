@@ -145,6 +145,7 @@ class PortionMeasure {
     required this.grams,
     required this.source,
     this.preparation,
+    this.description,
     this.basis = EdibleBasis.unspecified,
     this.isApproximate = false,
   });
@@ -159,6 +160,25 @@ class PortionMeasure {
   final double grams;
 
   final MeasureSource source;
+
+  /// The source's own wording for this portion, for display only.
+  ///
+  /// USDA states the lettuce row as `cup, chopped (1/2" pieces, loosely
+  /// packed)`. Folded to "chopped" it matches a recipe line that says
+  /// chopped; shown as "chopped" it tells a cook almost nothing next to
+  /// "shredded", which is the one moment they have to tell the two apart.
+  /// So the form that *matches* and the words that are *read* are separate
+  /// fields rather than one doing both jobs badly.
+  ///
+  /// Deliberately not persisted with a reviewed choice. What has to survive
+  /// is the decision — form, basis, weight, locator, version — and the
+  /// stored version already says which edition of the table answered. This
+  /// is that edition's phrasing, so a saved measure read back simply falls
+  /// to [preparation], and no migration is owed for a caption.
+  final String? description;
+
+  /// What to show a person: the source's words where there are any.
+  String? get label => description ?? preparation;
 
   /// The form this was measured in: "chopped", "shredded", "seedless, not
   /// packed". Null means the source said nothing, which matches only a line

@@ -302,7 +302,7 @@ String? _sourceOf(MeasurementResolution resolution) {
       _ => null,
     };
   }
-  final String? form = measure.preparation;
+  final String? form = measure.label;
   final String? who = measure.source.displayName;
   if (form != null && who != null) return '$form · $who';
   return form ?? who;

@@ -62,6 +62,7 @@ class IngredientMacros {
     required this.macros,
     required this.status,
     this.usesApproximatePackage = false,
+    this.usesGenericDensity = false,
     this.serving,
     this.servingCount,
     this.measure,
@@ -87,7 +88,16 @@ class IngredientMacros {
   final PortionMeasure? measure;
 
   /// Whether this contribution should be shown hedged.
-  bool get isEstimate => measure?.isEstimate ?? false;
+  /// True when the weight came from the generic density table rather than
+  /// from the food, a published portion row or a person.
+  ///
+  /// `DensityTable` holds one number per food, chosen from "standard baking
+  /// references" with no locator on any row — so unlike every row in
+  /// [MeasureLibrary] it cannot be rechecked, and the packet is explicit
+  /// that such entries must not be presented as newly verified.
+  final bool usesGenericDensity;
+
+  bool get isEstimate => (measure?.isEstimate ?? false) || usesGenericDensity;
 
   /// True when this ingredient's macros were bridged through a package's
   /// "about N servings" count rather than an exact one (spec R10, R12).
@@ -451,6 +461,7 @@ abstract final class MacroCalculator {
       food,
       null,
       namesPackage: namesPackage,
+      viaGenericTable: true,
     );
     if (viaGenericTable != null) return viaGenericTable;
 
@@ -590,6 +601,7 @@ abstract final class MacroCalculator {
     Food food,
     double? density, {
     bool namesPackage = false,
+    bool viaGenericTable = false,
   }) {
     for (final ServingOption option in food.servingOptions) {
       if (option.amount.canonicalAmount == 0) continue;
@@ -605,6 +617,12 @@ abstract final class MacroCalculator {
           !(option.amount.preferredUnit?.namesAPackage ?? false)) {
         continue;
       }
+      // Only a genuine cross-kind conversion consults a density at all; a
+      // same-kind request comes back as an identity and borrows nothing.
+      // So the generic table is credited for this row only where it was
+      // actually asked, which keeps the hedge off numbers it never touched.
+      final bool borrowed =
+          viaGenericTable && quantity.kind != option.amount.kind;
       final ConversionResult converted = UnitConverter.crossKind(
         quantity,
         option.amount.kind,
@@ -620,6 +638,7 @@ abstract final class MacroCalculator {
         status: IngredientMacroStatus.resolved,
         serving: option,
         servingCount: ratio,
+        usesGenericDensity: borrowed,
       );
     }
     return null;
