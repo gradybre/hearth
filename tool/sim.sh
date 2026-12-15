@@ -62,7 +62,13 @@ the Secrets hygiene section of CLAUDE.md for what belongs in it."
 # simulator pointed at prod would carry the dev session into prod's sign-in
 # screen at best, and write to the logs at worst.
 WHY="$(mktemp)"
-trap 'rm -f "$WHY"' EXIT
+LOCK="build/.sim.lock"
+cleanup() {
+  rm -f "$WHY"
+  [ "${HOLDS_LOCK:-0}" = "1" ] && rmdir "$LOCK" 2>/dev/null
+  return 0
+}
+trap cleanup EXIT
 RESOLVED="$(dart run tool/resolve_target.dart "$CONFIG" 2>"$WHY" \
   | sed -n 's/.*HEARTH_PROJECT=//p')" || true
 [ -n "$RESOLVED" ] || die "Could not tell which Supabase project $CONFIG points at:
@@ -78,18 +84,35 @@ the config, or name the environment it actually holds."
 # run. "That can run it" matters: Xcode installs device-specific runtimes
 # beside the general one (iOS-27-2-iPhone19-4 next to iOS-27-2), and the
 # newest by version alone is one of those, which refuses the device.
+#
+# A same-named simulator that exists but is unavailable (an Xcode update
+# removed its runtime) is a refusal, not a cue to make another: the new one
+# would have no session, and if the runtime came back there would be two of
+# the name and no telling which one holds it.
 udid_of() {
-  xcrun simctl list devices available -j | python3 -c '
+  xcrun simctl list devices -j | python3 -c '
 import json, sys
 name = sys.argv[1]
-for devices in json.load(sys.stdin)["devices"].values():
-    for d in devices:
-        if d["name"] == name:
-            print(d["udid"]); sys.exit(0)
+found = [d for devices in json.load(sys.stdin)["devices"].values()
+         for d in devices if d["name"] == name]
+usable = [d for d in found if d.get("isAvailable")]
+if len(found) > 1:
+    print("several"); sys.exit(0)
+if found and not usable:
+    print("unavailable"); sys.exit(0)
+print(usable[0]["udid"] if usable else "")
 ' "$1"
 }
 
 UDID="$(udid_of "$SIM_NAME")"
+case "$UDID" in
+  several) die "More than one simulator is named $SIM_NAME, so there is no telling
+which one holds the session. Delete the one you are not signed in on
+(xcrun simctl list devices) and re-run." ;;
+  unavailable) die "$SIM_NAME exists but its iOS runtime is no longer installed, so it
+cannot boot. Install that runtime again (Xcode > Settings > Components) to
+keep its session, or delete it to start afresh and sign in again." ;;
+esac
 if [ -z "$UDID" ]; then
   RUNTIME="$(xcrun simctl list runtimes available -j | python3 -c '
 import json, sys
@@ -111,10 +134,23 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 # The window is a nicety, not a requirement: the app runs on a booted device
 # with or without one, and not every Xcode install ships Simulator.app.
 SIM_APP="$(xcode-select -p)/Applications/Simulator.app"
-[ -d "$SIM_APP" ] && open "$SIM_APP" --args -CurrentDeviceUDID "$UDID"
+if [ -d "$SIM_APP" ]; then
+  open "$SIM_APP" --args -CurrentDeviceUDID "$UDID" || true
+fi
 xcrun simctl bootstatus "$UDID" >/dev/null
 
 if [ "$LAUNCH_ONLY" -eq 0 ]; then
+  # Every simulator build lands in the same build/ios/iphonesimulator, so two
+  # runs overlapping (dev and prod, or two sessions) could install one
+  # project's bundle in the other project's simulator: the config check above
+  # is about the file, not the bundle. The lock covers this script against
+  # itself. It cannot cover a bare `flutter build` or `flutter run` for a
+  # simulator in this checkout at the same moment, so do not run one alongside.
+  mkdir -p build
+  mkdir "$LOCK" 2>/dev/null || die "Another tool/sim.sh is building in this checkout ($LOCK exists).
+Wait for it to finish. If none is running, the lock is left over from a run
+that was killed: remove it with rmdir $LOCK and re-run."
+  HOLDS_LOCK=1
   SHA="$(git rev-parse --short HEAD)"
   printf 'Building from %s (%s) for %s\n' "$CONFIG" "$SHA" "$SIM_NAME"
   flutter build ios --simulator --debug \
@@ -125,6 +161,12 @@ if [ "$LAUNCH_ONLY" -eq 0 ]; then
   # Installed over the top, never uninstalled first: the session lives in
   # this simulator's Keychain and an install leaves it where it is.
   xcrun simctl install "$UDID" "$APP"
+  rmdir "$LOCK"; HOLDS_LOCK=0
+  BUILT="a $ENVIRONMENT build of $SHA"
+else
+  # Nothing here can tell which project an installed bundle was built for,
+  # so say what was launched, not what it talks to.
+  BUILT="the build already installed"
 fi
 
 xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 \
@@ -133,4 +175,4 @@ xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 \
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$BUNDLE_ID" >/dev/null
 
-printf 'Hearth is running on %s (%s), against %s.\n' "$SIM_NAME" "$UDID" "$ENVIRONMENT"
+printf 'Hearth is running on %s (%s): %s.\n' "$SIM_NAME" "$UDID" "$BUILT"

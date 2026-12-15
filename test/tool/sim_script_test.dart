@@ -79,5 +79,8 @@ void main() {
     ], config: configNaming('http://127.0.0.1:54321'));
     expect(r.exitCode, isNot(0));
     expect(r.stderr, contains('Could not tell which Supabase project'));
+    // The resolver's own reason, so this cannot pass on a resolver that
+    // failed to start: that prints the first line and not this one.
+    expect(r.stderr, contains('will not write to a database it cannot name'));
   });
 }
