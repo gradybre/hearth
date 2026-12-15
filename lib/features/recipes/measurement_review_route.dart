@@ -606,28 +606,28 @@ class _EstimateSheetState extends State<_EstimateSheet> {
     children: <Widget>[
       // Never colour alone (spec §6.3): the label says "estimate", the icon
       // repeats it, and the text below says it is a guess.
-      ReflowingRow(
-        leading: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                Icons.auto_awesome_outlined,
-                size: 18,
-                color: context.colors.textSecondary,
-              ),
+      // A plain row, not a ReflowingRow: there is nothing on the right, and
+      // giving the label an `Expanded` leading half wrapped it into a narrow
+      // column while the rest of the sheet sat empty beside it.
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.auto_awesome_outlined,
+              size: 18,
+              color: context.colors.textSecondary,
             ),
-            const SizedBox(width: HearthSpacing.xs),
-            Flexible(
-              child: Text(
-                'A guess, not a measurement',
-                style: context.text.metadata,
-              ),
+          ),
+          const SizedBox(width: HearthSpacing.xs),
+          Flexible(
+            child: Text(
+              'A guess, not a measurement',
+              style: context.text.metadata,
             ),
-          ],
-        ),
-        trailing: const SizedBox.shrink(),
+          ),
+        ],
       ),
       const SizedBox(height: HearthSpacing.sm),
       for (final String assumption in widget.estimate.assumptions)
