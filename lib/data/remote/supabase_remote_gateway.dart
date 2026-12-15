@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/pending_write_store.dart';
@@ -144,7 +145,7 @@ class SupabaseRemoteGateway implements RemoteGateway {
     } on PostgrestException catch (error) {
       // A refusal, not an outage. Let it fail the write so it stops being
       // retried and the reason is recorded against it.
-      if (_looksLikeOutage(error)) throw RemoteUnavailable(error.message);
+      if (looksLikeOutage(error)) throw RemoteUnavailable(error.message);
       rethrow;
     }
   }
@@ -427,12 +428,32 @@ class SupabaseRemoteGateway implements RemoteGateway {
   /// of trouble. None of those are anything the write did wrong, and all of
   /// them would otherwise burn a phone's whole outbox in under a minute,
   /// because passes are triggered by local writes rather than by a clock.
-  static bool _looksLikeOutage(PostgrestException error) {
+  @visibleForTesting
+  static bool looksLikeOutage(PostgrestException error) {
     final String message = error.message.toLowerCase();
-    final int? status = int.tryParse(error.code ?? '');
+    // `code` carries an HTTP status only when the body was not PostgREST's
+    // own (a gateway's error page, say). Otherwise it is a SQLSTATE — and a
+    // SQLSTATE can be all digits: `23514`, a check constraint the row
+    // breaks, parses as a number far above 500. Read as a status, that
+    // refusal looked like the server being down, the push stopped at it on
+    // every pass, and everything queued behind it waited for weeks. Only
+    // three digits is a status.
+    final String code = error.code ?? '';
+    final int? status = code.length == 3 ? int.tryParse(code) : null;
     return error.code == null ||
         // Anything the server says is its own fault, not the request's.
         (status != null && status >= 500) ||
+        // The same, said in SQLSTATE: PostgREST answers a 5xx with the
+        // SQLSTATE in `code`, not the status. Connection trouble (08),
+        // insufficient resources (53 — "too many clients"), operator
+        // intervention (57 — which holds the statement timeout) and a
+        // serialization failure all pass on their own, and an overload
+        // charging every queued write an attempt per pass would strand them.
+        (code.length == 5 &&
+            (code.startsWith('08') ||
+                code.startsWith('53') ||
+                code.startsWith('57') ||
+                code == '40001')) ||
         // A session that has aged out. The client refreshes it and the very
         // next pass succeeds; charging the write for that would stop it being
         // sent over something that fixed itself.
