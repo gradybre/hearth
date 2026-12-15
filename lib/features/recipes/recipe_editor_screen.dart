@@ -1817,6 +1817,13 @@ class _IngredientRow extends StatelessWidget {
   ({IconData icon, Color colour, String text}) _state() {
     final String name = food?.name ?? '';
     return switch (status) {
+      IngredientMacroStatus.needsPreparationChoice => (
+        icon: Icons.help_outline,
+        colour: colors.error,
+        text:
+            '$name — more than one preparation is documented. '
+            'Tap to choose.',
+      ),
       IngredientMacroStatus.unconvertible => (
         icon: Icons.error_outline,
         colour: colors.error,

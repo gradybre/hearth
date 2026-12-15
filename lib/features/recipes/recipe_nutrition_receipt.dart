@@ -547,6 +547,7 @@ class _IngredientReceipt extends StatelessWidget {
               ? 'No food match — contribution is unknown, not zero.'
               : 'The matched food is unavailable — contribution is unknown, not zero.',
         IngredientMacroStatus.unconvertible => 'No compatible serving for this amount and unit — contribution is unknown, not zero.',
+        IngredientMacroStatus.needsPreparationChoice => 'More than one preparation is documented and the line does not say which — contribution is unknown, not zero.',
         IngredientMacroStatus.resolved => 'Included in the Whole dish. Per serving is unavailable until the yield is set.',
       };
 }

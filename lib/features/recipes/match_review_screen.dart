@@ -519,6 +519,7 @@ class _MatchRow extends StatelessWidget {
       IngredientMacroStatus.noQuantity => 'No amount on the line',
       IngredientMacroStatus.unconvertible =>
         'Cannot convert ${QuantityFormat.formatAsAuthored(ingredient.quantity!)} to this food\'s servings',
+      IngredientMacroStatus.needsPreparationChoice => 'Choose preparation',
       _ => '',
     };
   }

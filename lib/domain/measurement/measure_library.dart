@@ -58,6 +58,21 @@ class LibraryMeasure {
 }
 
 abstract final class MeasureLibrary {
+  /// Why every row here is marked approximate.
+  ///
+  /// The table is keyed by what a *recipe* calls something — "raisins" — and
+  /// applied to whatever food the cook matched, which may be a supermarket
+  /// brand. USDA's 145 g cup is then a compatible generic reference borrowed
+  /// for that brand, and the packet is explicit that such a borrow stays
+  /// visible as an estimate.
+  ///
+  /// It is conservative rather than correct: when the matched food really is
+  /// the USDA record the figure came from, the weight is exact and the badge
+  /// overstates the doubt. Telling those apart needs the food's external
+  /// source id, which is tracked separately from its local UUID — until that
+  /// is carried through, erring towards "estimate" is the honest way round,
+  /// because the opposite error is a borrowed number wearing full confidence.
+  ///
   /// Bumped whenever a row is added, corrected or withdrawn.
   ///
   /// Stored alongside any measurement taken from here, so a saved recipe can
@@ -83,6 +98,7 @@ abstract final class MeasureLibrary {
         grams: 57,
         preparation: 'chopped',
         basis: EdibleBasis.loose,
+        isApproximate: true,
         source: _sr28('11252'),
       ),
     ),
@@ -98,6 +114,7 @@ abstract final class MeasureLibrary {
         grams: 72,
         preparation: 'shredded',
         basis: EdibleBasis.loose,
+        isApproximate: true,
         source: _sr28('11252'),
       ),
     ),
@@ -113,6 +130,7 @@ abstract final class MeasureLibrary {
         grams: 145,
         preparation: 'seedless, not packed',
         basis: EdibleBasis.loose,
+        isApproximate: true,
         source: _sr28('09298'),
       ),
     ),
@@ -128,6 +146,7 @@ abstract final class MeasureLibrary {
         grams: 165,
         preparation: 'seedless, packed',
         basis: EdibleBasis.packed,
+        isApproximate: true,
         source: _sr28('09298'),
       ),
     ),
@@ -143,6 +162,7 @@ abstract final class MeasureLibrary {
         grams: 140,
         preparation: 'dried kernels without hulls',
         basis: EdibleBasis.shelled,
+        isApproximate: true,
         source: _sr28('12036'),
       ),
     ),
@@ -157,6 +177,7 @@ abstract final class MeasureLibrary {
         ),
         grams: 16,
         preparation: 'plain balsamic',
+        isApproximate: true,
         source: _sr27('02069'),
       ),
     ),

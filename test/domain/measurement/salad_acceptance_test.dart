@@ -59,6 +59,9 @@ PortionMeasure reference({
   grams: grams,
   preparation: preparation,
   basis: basis,
+  // Mirrors the library: a published generic reference applied to whatever
+  // food the cook matched is a borrow, and reads as an estimate.
+  isApproximate: true,
   source: MeasureSource(
     kind: MeasureSourceKind.curated,
     locator: 'ndb:$ndb',
@@ -353,12 +356,56 @@ void main() {
       expectClose(MeasurementMacros.of(lettuce, line)!.kcal, 24.48);
     });
 
-    test('a reviewed choice is not an estimate', () {
+    test('a reviewed reference is exact arithmetic and still an estimate', () {
+      // "An approximate weight may be precise in the test arithmetic while
+      // remaining an estimate in the UI." Confirming which cut was meant
+      // settles the form; it does not turn a published generic figure into
+      // a measurement of what is actually in this kitchen.
       final MeasurementResolution line = salad().first.resolve(
         reviewed: choseChopped(icebergChopped),
       );
 
+      expectClose(line.grams!, 114);
+      expect(line.isEstimate, isTrue);
+    });
+
+    test('a weight the cook actually measured is not an estimate', () {
+      // Run D: the whole 2 cups weighed at 100 g.
+      final MeasurementResolution line = salad().first.resolve(
+        reviewed: MeasurementChoice(
+          ingredientId: 'lettuce',
+          foodId: 'lettuce',
+          againstPreparation: 'chopped or torn',
+          reviewedAt: DateTime.utc(2026, 12, 15),
+          measure: PortionMeasure(
+            portion: Quantity.of(2, Units.cup),
+            grams: 100,
+            preparation: 'chopped or torn',
+            source: const MeasureSource(
+              kind: MeasureSourceKind.recipeMeasured,
+              displayName: 'Weighed at home',
+            ),
+          ),
+        ),
+      );
+
+      expectClose(line.grams!, 100);
       expect(line.isEstimate, isFalse);
+      expectClose(MeasurementMacros.of(lettuce, line)!.kcal, 17);
+    });
+
+    test('a measured 2 cups gives 50 g for 1 cup and 25 g for a half', () {
+      // "For a weighed 2 cups totaling 100 g, store 50 g per cup for that
+      // form." Scaling the reviewed ratio, never reusing the entered total.
+      final PortionMeasure weighed = PortionMeasure(
+        portion: Quantity.of(2, Units.cup),
+        grams: 100,
+        preparation: 'chopped or torn',
+        source: const MeasureSource(kind: MeasureSourceKind.recipeMeasured),
+      );
+
+      expectClose(weighed.gramsFor(Quantity.of(1, Units.cup))!, 50);
+      expectClose(weighed.gramsFor(Quantity.of(0.5, Units.cup))!, 25);
     });
 
     test('all seven resolve, with no AI anywhere in reach', () {
@@ -485,7 +532,6 @@ void main() {
 
       expect(line.outcome, MeasurementOutcome.resolved);
       expectClose(line.grams!, 144);
-      expect(line.isEstimate, isFalse, reason: 'the cook named this form');
     });
   });
 
