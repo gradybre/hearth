@@ -35,9 +35,15 @@ void main() {
     await pumpFrames(tester, frames: 12);
 
     expect(find.text('Your household collection'), findsOneWidget);
-    // The chosen half shouts, the other is offered. Both are words.
-    expect(find.text('HOMEMADE'), findsOneWidget);
+    // Both halves keep their own shape. The chosen one used to be
+    // capitalised, which made one choice read as two kinds of thing — a
+    // heading and a link — and put the emphasis on the side you were
+    // already on. Which half is chosen is carried by weight, colour and
+    // the rule beneath it, and the rule is the part that survives a
+    // monochrome screen (§6.3).
+    expect(find.text('Homemade'), findsOneWidget);
     expect(find.text('Restaurant orders'), findsOneWidget);
+    expect(find.text('HOMEMADE'), findsNothing);
 
     expect(find.text('Black bean chili'), findsOneWidget);
     expect(
@@ -62,8 +68,10 @@ void main() {
 
     expect(find.text('Chipotle bowl'), findsOneWidget);
     expect(find.text('Black bean chili'), findsNothing);
-    expect(find.text('RESTAURANT ORDERS'), findsOneWidget);
+    expect(find.text('Restaurant orders'), findsOneWidget);
     expect(find.text('Homemade'), findsOneWidget);
+    // And the shouting does not simply move to the other side.
+    expect(find.text('RESTAURANT ORDERS'), findsNothing);
   });
 
   testWidgets('the search field says which half it searches', (

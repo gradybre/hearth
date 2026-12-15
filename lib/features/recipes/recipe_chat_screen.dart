@@ -29,6 +29,11 @@ class _RecipeChatScreenState extends ConsumerState<RecipeChatScreen> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
+  /// One review screen at a time. Two taps on Save before the first route
+  /// settles used to push two editors, and backing out of those left you on
+  /// a second copy of a screen you thought you had finished with.
+  bool _saving = false;
+
   @override
   void dispose() {
     _input.dispose();
@@ -54,15 +59,46 @@ class _RecipeChatScreenState extends ConsumerState<RecipeChatScreen> {
   }
 
   /// Into the editor, which is where a recipe is read before it is saved.
+  ///
+  /// The editor pops the new recipe's id when a save lands and nothing when
+  /// it is backed out of, and that difference is the whole of what this needs
+  /// to know. It used to ask for neither: `push<void>` threw the id away, so
+  /// a save and a cancel came back indistinguishable and both left you on the
+  /// conversation that produced the recipe. That reads exactly like a save
+  /// that did not happen — the recipe *was* written, and the only evidence
+  /// was a screen you had to go and look for. Worse, the obvious way out of
+  /// it is backing out of the chat by hand, which lands on whatever was
+  /// underneath with the chat's keyboard still up.
+  ///
+  /// So a saved recipe ends the conversation, which is what the import
+  /// screen's review step already does with the same two outcomes.
   Future<void> _save(AiRecipe recipe) async {
-    await context.push<void>(
-      '/recipe/new',
-      extra: RecipeImportResult(
-        draft: AiRecipeMapper.toDraft(recipe),
-        uncertain: recipe.uncertain,
-        estimates: recipe.estimates,
-      ),
-    );
+    if (_saving) return;
+    _saving = true;
+    try {
+      final String? saved = await context.push<String>(
+        '/recipe/new',
+        extra: RecipeImportResult(
+          draft: AiRecipeMapper.toDraft(recipe),
+          uncertain: recipe.uncertain,
+          estimates: recipe.estimates,
+        ),
+      );
+      if (!mounted) return;
+
+      // Backed out of the review. The conversation stays exactly as it was,
+      // so a second look, or another turn of it, does not start from nothing.
+      if (saved == null) return;
+
+      // The input holds focus across the push, so the keyboard comes back up
+      // with the chat on the way out. Dropped before the route goes, or it
+      // rides along over the screen underneath.
+      FocusScope.of(context).unfocus();
+      ref.read(recipeChatProvider.notifier).reset();
+      await Navigator.of(context).maybePop();
+    } finally {
+      _saving = false;
+    }
   }
 
   @override

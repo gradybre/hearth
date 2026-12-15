@@ -378,7 +378,15 @@ class _ScopeWord extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                selected ? label.toUpperCase() : label,
+                // Not shouted when it is the one you are in. Capitalising
+                // the selected half made the pair read as two different
+                // kinds of thing — one a heading, one a link — when they are
+                // one choice with two sides, and it is the side you are
+                // already on that got the emphasis it least needed. Weight,
+                // colour and the rule below say which is chosen, and the
+                // rule is the one that survives a monochrome screen (§6.3),
+                // so nothing is lost by letting the words keep their shape.
+                label,
                 style: context.text.label.copyWith(
                   color: selected ? colors.textPrimary : colors.accent,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,

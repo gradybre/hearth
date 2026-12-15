@@ -201,6 +201,51 @@ void main() {
     );
   });
 
+  testWidgets('and a saved recipe ends the conversation that produced it', (
+    WidgetTester tester,
+  ) async {
+    await openChat(tester, ai: FakeAi(answers: <AiRecipe>[pasta()]));
+    await say(tester, 'A quick weeknight pasta');
+    await tester.tap(find.text('Review recipe draft'));
+    await pumpFrames(tester, frames: 20);
+    expect(find.text('Check and save'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await pumpFrames(tester, frames: 40);
+
+    // The editor has gone, and so has the chat that was underneath it.
+    // Returning to the conversation reads as a save that did not happen: the
+    // recipe is written, and the only evidence is a screen you have to go and
+    // look for. The send button is the chat's own, so its absence is the
+    // assertion — the screen title is shared with Add a recipe.
+    expect(find.text('Check and save'), findsNothing);
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+  });
+
+  testWidgets('but backing out of the review keeps the conversation', (
+    WidgetTester tester,
+  ) async {
+    // The opposite direction, and the reason this is not an unconditional
+    // pop: a draft you did not save is a conversation you are still having.
+    await openChat(tester, ai: FakeAi(answers: <AiRecipe>[pasta()]));
+    await say(tester, 'A quick weeknight pasta');
+    await tester.tap(find.text('Review recipe draft'));
+    await pumpFrames(tester, frames: 20);
+    expect(find.text('Check and save'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await pumpFrames(tester, frames: 20);
+    // An AI draft fills the form, so leaving it is losing something and the
+    // editor asks before it goes.
+    if (find.text('Discard').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Discard'));
+      await pumpFrames(tester, frames: 40);
+    }
+
+    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    expect(find.text('A quick weeknight pasta'), findsOneWidget);
+  });
+
   testWidgets('real data outranks the model, and the estimate is not used', (
     WidgetTester tester,
   ) async {
