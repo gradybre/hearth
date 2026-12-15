@@ -185,7 +185,358 @@ abstract final class MeasureLibrary {
         source: _sr27('02069'),
       ),
     ),
+    // -----------------------------------------------------------------
+    // The four categories the first pass left empty: liquids, grains,
+    // nuts and grated cheese (progress doc, phase 3). Every row below was
+    // pulled from FoodData Central on 2026-12-15 and carries the FDC id it
+    // came from, so any of them can be rechecked in one request.
+    //
+    // Deliberately filed under the dataset the record actually belongs to
+    // rather than SR28. The rows above were transcribed from the
+    // acceptance packet, which cites SR28; these came from today's API, and
+    // claiming an edition they were not read from would be exactly the
+    // unrecheckable citation rule 1 exists to stop.
+    //
+    // The nuts are the interesting ones. Almonds carry four cup rows —
+    // whole 143 g, slivered 108 g, ground 95 g, sliced 92 g — which is a
+    // third of the weight between the first and the last, from one nut. A
+    // single density per food cannot hold that, and that is the whole
+    // argument for this table.
+    // -----------------------------------------------------------------
+    LibraryMeasure(
+      ingredient: 'milk, whole',
+      aliases: <String>['whole milk', 'milk'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 244,
+        isApproximate: true,
+        source: _fdc('171265', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'milk, whole',
+      aliases: <String>['whole milk', 'milk'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 14.78676478125,
+          kind: UnitKind.volume,
+          preferredUnit: Units.tbsp,
+        ),
+        grams: 15,
+        isApproximate: true,
+        source: _fdc('171265', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'olive oil',
+      aliases: <String>[
+        'oil, olive',
+        'extra virgin olive oil',
+        'extra-virgin olive oil',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 216,
+        isApproximate: true,
+        source: _fdc('171413', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'olive oil',
+      aliases: <String>[
+        'oil, olive',
+        'extra virgin olive oil',
+        'extra-virgin olive oil',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 14.78676478125,
+          kind: UnitKind.volume,
+          preferredUnit: Units.tbsp,
+        ),
+        grams: 13.5,
+        isApproximate: true,
+        source: _fdc('171413', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'honey',
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 339,
+        isApproximate: true,
+        source: _fdc('169640', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'honey',
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 14.78676478125,
+          kind: UnitKind.volume,
+          preferredUnit: Units.tbsp,
+        ),
+        grams: 21,
+        isApproximate: true,
+        source: _fdc('169640', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'flour, all-purpose',
+      aliases: <String>[
+        'all-purpose flour',
+        'plain flour',
+        'white flour',
+        'flour',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 125,
+        isApproximate: true,
+        source: _fdc('169761', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'rice, white, long-grain',
+      aliases: <String>[
+        'white rice',
+        'long-grain rice',
+        'long grain rice',
+        'rice',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 185,
+        preparation: 'raw',
+        description: 'raw, before cooking',
+        isApproximate: true,
+        source: _fdc('168877', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'oats, rolled',
+      aliases: <String>[
+        'rolled oats',
+        'old-fashioned oats',
+        'quick oats',
+        'oats',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 81,
+        preparation: 'dry',
+        description: 'dry, before cooking',
+        isApproximate: true,
+        source: _fdc('173904', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'almonds',
+      aliases: <String>['nuts, almonds'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 143,
+        preparation: 'whole',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170567', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'almonds',
+      aliases: <String>['nuts, almonds'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 108,
+        preparation: 'slivered',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170567', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'almonds',
+      aliases: <String>['nuts, almonds'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 92,
+        preparation: 'sliced',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170567', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'almonds',
+      aliases: <String>['nuts, almonds'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 95,
+        preparation: 'ground',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170567', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'walnuts',
+      aliases: <String>['nuts, walnuts', 'english walnuts'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 117,
+        preparation: 'chopped',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170187', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'walnuts',
+      aliases: <String>['nuts, walnuts', 'english walnuts'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 100,
+        preparation: 'halves',
+        description: 'shelled, about 50 halves',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170187', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'walnuts',
+      aliases: <String>['nuts, walnuts', 'english walnuts'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 80,
+        preparation: 'ground',
+        basis: EdibleBasis.shelled,
+        isApproximate: true,
+        source: _fdc('170187', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'cheese, parmesan, grated',
+      aliases: <String>[
+        'grated parmesan',
+        'parmesan',
+        'parmesan cheese',
+        'parmigiano-reggiano',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 100,
+        preparation: 'grated',
+        isApproximate: true,
+        source: _fdc('171247', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'cheese, parmesan, grated',
+      aliases: <String>[
+        'grated parmesan',
+        'parmesan',
+        'parmesan cheese',
+        'parmigiano-reggiano',
+      ],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 14.78676478125,
+          kind: UnitKind.volume,
+          preferredUnit: Units.tbsp,
+        ),
+        grams: 5,
+        preparation: 'grated',
+        isApproximate: true,
+        source: _fdc('171247', 'SR Legacy'),
+      ),
+    ),
+    LibraryMeasure(
+      ingredient: 'cheese, cheddar',
+      aliases: <String>['cheddar', 'cheddar cheese', 'shredded cheddar'],
+      measure: PortionMeasure(
+        portion: const Quantity.canonical(
+          canonicalAmount: 236.5882365,
+          kind: UnitKind.volume,
+          preferredUnit: Units.cup,
+        ),
+        grams: 105,
+        preparation: 'shredded',
+        isApproximate: true,
+        source: _fdc('328637', 'Foundation'),
+      ),
+    ),
   ];
+
+  /// A record as FoodData Central serves it today, by its FDC id.
+  ///
+  /// The id rather than an NDB number because it is what the API resolves
+  /// and what `UsdaPortionLookup` produces, so a row here and a live lookup
+  /// can be compared without a translation table. [dataset] is the record's
+  /// own — "SR Legacy" or "Foundation" — and not an SR edition it was never
+  /// read from.
+  static MeasureSource _fdc(String fdcId, String dataset) => MeasureSource(
+    kind: MeasureSourceKind.curated,
+    locator: 'usda-fdc:$fdcId',
+    version: dataset,
+    displayName: 'USDA $dataset',
+  );
 
   static MeasureSource _sr28(String ndb) => MeasureSource(
     kind: MeasureSourceKind.curated,

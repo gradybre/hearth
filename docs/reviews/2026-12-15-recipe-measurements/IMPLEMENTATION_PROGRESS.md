@@ -371,3 +371,47 @@ open.
 prod. The normal salad still uses zero AI calls, which is the other half of
 the packet's pass criterion and is what the seven-ingredient acceptance run
 demonstrates.
+
+## The library, widened
+
+The four categories phase 3 recorded as empty now have rows, pulled from
+FoodData Central on 2026-12-15. Six rows across four ingredients became
+**25 across fourteen**.
+
+| category | ingredients | notable |
+|---|---|---|
+| liquids | whole milk, olive oil, honey | cup and tbsp each |
+| grains | all-purpose flour, white rice, rolled oats | raw/dry forms stated |
+| nuts | almonds, walnuts | seven rows between them |
+| grated cheese | parmesan, cheddar | parmesan cup *and* tbsp |
+
+**Filed under the dataset they actually came from.** The original rows cite
+SR28, because the acceptance packet does. These came from today's API and are
+filed as `usda-fdc:<id>` with "SR Legacy" or "Foundation" — claiming an SR
+edition they were never read from would be the unrecheckable citation that
+rule 1 of this table exists to stop. The FDC id is also what
+`UsdaPortionLookup` produces, so a row here and a live lookup can be compared
+without a translation table.
+
+**The nuts are the argument for the whole table.** Almonds carry four cup
+rows from one nut — whole 143 g, slivered 108 g, ground 95 g, sliced 92 g.
+That is a third of the weight end to end, and a single density per food
+cannot hold any of it.
+
+**One test had to move, and moving it was the point.** `a generic-density
+conversion is an estimate` used all-purpose flour as its example of an
+unsourced figure. Flour now has a sourced cup row, so it stopped going
+through the generic table at all — which is exactly what adding the row was
+for. The test now uses molasses, which `density.dart` still answers alone at
+1.4 g/ml with no locator. A comment says to move it again rather than weaken
+it when molasses gets a row, and that the day there is nothing left to move
+it to is the day the generic table can go.
+
+Flour, milk, olive oil and honey were all bare constants in `density.dart`
+before this. They are now answered by a record with an id behind it, and the
+library is consulted first — so what a cook sees is a figure that can be
+checked rather than one that cannot.
+
+**Still narrow.** Sugars, butter, broths, yogurt, peanut butter and the rest
+of `density.dart` are still unsourced, and that is a recorded gap rather than
+a guess.
