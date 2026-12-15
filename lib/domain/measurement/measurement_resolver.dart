@@ -123,9 +123,14 @@ abstract final class MeasurementResolver {
     }
 
     // 4. Documented measures.
+    final bool wantsShells =
+        _namesShells(request.preparation) || _namesShells(food.name);
     final List<PortionMeasure> usable = request.measures
         .where(
-          (PortionMeasure m) => m.isUsable && m.portion.kind == amount.kind,
+          (PortionMeasure m) =>
+              m.isUsable &&
+              m.portion.kind == amount.kind &&
+              (wantsShells || m.basis != EdibleBasis.inShell),
         )
         .toList();
     if (usable.isEmpty) return MeasurementResolution.weightNeeded;
@@ -277,6 +282,25 @@ abstract final class MeasurementResolver {
     final String? folded = _folded(preparation);
     if (folded == null) return null;
     return _namesSeveralForms(preparation) ? null : folded;
+  }
+
+  /// Whether in-shell evidence is wanted here.
+  ///
+  /// An in-shell row answers a different question from the rest. USDA's
+  /// sunflower record states "cup" at 140 g and "cup, with hulls, edible
+  /// yield" at 46 g: the second is how much kernel you get from a cup of
+  /// unshelled seeds, not what a cup of this food weighs. Offering it beside
+  /// the first would turn an answered line into a question, and picking it
+  /// by accident would cost two thirds of the ingredient.
+  ///
+  /// So it is held back unless the cook or the food actually says shells.
+  static bool _namesShells(String? text) {
+    final String? folded = _folded(text);
+    if (folded == null) return false;
+    return folded.contains('in shell') ||
+        folded.contains('in-shell') ||
+        folded.contains('with hulls') ||
+        folded.contains('unshelled');
   }
 
   /// Whether the line offers the cook a choice in its own words.

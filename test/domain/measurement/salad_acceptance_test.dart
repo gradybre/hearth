@@ -562,4 +562,96 @@ void main() {
       );
     });
   });
+
+  group('evidence straight off the USDA record', () {
+    // Both rows as FoodData Central actually states them for NDB 12036.
+    final List<PortionMeasure> sunflowerFromUsda = <PortionMeasure>[
+      PortionMeasure(
+        portion: Quantity.of(1, Units.cup),
+        grams: 140,
+        source: const MeasureSource(
+          kind: MeasureSourceKind.usda,
+          locator: 'usda-sr-legacy:12036',
+        ),
+      ),
+      PortionMeasure(
+        portion: Quantity.of(1, Units.cup),
+        grams: 46,
+        preparation: 'with hulls, edible yield',
+        basis: EdibleBasis.inShell,
+        source: const MeasureSource(
+          kind: MeasureSourceKind.usda,
+          locator: 'usda-sr-legacy:12036',
+        ),
+      ),
+    ];
+
+    test(
+      'the in-shell yield does not turn an answered line into a question',
+      () {
+        final MeasurementResolution line = MeasurementResolver.resolve(
+          MeasurementRequest(
+            amount: Quantity.of(1, Units.tbsp),
+            food: sunflower,
+            measures: sunflowerFromUsda,
+          ),
+        );
+
+        expect(line.outcome, MeasurementOutcome.resolved);
+        expectClose(line.grams!, 8.75);
+      },
+    );
+
+    test('a cook who says in-shell gets the in-shell figure offered', () {
+      final MeasurementResolution line = MeasurementResolver.resolve(
+        MeasurementRequest(
+          amount: Quantity.of(1, Units.cup),
+          food: sunflower,
+          preparation: 'in shell',
+          measures: sunflowerFromUsda,
+        ),
+      );
+
+      expect(
+        line.outcome,
+        MeasurementOutcome.needsPreparationChoice,
+        reason: 'both rows are now plausible, so it is the cook\'s call',
+      );
+      expect(line.candidates, hasLength(2));
+    });
+
+    test('a tablespoon row beats a rounded cup row for a tablespoon line', () {
+      // Balsamic states tbsp=16 g and cup=255 g. Off the cup row two
+      // tablespoons is 31.875 g; the matching spoon measure gives 32 g.
+      final MeasurementResolution line = MeasurementResolver.resolve(
+        MeasurementRequest(
+          amount: Quantity.of(2, Units.tbsp),
+          food: balsamic,
+          preparation: 'plain balsamic',
+          measures: <PortionMeasure>[
+            PortionMeasure(
+              portion: Quantity.of(1, Units.cup),
+              grams: 255,
+              preparation: 'plain balsamic',
+              source: const MeasureSource(
+                kind: MeasureSourceKind.usda,
+                locator: 'usda-sr-legacy:2069',
+              ),
+            ),
+            PortionMeasure(
+              portion: Quantity.of(1, Units.tbsp),
+              grams: 16,
+              preparation: 'plain balsamic',
+              source: const MeasureSource(
+                kind: MeasureSourceKind.usda,
+                locator: 'usda-sr-legacy:2069',
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expectClose(line.grams!, 32);
+    });
+  });
 }
