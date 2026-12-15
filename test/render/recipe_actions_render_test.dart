@@ -76,11 +76,27 @@ Future<void> _capture(WidgetTester tester, Scene scene, String suffix) async {
     final Finder message = find
         .descendant(of: bar, matching: find.byType(Text))
         .first;
+    // The guard is against SnackBar's own action layout, which reserves 40%
+    // of the row and squeezes a long confirmation into a narrow column. Undo
+    // on the message's own line (when the two fit unwrapped) takes only its
+    // own width, so that width comes off what the message must span.
+    final Rect messageRect = tester.getRect(message);
+    final Finder undo = find.descendant(
+      of: bar,
+      matching: find.byType(SnackBarAction),
+    );
+    final double beside =
+        undo.evaluate().isNotEmpty &&
+            tester.getRect(undo).center.dy > messageRect.top &&
+            tester.getRect(undo).center.dy < messageRect.bottom
+        ? tester.getSize(undo).width + 8
+        : 0;
     expect(
-      tester.getSize(message).width,
-      greaterThanOrEqualTo(bounds.width - 64),
+      messageRect.width,
+      greaterThanOrEqualTo(bounds.width - 64 - beside),
       reason:
-          'The confirmation needs the full row, with room for page gutters.',
+          'The confirmation needs the full row, less an Undo beside it, '
+          'with room for page gutters.',
     );
     // A snackbar can fit while its message continues below its own clipped
     // surface. Check the words people need to read, not only the outer box.
