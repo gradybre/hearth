@@ -296,7 +296,16 @@ guess:
 | `flutter test test/tool/` (parallel) | a different single failure each time — three distinct tests so far |
 | `flutter test --concurrency=1 test/tool/` | **63 passed** |
 
-It is pre-existing and has nothing to do with this packet, but it will redden
-a CI run at random, and it is the reason a full-gate run here ends exit 1
-with one failure in `test/tool/` while the other 7309 tests pass. Worth its
-own fix; flagged rather than folded in.
+It is pre-existing and has nothing to do with this packet, but it would
+redden a CI run at random, and it is why a full-gate run here ended exit 1
+with one failure in `test/tool/` while the other 7309 tests passed.
+
+**Fixed, on Brendan's call, as its own commit.** `withDartRunLock` in
+`test/support/dart_run_lock.dart` takes an advisory file lock around anything
+that shells out to `dart run` — the two suites that call it directly and
+`tool/sim.sh`, which reaches it indirectly and is how the third distinct
+failure appeared. `flutter test` gives each suite its own `flutter_tester`
+process, so this is an ordinary lock between processes; a crash releases it,
+because the OS drops the lock when the holder exits. Three consecutive
+parallel runs of `test/tool/` now pass 63 for 63, where before the fix each
+run failed somewhere different. It costs nothing measurable.

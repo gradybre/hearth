@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../support/dart_run_lock.dart';
+
 /// `tool/sim.sh` keeps one simulator per Supabase project so each holds its
 /// own session. Its whole value rests on never launching one project's build
 /// in the other project's simulator, so the refusals are what is tested here.
@@ -13,10 +15,14 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('sim_script'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  ProcessResult sim(List<String> args, {String? config}) => Process.runSync(
-    'bash',
-    <String>['tool/sim.sh', ...args],
-    environment: <String, String>{'HEARTH_SIM_CONFIG': ?config},
+  // `tool/sim.sh` reaches `dart run` itself, so it races exactly like the
+  // suites that call it directly.
+  ProcessResult sim(List<String> args, {String? config}) => withDartRunLock(
+    () => Process.runSync(
+      'bash',
+      <String>['tool/sim.sh', ...args],
+      environment: <String, String>{'HEARTH_SIM_CONFIG': ?config},
+    ),
   );
 
   /// A config naming [url]. Not a real key: see the placeholder rules in
