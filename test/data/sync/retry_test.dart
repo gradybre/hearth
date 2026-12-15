@@ -237,6 +237,73 @@ void main() {
       expect(await queue.retryStranded(), 0);
     });
   });
+
+  group('a write that gave up can be let go of', () {
+    // The other way back. Retry is right when the server was wrong; when the
+    // write itself is what the server refuses — a target for a Tuesday under
+    // a constraint that only allows Mondays — asking again only strands it
+    // again, and it holds its record back from the other phone's copy for
+    // good. Discarding it is the user's call, made in Settings.
+
+    Future<void> strandAll() async {
+      gateway.refuse = true;
+      for (int i = 0; i < 20; i++) {
+        await engineAt().push();
+        clock = clock.add(const Duration(hours: 3));
+      }
+    }
+
+    test('names what it would discard before anything is', () async {
+      await strandAll();
+
+      final List<PendingWrite> stuck = await queue.stranded();
+
+      expect(stuck, hasLength(1));
+      expect(stuck.single.entityTable, 'meal_plan_entries');
+      expect(stuck.single.entityId, 'entry-1');
+      expect(stuck.single.lastError, isNotNull);
+      expect(await queue.count(), 1, reason: 'listing it removed it');
+    });
+
+    test('discards only the writes that stopped trying', () async {
+      await strandAll();
+      // Queued after the stranding, so it is still being asked — and it is
+      // somebody's lunch, which must survive a discard aimed elsewhere.
+      await queue.enqueue(
+        entityTable: 'meal_plan_entries',
+        entityId: 'entry-2',
+        operation: WriteOperation.upsert,
+        payload: const <String, Object?>{'id': 'entry-2'},
+        queuedAt: clock,
+      );
+
+      expect(await queue.discardStranded(), 1);
+
+      expect(await queue.strandedCount(), 0);
+      expect(await queue.count(), 1);
+      expect(
+        await queue.hasPendingFor('entry-1'),
+        isFalse,
+        reason: 'the record has to be free to take the server copy back',
+      );
+      expect(await queue.hasPendingFor('entry-2'), isTrue);
+    });
+
+    test('a write still waiting out a backoff is not discarded', () async {
+      // Refused, but not yet given up on: it is still the queue's to send.
+      gateway.refuse = true;
+      await engineAt().push();
+
+      expect(await queue.discardStranded(), 0);
+      expect(await queue.count(), 1);
+    });
+
+    test('and does nothing when nothing is stuck', () async {
+      expect(await queue.stranded(), isEmpty);
+      expect(await queue.discardStranded(), 0);
+      expect(await queue.count(), 1);
+    });
+  });
 }
 
 class _FakeGateway implements RemoteGateway {
