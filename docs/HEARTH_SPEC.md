@@ -1261,6 +1261,17 @@ Hearth should feel like a home, not a calorie cop — deliberately counter to th
   edit re-issues an upsert; a deletion cannot be re-issued, because the row is
   already gone from the screen. So Settings offers it, when there is something
   to offer it for.
+- **Or let go of on purpose — the one way a write leaves unsent.** Asking
+  again is right when the server was wrong. When the write itself is what the
+  server refuses, a retry only strands it again, and the record it holds back
+  stays out of step with the other phone for good. So Settings also offers to
+  discard the stranded writes, and only those: it lists each one in words the
+  person who made it would recognise, says it cannot be undone, and only on
+  their yes removes them, forgets the sync checkpoints and runs a pass, so
+  those records take the server's copy back. A write still waiting out a
+  backoff is never touched. This is the person's decision, never the
+  queue's — the rule above still holds for everything the queue does on its
+  own.
 - **A sync asked for during a sync happens afterwards.** Requests made while a
   pass is running coalesce into exactly one rerun — not none, which left a
   write waiting for whatever happened to trigger the next pass, and not one
