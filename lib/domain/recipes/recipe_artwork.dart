@@ -67,8 +67,39 @@ List<String> recipeWords(String text) => text
 /// title with no such point exactly as it was.
 const Set<String> _accompaniment = <String>{'with', 'served', 'topped'};
 
+/// What a dish is *not*, which is never what to draw.
+///
+/// "Chicken salad w/o chicken" is a salad. The tail after a negation names
+/// something that has been taken out, and counting it is worse than ignoring
+/// it: the word is now in the title twice, the second one sits furthest along
+/// — and "furthest along the head" is the tie-break. So the single ingredient
+/// the cook went out of their way to remove won the drawing, and saying a
+/// salad has no chicken in it is what turned it into a piece of chicken.
+///
+/// Only the two that cannot mean anything else, for the same reason
+/// [_accompaniment] is three words and not a grammar. "No" and "free" read
+/// like negations and are not: "No-bake brownies" is a brownie and "Sugar
+/// free flapjacks" is a flapjack, and cutting at either would hand the
+/// drawing to whatever word sits in front of it.
+const Set<String> _negation = <String>{'without'};
+
+/// `w/o`, which [recipeWords] has already split into two bare letters.
+///
+/// Matched as the adjacent pair rather than as either letter, so a stray "o"
+/// in a title cannot cut it.
+const List<String> _slashedNegation = <String>['w', 'o'];
+
 List<String> _head(List<String> titleWords) {
-  final int cut = titleWords.indexWhere(_accompaniment.contains);
+  int cut = titleWords.indexWhere(
+    (String word) => _accompaniment.contains(word) || _negation.contains(word),
+  );
+  for (int i = 0; i + 1 < titleWords.length; i++) {
+    if (_sameWord(titleWords[i], _slashedNegation[0]) &&
+        _sameWord(titleWords[i + 1], _slashedNegation[1])) {
+      if (cut < 0 || i < cut) cut = i;
+      break;
+    }
+  }
   return cut <= 0 ? titleWords : titleWords.sublist(0, cut);
 }
 

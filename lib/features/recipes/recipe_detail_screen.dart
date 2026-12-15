@@ -8,6 +8,7 @@ import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/theme/hearth_typography.dart';
 import '../../app/widgets/centred_message.dart';
+import '../../app/widgets/recipe_art.dart';
 import '../../app/widgets/undo_snackbar.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../data/repositories/shopping_repository.dart';
@@ -18,6 +19,7 @@ import '../../domain/models/recipe.dart';
 import '../../domain/planning/meal_plan.dart';
 import '../../domain/recipes/ingredient_consolidator.dart';
 import '../../domain/recipes/macro_calculator.dart';
+import '../../domain/recipes/recipe_artwork.dart';
 import '../../domain/recipes/recipe_scaler.dart';
 import '../../domain/units/quantity.dart';
 import '../shopping/add_to_list_sheet.dart';
@@ -774,6 +776,16 @@ class _RecipeBodyState extends State<_RecipeBody> {
       recipe,
       foods: widget.foods,
     );
+    // Picked from the title on every build, which is the whole point: it is
+    // the half of the pair that can still be right after a rename.
+    final RecipeArt titleArt = RecipeArt(
+      artworkId: pickRecipeArtwork(
+        title: original.title,
+        tags: original.tags,
+        cuisine: original.cuisine,
+      ),
+      size: 36,
+    );
 
     return SafeArea(
       child: ListView(
@@ -792,7 +804,21 @@ class _RecipeBodyState extends State<_RecipeBody> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (RecipeIcon.canDraw(original.iconSvg)) ...<Widget>[
+              // The house's drawing of the kind of thing this is, and only
+              // then the recipe's own sketch — the same order the library
+              // row uses, and for the same reason. Getting it the other way
+              // round here is what made a renamed recipe keep its old
+              // picture: the sketch was drawn once, at creation, and stored,
+              // while the art is picked from the title every build. A salad
+              // that stopped having chicken in it went on showing the
+              // chicken on this screen long after the library had moved on.
+              if (titleArt.hasArt) ...<Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: HearthSpacing.xs),
+                  child: titleArt,
+                ),
+                const SizedBox(width: HearthSpacing.md),
+              ] else if (RecipeIcon.canDraw(original.iconSvg)) ...<Widget>[
                 Padding(
                   padding: const EdgeInsets.only(top: HearthSpacing.xs),
                   child: RecipeIcon(svg: original.iconSvg, size: 36),
