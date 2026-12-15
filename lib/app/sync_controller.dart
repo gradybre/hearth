@@ -157,7 +157,8 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
     // Turned away rather than dropped: the gate remembers, and says so at the
     // end of the pass that was already running.
     if (!_gate.start()) return;
-    state = const SyncStatus.syncing();
+    final SyncStatus before = state;
+    state = SyncStatus.syncing(previous: before.settled);
 
     // Read in the `finally` below, so it has to outlive the try. False when
     // the pass threw before it knew: an error is not the same as being
@@ -256,24 +257,40 @@ class SyncStatus {
     : result = null,
       pulled = null,
       error = null,
+      previous = null,
       isSyncing = false;
-  const SyncStatus.syncing()
+
+  /// A pass in flight. [previous] is how the last one ended, so that
+  /// something showing that ending does not blink out and back for the few
+  /// hundred milliseconds every pass takes — passes run on every write, every
+  /// resume and every retry timer, and a notice that vanished for each one
+  /// shifted the screen under the user's thumb.
+  const SyncStatus.syncing({this.previous})
     : result = null,
       pulled = null,
       error = null,
       isSyncing = true;
   const SyncStatus.done(this.result, {this.pulled})
     : error = null,
+      previous = null,
       isSyncing = false;
   const SyncStatus.failed(this.error)
     : result = null,
       pulled = null,
+      previous = null,
       isSyncing = false;
 
   final SyncResult? result;
   final PullResult? pulled;
   final String? error;
   final bool isSyncing;
+
+  /// See [SyncStatus.syncing]. Null on every settled status.
+  final SyncStatus? previous;
+
+  /// The last status a pass actually ended on: this one, or while a pass is
+  /// running, the one before it.
+  SyncStatus get settled => isSyncing ? (previous ?? this) : this;
 
   /// True when there is something the user would want to know about: writes
   /// that could not be sent, as opposed to writes merely waiting for a

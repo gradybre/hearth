@@ -77,6 +77,35 @@ void main() {
       }
     }
 
+    for (final ({Size size, String where}) device
+        in <({Size size, String where})>[
+          (size: const Size(440, 956), where: 'a large phone'),
+          (size: const Size(390, 844), where: 'a phone'),
+          (size: const Size(320, 568), where: 'a small phone'),
+        ]) {
+      for (final double scale in <double>[1.0, 1.4, 2.0, 3.0]) {
+        testWidgets('a four-digit figure stays on one line at ${scale}x on '
+            '${device.where}', (WidgetTester tester) async {
+          // The regression. The fit check measured the figure *wrapped* to
+          // the space inside the arc, so "1445" broken as "144" over "5"
+          // counted as fitting, and the day screen drew it that way.
+          await pumpRings(tester, size: device.size, scale: scale);
+          final TextStyle style = HearthTextStyles.of(isDark: false)
+              .macroReadout;
+          final TextPainter oneLine = TextPainter(
+            text: TextSpan(text: '1840', style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(scale),
+          )..layout();
+          addTearDown(oneLine.dispose);
+          expect(
+            tester.getRect(find.text('1840')).height,
+            moreOrLessEquals(oneLine.height, epsilon: 1),
+          );
+        });
+      }
+    }
+
     testWidgets('the eaten figure is still readable when it steps outside', (
       WidgetTester tester,
     ) async {
@@ -93,5 +122,58 @@ void main() {
         reason: 'the number is never shrunk to fit a circle',
       );
     });
+  });
+
+  testWidgets('with no target, the unit sits beside the figure', (
+    WidgetTester tester,
+  ) async {
+    // The regression. A macro with no target has no ring, and its "g" was a
+    // line of its own under the number — read from across the screen, "62"
+    // over "g" looked like two unrelated things.
+    tester.view.physicalSize = const Size(440, 956);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HearthTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MacroRings(
+              progress: DayProgress.from(
+                consumed: const Macros(
+                  kcal: 1445,
+                  proteinG: 62,
+                  carbG: 186,
+                  fatG: 45,
+                ),
+                targets: const MacroTargets(
+                  kcal: 2200,
+                  proteinG: 0,
+                  carbG: 0,
+                  fatG: 0,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // No unit on a line of its own, and the figure with its unit is one
+    // line at the readout's own size.
+    expect(find.text('g'), findsNothing);
+    final TextPainter oneLine = TextPainter(
+      text: TextSpan(
+        text: '62',
+        style: HearthTextStyles.of(isDark: false).macroReadout,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    addTearDown(oneLine.dispose);
+    expect(
+      tester.getRect(find.text('62 g')).height,
+      moreOrLessEquals(oneLine.height, epsilon: 1),
+    );
+    expect(tester.takeException(), isNull);
   });
 }
