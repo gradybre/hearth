@@ -128,15 +128,22 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: HearthSpacing.sm),
     child: Row(
+      // Against the first line rather than the middle of the block: once the
+      // heading wraps at large text, a centred icon floats beside the second
+      // line and stops reading as its marker.
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         // Beside the words, never instead of them: the section is not
         // distinguished by colour alone (spec §6.3).
-        Icon(icon, size: 18, color: context.colors.textSecondary),
+        Padding(
+          padding: const EdgeInsets.only(top: HearthSpacing.xs),
+          child: Icon(icon, size: 18, color: context.colors.textSecondary),
+        ),
         const SizedBox(width: HearthSpacing.sm),
         // Flexible, so the heading wraps at large text rather than running
         // off the side of a narrow phone. At double scale on a 320pt screen
         // this line was 297 pixels wider than the display.
-        Flexible(child: Text(label, style: context.text.screenSection)),
+        Flexible(child: Text(label, style: context.text.sectionHeader)),
       ],
     ),
   );
@@ -169,7 +176,7 @@ class _OutstandingRow extends StatelessWidget {
             leading: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(amount, style: context.text.listTitle),
+                Text(amount, style: context.text.ingredient),
                 if (note != null && note.isNotEmpty) ...<Widget>[
                   const SizedBox(height: HearthSpacing.xxs),
                   Text(
@@ -231,7 +238,7 @@ class _ReadyRow extends StatelessWidget {
             leading: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(amount, style: context.text.listTitle),
+                Text(amount, style: context.text.ingredient),
                 if (source != null) ...<Widget>[
                   const SizedBox(height: HearthSpacing.xxs),
                   Text(
