@@ -69,6 +69,29 @@ void main() {
       );
     });
 
+    test('the library this was reported from, title for title', () {
+      // The real titles, not a paraphrase of them. The first is the one that
+      // was drawn as a pair of drumsticks: "Chicken" appears *only* in the
+      // negated tail, so every word describing what the dish actually is sits
+      // in front of the "w/o" and lost to the one word saying what is not in
+      // it.
+      expect(
+        pickRecipeArtwork(title: 'Cheddar & Raisin Lunch Salad w/o Chicken'),
+        'salad-bowl',
+      );
+      // And the three sharing the screen with it do not move. A ranking
+      // change is only safe if it is this narrow.
+      expect(
+        pickRecipeArtwork(title: 'Chicken, Cheddar & Raisin Lunch Salad'),
+        'salad-bowl',
+      );
+      expect(
+        pickRecipeArtwork(title: 'Big-Batch Beef and Sweet Potato Hash'),
+        'sweet-potato',
+      );
+      expect(pickRecipeArtwork(title: 'Turkey Pepper Soup'), 'soup-bowl');
+    });
+
     test('a negation that is only part of a dish name is left alone', () {
       // The opposite direction, and the reason the marker list is two words
       // and not every word that reads like a negation. Cutting at "no" or
