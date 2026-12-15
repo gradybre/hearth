@@ -77,6 +77,35 @@ void main() {
       }
     }
 
+    for (final ({Size size, String where}) device
+        in <({Size size, String where})>[
+          (size: const Size(440, 956), where: 'a large phone'),
+          (size: const Size(390, 844), where: 'a phone'),
+          (size: const Size(320, 568), where: 'a small phone'),
+        ]) {
+      for (final double scale in <double>[1.0, 1.4, 2.0, 3.0]) {
+        testWidgets('a four-digit figure stays on one line at ${scale}x on '
+            '${device.where}', (WidgetTester tester) async {
+          // The regression. The fit check measured the figure *wrapped* to
+          // the space inside the arc, so "1445" broken as "144" over "5"
+          // counted as fitting, and the day screen drew it that way.
+          await pumpRings(tester, size: device.size, scale: scale);
+          final TextStyle style = HearthTextStyles.of(isDark: false)
+              .macroReadout;
+          final TextPainter oneLine = TextPainter(
+            text: TextSpan(text: '1840', style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(scale),
+          )..layout();
+          addTearDown(oneLine.dispose);
+          expect(
+            tester.getRect(find.text('1840')).height,
+            moreOrLessEquals(oneLine.height, epsilon: 1),
+          );
+        });
+      }
+    }
+
     testWidgets('the eaten figure is still readable when it steps outside', (
       WidgetTester tester,
     ) async {
