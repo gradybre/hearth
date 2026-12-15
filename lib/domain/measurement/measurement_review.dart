@@ -101,6 +101,13 @@ class MeasurementReview {
       if (line.quantity == null) continue;
 
       final Food? food = line.foodId == null ? null : foods[line.foodId];
+      // A line with no food is the matching flow's business, not this one:
+      // `needsReview` deliberately covers only a preparation choice and a
+      // missing weight, so an unmatched line would otherwise sit under
+      // "Ready to use" with a blank weight beside it — which is the exact
+      // species of silent omission this screen exists to end. The repair
+      // queue already counts it, and says so on the receipt.
+      if (food == null) continue;
       final MeasurementChoice? choice = reviewed[line.id];
       final MeasurementResolution resolution = MeasurementResolver.resolve(
         MeasurementRequest(

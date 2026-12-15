@@ -6,8 +6,11 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/app/theme/hearth_theme.dart';
 import 'package:hearth/domain/measurement/measurement_review.dart';
+import 'package:hearth/domain/models/recipe.dart';
+import 'package:hearth/domain/units/unit.dart';
 import 'package:hearth/features/recipes/measurement_review_screen.dart';
 
+import '../../support/fixtures.dart';
 import '../../support/salad.dart';
 
 Future<List<String>> pumpReview(
@@ -143,6 +146,41 @@ void main() {
 
     await reveal(tester, 'Skip and keep nutrition incomplete');
     expect(find.text('Skip and keep nutrition incomplete'), findsOneWidget);
+  });
+
+  testWidgets('an unmatched line is left to the matching flow', (
+    WidgetTester tester,
+  ) async {
+    // Found in the simulator, not in a test: a line with no food came back
+    // `noFood`, which `needsReview` deliberately excludes — so it landed
+    // under "Ready to use" with a blank weight beside it. A silent omission
+    // dressed as a settled row is the exact thing this screen exists to end.
+    final Recipe withStray = aRecipe(
+      title: 'Chicken salad',
+      ingredients: <RecipeIngredient>[
+        anIngredient(
+          'lettuce',
+          amount: 2,
+          unit: Units.cup,
+          prepNote: 'chopped or torn',
+          foodId: 'food-lettuce',
+          id: 'line-lettuce',
+        ),
+        anIngredient('croutons', amount: 1, unit: Units.cup, id: 'line-stray'),
+      ],
+    );
+
+    final MeasurementReview review = MeasurementReview.forRecipe(
+      recipe: withStray,
+      foods: saladFoods(),
+    );
+
+    expect(
+      review.rows.map((MeasurementReviewRow r) => r.ingredient.id),
+      <String>['line-lettuce'],
+    );
+    expect(review.ready, isEmpty);
+    expect(review.outstanding, 1);
   });
 
   testWidgets('it still reads at the largest text setting', (

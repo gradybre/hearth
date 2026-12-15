@@ -9,7 +9,6 @@ import '../../app/widgets/centred_message.dart';
 import '../../app/widgets/reflowing_row.dart';
 import '../../data/local/measurement_store.dart';
 import '../../domain/measurement/measurement_choice.dart';
-import '../../domain/measurement/measurement_resolution.dart';
 import '../../domain/measurement/measurement_review.dart';
 import '../../domain/units/portion_measure.dart';
 import '../../domain/units/quantity.dart';
@@ -66,16 +65,14 @@ class MeasurementReviewRoute extends ConsumerWidget {
     MeasurementReviewRow row,
   ) async {
     final List<PortionMeasure> candidates = row.resolution.candidates;
-    if (candidates.isEmpty || row.food == null) {
+    if (candidates.isEmpty) {
       // Nothing to choose between. Saying so is the honest answer; inventing
       // a figure to fill the row is what this whole change is against.
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
-            row.resolution.outcome == MeasurementOutcome.noFood
-                ? 'Match this line to a food first.'
-                : 'No published measure covers this line yet. '
-                      'Weigh it, or give the food a serving in this unit.',
+            'No published measure covers this line yet. Weigh it, or give '
+            'the food a serving in this unit.',
           ),
         ),
       );
