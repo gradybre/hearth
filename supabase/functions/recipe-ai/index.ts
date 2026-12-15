@@ -52,6 +52,13 @@ import { shapeWalmartLink } from './walmart_link.ts';
 import {
   allowedWalmartSources, WALMART_FIELDS, WALMART_PROMPT, WALMART_TOOL, walmartContent,
 } from './walmart_mode.ts';
+import {
+  type MeasureAsk,
+  MEASURE_PROMPT,
+  MEASURE_TOOL,
+  measureContent,
+  shapeMeasure,
+} from './measure_mode.ts';
 import { requireHousehold } from './caller_auth.ts';
 
 const ANTHROPIC = 'https://api.anthropic.com/v1/messages';
@@ -862,6 +869,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   let body: {
     mode?: string;
+    measure?: MeasureAsk;
     images?: string[];
     image_roles?: unknown;
     url?: string;
@@ -883,12 +891,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (
     mode !== 'extract' && mode !== 'generate' && mode !== 'label' &&
     mode !== 'pack' && mode !== 'shopping' && mode !== 'menu' &&
-    mode !== 'icon' && mode !== 'walmart'
+    mode !== 'icon' && mode !== 'walmart' && mode !== 'measure'
   ) {
     return json(
       {
         error:
-          'mode must be extract, generate, label, pack, shopping, menu, icon or walmart',
+          'mode must be extract, generate, label, pack, shopping, menu, icon, walmart or measure',
       },
       400,
     );
@@ -909,7 +917,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const ticket: Ticket = decision.ticket;
 
   try {
-    const content = mode === 'walmart'
+    const content = mode === 'measure'
+      ? measureContent(body.measure ?? { line: '', quantity: '', food: '', candidates: [] })
+      : mode === 'walmart'
       ? walmartContent(body.images, imageBlocks)
       : mode === 'icon'
       ? iconContent((body.title ?? '').trim())
@@ -934,7 +944,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
         (body.recipe ?? '').trim(),
       );
 
-    const system = mode === 'walmart'
+    const system = mode === 'measure'
+      ? MEASURE_PROMPT
+      : mode === 'walmart'
       ? WALMART_PROMPT
       : mode === 'icon'
       ? ICON_PROMPT
@@ -949,7 +961,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       : mode === 'extract'
       ? EXTRACT_PROMPT
       : GENERATE_PROMPT;
-    const tool = mode === 'walmart'
+    const tool = mode === 'measure'
+      ? MEASURE_TOOL
+      : mode === 'walmart'
       ? WALMART_TOOL
       : mode === 'icon'
       ? ICON_TOOL
@@ -981,7 +995,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const walmartInput = answer.truncated
       ? { ...answer.input, walmart_unreadable: true }
       : answer.input;
-    const shaped = mode === 'walmart'
+    const shaped = mode === 'measure'
+      ? shapeMeasure(answer.input)
+      : mode === 'walmart'
       ? { walmart_link: shapeWalmartLink(walmartInput, ['screenshot']) }
       : mode === 'icon'
       ? shapeIcon(answer.input)

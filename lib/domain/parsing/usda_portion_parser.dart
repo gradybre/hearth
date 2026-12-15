@@ -49,11 +49,14 @@ class UsdaPortionRow {
 abstract final class UsdaPortionParser {
   /// Densities outside this window are a misparse, not a light or heavy food.
   ///
+  /// Public because phase 5 checks a model's proposed weight against the same
+  /// window, and two windows would eventually disagree about the same food.
+  ///
   /// Puffed cereal sits near 0.05 g/ml and honey near 1.42; the window is
   /// wider than both on purpose, because its job is to catch a row whose
   /// units were read wrongly, not to second-guess an unusual ingredient.
-  static const double _minGramsPerMl = 0.02;
-  static const double _maxGramsPerMl = 3.0;
+  static const double minGramsPerMl = 0.02;
+  static const double maxGramsPerMl = 3.0;
 
   /// Every usable volume measure in [rows], for a food identified by
   /// [locator] at [version].
@@ -115,7 +118,7 @@ abstract final class UsdaPortionParser {
 
     final Quantity portion = Quantity.of(portionAmount, read.unit);
     final double density = gramWeight / portion.canonicalAmount;
-    if (density < _minGramsPerMl || density > _maxGramsPerMl) return null;
+    if (density < minGramsPerMl || density > maxGramsPerMl) return null;
 
     return PortionMeasure(
       portion: portion,
