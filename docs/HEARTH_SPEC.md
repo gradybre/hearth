@@ -288,7 +288,7 @@ belongs to the Nutrition section.
 - **Scaling — smart unit conversion.** Scale a recipe up or down with intelligent unit normalization (e.g., 3 tsp → 1 tbsp). Requires an ingredient unit system with volume/weight handling.
   - **Scale control:** by **target servings** ("I want 6") as the primary control, or by **multiplier** (2×). Both supported.
   - **Scaling scope:** whole-recipe by default (scale everything at once). A per-section scale option is available when needed (e.g., scale just the sauce), but is not the default path.
-  - *Data note:* volume↔weight conversion (cups → grams) needs per-ingredient density data. Start with a density table for common ingredients; fall back to literal multiply when density is unknown, and flag it.
+  - *Data note:* volume↔weight conversion (cups → grams) needs per-ingredient density data. The order is **the food's own documented measure first, then the curated reference library, then the generic density table** — and a conversion that went through the generic table is an **estimate**, carried as one into every display and every new log snapshot. The table is kept because an estimate beats a gap, and marked because a figure nobody can recheck has no business being displayed as exact arithmetic. Where density is unknown altogether, the line is a gap rather than a literal multiply.
   - Non-linear items (salt, leavening, bake time) are **flagged, not auto-adjusted** — the user sees a note that these may not scale linearly.
 - **Cook-along walkthrough (Claude-style, all features):**
   - Step-by-step cards, one step in focus. Focused directions use a top-aligned reading column (maximum 560 logical pixels), a single compact step-progress label, and left-aligned 24-point text in spaced reading blocks. Existing paragraph breaks are respected; clear sentence boundaries may become display breaks, with conservative protection for quantities and abbreviations. Wording, punctuation, order, stored steps and timer behavior remain unchanged. The progress label scrolls with the directions, and accessibility text scaling is unrestricted.
@@ -404,6 +404,42 @@ belongs to the Nutrition section.
 - **Missing data never blocks:** an ingredient with no nutrition match is included with what's known; the recipe is flagged as having **incomplete data** rather than blocking the save.
 - **Fail-soft:** on AI or network failure mid-import, input is preserved (saved as a draft) with a clear message and a retry — nothing the user entered/captured is lost.
 - **Image handling:** screenshots/photos are **resized/compressed before** being sent to the API (cheaper, faster); originals are **discarded after successful extraction**.
+
+**Measurement fallback in match review (added 2026-12-15).** This section
+previously described no extra paid AI action in match review. There is now
+exactly one, and it is opt-in per use.
+
+- **A button, pressed on one line.** No AI runs on ordinary search, on a
+  keystroke, on opening a recipe, or on an automatic recalculation. The offer
+  appears only on a line that nothing published covers, beside **Enter
+  weight** and **Skip**, and it names the cost on its face every time.
+- **Verified reference first.** The request carries the line's own text, the
+  quantity, the food it is matched to, and the candidate measures Hearth
+  already holds — and nothing else: no other line of the recipe, nothing
+  about the household, no logs. A reply naming one of those candidates is
+  checked by locator *and* form, and the grams are then taken from the
+  record. The model contributes a choice, not a number.
+- **A citation establishes nothing.** A reply that quotes a source while
+  naming no candidate that was sent is a guess with a footnote. It is
+  accepted as an estimate or not at all, and the footnote is not stored.
+- **The estimate path is labeled and editable.** An AI estimate shows as a
+  guess in words as well as styling, lists up to three short assumptions,
+  offers the weight for editing, and then **Use estimate for this recipe**,
+  **Enter weight** or **Skip**. Editing the number does not promote it: a
+  corrected guess is still a guess. An estimate is never written to the
+  curated library and is **never offered as a household rule** — that option
+  does not exist on the sheet. A later real measurement replaces it, and the
+  AI provenance survives confirmation and travels into new log snapshots.
+- **"Insufficient information" is a permitted answer** and is treated as an
+  answer, not a fault: the cook is handed the scale rather than an error.
+- **Failure leaves the manual routes standing.** A spent budget says so and
+  does not offer a retry, because asking again that month cannot help.
+  Timeouts, being offline, and a reply that fails checking all fall through
+  to **Enter weight**. Nothing here ever replaces a matched food's real
+  nutrition with AI macros — the fallback produces a weight, never a macro.
+- **Cancellation and late results are the same rule.** A reply that arrives
+  after the cook has moved on is discarded rather than applied to whatever
+  they moved on to.
 
 ### 5.4 AI Recipe Generation (agentic chat)
 - A **chat-style section** where the user describes what they want ("a high-protein weeknight pasta for two, no shellfish") and Claude generates a full recipe in Hearth's standardized format (sectioned ingredients + steps, yield, times).
@@ -1647,7 +1683,7 @@ These share the household model and slot into the pillar navigation without a da
 - **RLS correctness before the test-suite stage.** Cross-household negative tests are deferred (§8.2). Blast radius is small while only the two users have data; it grows if anyone else joins a household first.
 
 **Other open items:**
-- Ingredient **density table** scope for v1 (which ingredients get real volume↔weight conversion vs. literal-multiply fallback).
+- **Decided (2026-12-15): ingredient density scope.** Three tiers, in order: a food's own documented portion rows (USDA `foodPortions`, an Open Food Facts serving, a label), then Hearth's curated reference library of per-ingredient-per-form measures, then the generic density table. The curated library carries a locator and an edition per row, because a figure nobody can go back and check is not a reference. The generic table carries neither, so **everything converted through it is an estimate and says so**. Nothing is promoted between tiers automatically, and a model's proposal is never promoted into any of them (§5.3). Library coverage is deliberately narrow at first — produce, dried fruit, seeds, condiments — with liquids, grains, nuts and grated cheese still unwritten and recorded as a gap rather than guessed.
 - Whether AI import should also attempt **auto-tagging** (cuisine/tags) or leave tags manual.
 - Exact **deep-link format** for Walmart search export (to be finalized during phase 4).
 - Whether to add **water/weight/exercise** tracking later (currently out of scope — food only).

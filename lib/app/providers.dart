@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/adapters/ai_measure_source.dart';
 import '../data/adapters/archive_file_share.dart';
 import '../data/adapters/archive_photo_reader.dart';
 import '../data/adapters/data_export.dart';
+import '../data/adapters/edge_function_ai_measure.dart';
 import '../data/adapters/edge_function_label_reader.dart';
 import '../data/adapters/edge_function_menu_reader.dart';
 import '../data/adapters/edge_function_recipe_ai.dart';
@@ -1545,6 +1547,18 @@ final Provider<bool> cameraScanningAvailableProvider = Provider<bool>(
 final Provider<RecipeAiSource?> recipeAiProvider = Provider<RecipeAiSource?>(
   (Ref ref) => ref.watch(supabaseReadyProvider)
       ? EdgeFunctionRecipeAi(Supabase.instance.client)
+      : null,
+);
+
+/// A model's opinion about one ingredient's weight (spec §5.3, packet §5).
+///
+/// Nullable like every other AI source here, and the button that uses it
+/// hides itself when there is nothing to reach. This is the only AI path in
+/// Hearth that a person has to ask for by name on each use — nothing calls it
+/// from a search, a keystroke, opening a recipe, or a recalculation.
+final Provider<AiMeasureSource?> aiMeasureProvider = Provider<AiMeasureSource?>(
+  (Ref ref) => ref.watch(supabaseReadyProvider)
+      ? EdgeFunctionAiMeasure(Supabase.instance.client)
       : null,
 );
 

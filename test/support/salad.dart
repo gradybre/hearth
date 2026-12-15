@@ -116,3 +116,28 @@ Map<String, Food> saladFoods() => <String, Food>{
     kcal: 88,
   ),
 };
+
+/// A line nothing published covers: parsley by the cup.
+///
+/// The deliberately unsupported variation the packet asks for. Neither USDA's
+/// portion rows nor the curated library says what a cup of parsley weighs,
+/// which is what makes it the right dish for exercising the fallback — and
+/// for photographing it. Shared with the sweep so the screen test and the
+/// accessibility walk are arguing about one dish rather than two.
+Recipe herbSalad() => aRecipe(
+  title: 'Herb salad',
+  servings: 2,
+  ingredients: <RecipeIngredient>[
+    anIngredient(
+      'parsley',
+      amount: 2,
+      unit: Units.cup,
+      foodId: 'food-parsley',
+      id: 'line-parsley',
+    ),
+  ],
+);
+
+List<Food> herbSaladFoods() => <Food>[
+  aFoodPer100g('Parsley, fresh', id: 'food-parsley', kcal: 36),
+];

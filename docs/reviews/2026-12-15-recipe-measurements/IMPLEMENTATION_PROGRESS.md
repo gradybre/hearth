@@ -309,3 +309,65 @@ process, so this is an ordinary lock between processes; a crash releases it,
 because the OS drops the lock when the holder exits. Three consecutive
 parallel runs of `test/tool/` now pass 63 for 63, where before the fix each
 run failed somewhere different. It costs nothing measurable.
+
+## Phase 5 — the paid fallback
+
+The screen half, on top of the thinking half committed before it.
+
+Where the snackbar used to be. A line nothing published covers previously got
+"No published measure covers this line yet. Weigh it, or give the food a
+serving in this unit." — honest, and a dead end. It is now three next steps:
+**Enter weight**, **Ask AI for an estimate**, **Skip for now**, each with a
+line saying what it does.
+
+The cost is on the button, every time: "Uses your monthly AI allowance. The
+answer is a guess and will be labeled as one." A cost mentioned only in a
+settings screen is a cost nobody was told about.
+
+**What is deliberately absent.** The estimate sheet has no "remember this for
+my household" checkbox. The preparation sheet does, because a documented
+measure chosen by a person is exactly the kind of thing a kitchen should
+remember. A guess is not, and the way to be certain of that is for the option
+not to exist. A test asserts the absence.
+
+Editing the weight does not promote it either. The measure is rebuilt from
+the accepted figure as an `aiEstimate`, so a corrected guess is still a
+guess — and the provenance survives into the row and into new snapshots,
+which the packet asks for explicitly. A widget test caught my own wrong
+assumption here: I asserted the sheet was gone by looking for text that also
+appears as the row's provenance, and the app was right where the test was
+wrong.
+
+Failure never costs the manual route. A spent budget says so and does not
+offer a retry; timeouts, being offline, an untrustworthy reply and
+"insufficient information" all fall through to the scale rather than back to
+the start.
+
+### Coverage
+
+| path | where |
+|---|---|
+| validation, citations, bounds | `ai_measure_proposal_test.dart` (14) |
+| request, acceptance, rejection, every failure, cancellation | `edge_function_ai_measure_test.dart` (12) |
+| offer, ask, review, correction, acceptance, skip | `measurement_fallback_test.dart` (10) |
+| prompt contents and reply shaping | `measure_mode_test.ts` (9) |
+
+Thirty-five Dart tests and nine Deno tests, every path mocked, no charge.
+Two new surfaces are in the accessibility sweep and pass at triple text size
+on a small phone — the shared `_SheetBody` carries the height cap and scroll
+that phase 4 had to learn the hard way.
+
+### Spec
+
+Amended in the same change, as the rule requires: §5.3 gained the fallback it
+previously said did not exist, the §5 data note now states the three-tier
+order and that a generic-table conversion is an estimate, and §12's open
+"density table scope" item is **decided** and written up rather than left
+open.
+
+### Still not done
+
+`supabase/functions/recipe-ai` is **not deployed** — local only, no dev, no
+prod. The normal salad still uses zero AI calls, which is the other half of
+the packet's pass criterion and is what the seven-ingredient acceptance run
+demonstrates.

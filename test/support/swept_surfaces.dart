@@ -759,6 +759,35 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     farEnd: find.byTooltip('Drop Harvest Bowl'),
   ),
   SweptSurface(
+    name: 'what to do about a line nothing published covers',
+    opensFrom: 'lib/features/recipes/measurement_review_route.dart',
+    recipes: <Recipe>[herbSalad()],
+    foods: herbSaladFoods(),
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.text('Herb salad'));
+      await tools.reach(find.byKey(const Key('recipe-measurement-prompt')));
+      await tools.reach(find.byKey(const Key('measurement-row-line-parsley')));
+    },
+    arrived: find.textContaining('No published measure for'),
+    farEnd: find.text('Cancel'),
+  ),
+  SweptSurface(
+    name: 'putting a line on the scale',
+    opensFrom: 'lib/features/recipes/measurement_review_route.dart',
+    recipes: <Recipe>[herbSalad()],
+    foods: herbSaladFoods(),
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.text('Herb salad'));
+      await tools.reach(find.byKey(const Key('recipe-measurement-prompt')));
+      await tools.reach(find.byKey(const Key('measurement-row-line-parsley')));
+      await tools.reach(find.byKey(const Key('measurement-enter-weight')));
+    },
+    arrived: find.text('What did it weigh?'),
+    farEnd: find.text('Cancel'),
+  ),
+  SweptSurface(
     name: 'choosing which preparation a line meant',
     opensFrom: 'lib/features/recipes/measurement_review_route.dart',
     recipes: <Recipe>[salad()],
