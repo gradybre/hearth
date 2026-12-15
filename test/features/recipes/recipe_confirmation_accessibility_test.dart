@@ -8,8 +8,10 @@ const String _message = 'Added to My plan · Dinner · Wed, Sep 30';
 Future<void> _showConfirmation(
   WidgetTester tester, {
   required VoidCallback onUndo,
+  double textScale = 3,
+  Size screen = const Size(320, 568),
 }) async {
-  tester.view.physicalSize = const Size(320, 568);
+  tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
   tester.view.padding = const FakeViewPadding(top: 24, bottom: 34);
   tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 34);
@@ -19,7 +21,7 @@ Future<void> _showConfirmation(
       theme: HearthTheme.light(),
       builder: (BuildContext context, Widget? child) => MediaQuery(
         data: MediaQuery.of(context)
-            .copyWith(textScaler: const TextScaler.linear(3)),
+            .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       home: Scaffold(
@@ -44,6 +46,25 @@ Future<void> _showConfirmation(
 }
 
 void main() {
+  testWidgets('at ordinary size, Undo sits on the line it undoes', (
+    WidgetTester tester,
+  ) async {
+    // The regression. Stacking was for large type, but it applied at every
+    // size: the confirmation came up as a message with a lone Undo on a row
+    // of its own beneath it, which read as two unrelated things.
+    await _showConfirmation(
+      tester,
+      onUndo: () {},
+      textScale: 1,
+      screen: const Size(430, 932),
+    );
+    final Rect message = tester.getRect(find.text(_message));
+    final Rect undo = tester.getRect(find.text('Undo'));
+    expect(undo.center.dy, moreOrLessEquals(message.center.dy, epsilon: 2));
+    expect(undo.left, greaterThan(message.right));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stacked Undo is readable at 3x and expires after six seconds', (
     WidgetTester tester,
   ) async {
