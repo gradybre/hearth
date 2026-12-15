@@ -124,6 +124,7 @@ abstract final class SyncPayload {
       json['pack_unit'] as String?,
     ),
     barcode: json['barcode'] as String?,
+    externalRef: json['external_ref'] as String?,
     menuGroup: json['menu_group'] as String?,
     menuOrder: (json['menu_order'] as num?)?.toInt(),
     gramsPerMillilitre: _double(json['grams_per_millilitre']),

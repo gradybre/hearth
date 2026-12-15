@@ -475,6 +475,7 @@ class FoodDraft {
     this.walmartItemId = '',
     this.packSize = '',
     this.barcode = '',
+    this.externalRef = '',
     this.existingId,
     this.source = FoodSource.manual,
     this.isDefault = false,
@@ -522,6 +523,7 @@ class FoodDraft {
         ? ''
         : QuantityFormat.formatAsAuthored(food.packSize!),
     barcode: food.barcode ?? '',
+    externalRef: food.externalRef ?? '',
     existingId: food.id,
     source: food.source,
     isDefault: food.isDefault,
@@ -679,6 +681,9 @@ class FoodDraft {
       menuGroup: mapped.menuGroup,
       storeTag: mapped.storeTag,
       barcode: mapped.barcode,
+      // The whole point of the field: a lookup match is exactly the case
+      // where provenance exists and the id is about to be replaced.
+      externalRef: mapped.externalRef,
       source: food.source,
       isDefault: mapped.isDefault,
       isZeroCalorie: mapped.isZeroCalorie,
@@ -1004,6 +1009,7 @@ class FoodDraft {
       walmartItemId: withWalmartLink(reading.walmartLink).walmartItemId,
       packSize: mergedPackSize,
       barcode: barcode,
+      externalRef: externalRef,
       existingId: existingId,
       source: source,
       isDefault: isDefault,
@@ -1068,6 +1074,12 @@ class FoodDraft {
   final String walmartItemId;
   final String packSize;
   final String barcode;
+
+  /// The source record this came from, carried through the editor
+  /// untouched. Not editable and not shown: it is provenance, and a
+  /// locator somebody can retype is a locator that can be made to point
+  /// at the wrong food.
+  final String externalRef;
   final List<ServingDraft> servings;
   final String? existingId;
   final FoodSource source;
@@ -1941,6 +1953,7 @@ class FoodDraft {
       // editor cannot change it, so it must not be able to lose it either.
       gramsPerMillilitre: usablePreservedDensity,
       barcode: barcode.trim().isEmpty ? null : barcode.trim(),
+      externalRef: externalRef.trim().isEmpty ? null : externalRef.trim(),
       source: source,
       isDefault: isDefault,
       isZeroCalorie: isZeroCalorie,
@@ -1974,6 +1987,7 @@ class FoodDraft {
     String? walmartItemId,
     String? packSize,
     String? barcode,
+    String? externalRef,
     List<ServingDraft>? servings,
     bool? isDefault,
     bool? isZeroCalorie,
@@ -2019,6 +2033,7 @@ class FoodDraft {
     walmartItemId: walmartItemId ?? this.walmartItemId,
     packSize: packSize ?? this.packSize,
     barcode: barcode ?? this.barcode,
+    externalRef: externalRef ?? this.externalRef,
     servings: servings ?? this.servings,
     existingId: existingId,
     source: source ?? this.source,

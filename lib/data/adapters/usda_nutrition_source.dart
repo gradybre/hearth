@@ -132,6 +132,10 @@ class UsdaNutritionSource implements NutritionSource {
         // Keyed by FDC id: the same food found twice is one food, and USDA's
         // id is the only thing here guaranteed stable.
         id: 'usda:$id',
+        // The provenance, kept where the local id cannot carry it: this
+        // food is about to be saved under a fresh UUID, and without
+        // this the FDC record it came from is gone for good.
+        externalRef: id.isEmpty ? null : 'fdc:$id',
         name: name,
         brand: _text(json['brand']),
         barcode: barcode,

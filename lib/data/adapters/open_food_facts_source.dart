@@ -283,6 +283,7 @@ class OpenFoodFactsSource implements NutritionSource {
         // The barcode is the id: scanning the same product twice must land on
         // the same food rather than making a second one.
         id: 'off:$code',
+        externalRef: 'off:$code',
         name: name,
         brand: brand,
         barcode: code.isEmpty ? null : code,

@@ -2817,6 +2817,17 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _externalRefMeta = const VerificationMeta(
+    'externalRef',
+  );
+  @override
+  late final GeneratedColumn<String> externalRef = GeneratedColumn<String>(
+    'external_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _menuGroupMeta = const VerificationMeta(
     'menuGroup',
   );
@@ -2992,6 +3003,7 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
     packKind,
     packUnit,
     barcode,
+    externalRef,
     menuGroup,
     menuOrder,
     gramsPerMillilitre,
@@ -3086,6 +3098,15 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
       context.handle(
         _barcodeMeta,
         barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta),
+      );
+    }
+    if (data.containsKey('external_ref')) {
+      context.handle(
+        _externalRefMeta,
+        externalRef.isAcceptableOrUnknown(
+          data['external_ref']!,
+          _externalRefMeta,
+        ),
       );
     }
     if (data.containsKey('menu_group')) {
@@ -3235,6 +3256,10 @@ class $FoodsTable extends Foods with TableInfo<$FoodsTable, FoodRow> {
         DriftSqlType.string,
         data['${effectivePrefix}barcode'],
       ),
+      externalRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}external_ref'],
+      ),
       menuGroup: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}menu_group'],
@@ -3312,6 +3337,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
   final String? packKind;
   final String? packUnit;
   final String? barcode;
+  final String? externalRef;
 
   /// Where this sits on a restaurant's menu, and how far down the sheet
   /// (spec §5.2). Null for anything that is not off a menu.
@@ -3378,6 +3404,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     this.packKind,
     this.packUnit,
     this.barcode,
+    this.externalRef,
     this.menuGroup,
     this.menuOrder,
     this.gramsPerMillilitre,
@@ -3420,6 +3447,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     }
     if (!nullToAbsent || barcode != null) {
       map['barcode'] = Variable<String>(barcode);
+    }
+    if (!nullToAbsent || externalRef != null) {
+      map['external_ref'] = Variable<String>(externalRef);
     }
     if (!nullToAbsent || menuGroup != null) {
       map['menu_group'] = Variable<String>(menuGroup);
@@ -3475,6 +3505,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       barcode: barcode == null && nullToAbsent
           ? const Value.absent()
           : Value(barcode),
+      externalRef: externalRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(externalRef),
       menuGroup: menuGroup == null && nullToAbsent
           ? const Value.absent()
           : Value(menuGroup),
@@ -3517,6 +3550,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       packKind: serializer.fromJson<String?>(json['packKind']),
       packUnit: serializer.fromJson<String?>(json['packUnit']),
       barcode: serializer.fromJson<String?>(json['barcode']),
+      externalRef: serializer.fromJson<String?>(json['externalRef']),
       menuGroup: serializer.fromJson<String?>(json['menuGroup']),
       menuOrder: serializer.fromJson<int?>(json['menuOrder']),
       gramsPerMillilitre: serializer.fromJson<double?>(
@@ -3550,6 +3584,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       'packKind': serializer.toJson<String?>(packKind),
       'packUnit': serializer.toJson<String?>(packUnit),
       'barcode': serializer.toJson<String?>(barcode),
+      'externalRef': serializer.toJson<String?>(externalRef),
       'menuGroup': serializer.toJson<String?>(menuGroup),
       'menuOrder': serializer.toJson<int?>(menuOrder),
       'gramsPerMillilitre': serializer.toJson<double?>(gramsPerMillilitre),
@@ -3577,6 +3612,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     Value<String?> packKind = const Value.absent(),
     Value<String?> packUnit = const Value.absent(),
     Value<String?> barcode = const Value.absent(),
+    Value<String?> externalRef = const Value.absent(),
     Value<String?> menuGroup = const Value.absent(),
     Value<int?> menuOrder = const Value.absent(),
     Value<double?> gramsPerMillilitre = const Value.absent(),
@@ -3605,6 +3641,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     packKind: packKind.present ? packKind.value : this.packKind,
     packUnit: packUnit.present ? packUnit.value : this.packUnit,
     barcode: barcode.present ? barcode.value : this.barcode,
+    externalRef: externalRef.present ? externalRef.value : this.externalRef,
     menuGroup: menuGroup.present ? menuGroup.value : this.menuGroup,
     menuOrder: menuOrder.present ? menuOrder.value : this.menuOrder,
     gramsPerMillilitre: gramsPerMillilitre.present
@@ -3643,6 +3680,9 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
       packKind: data.packKind.present ? data.packKind.value : this.packKind,
       packUnit: data.packUnit.present ? data.packUnit.value : this.packUnit,
       barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      externalRef: data.externalRef.present
+          ? data.externalRef.value
+          : this.externalRef,
       menuGroup: data.menuGroup.present ? data.menuGroup.value : this.menuGroup,
       menuOrder: data.menuOrder.present ? data.menuOrder.value : this.menuOrder,
       gramsPerMillilitre: data.gramsPerMillilitre.present
@@ -3686,6 +3726,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
           ..write('packKind: $packKind, ')
           ..write('packUnit: $packUnit, ')
           ..write('barcode: $barcode, ')
+          ..write('externalRef: $externalRef, ')
           ..write('menuGroup: $menuGroup, ')
           ..write('menuOrder: $menuOrder, ')
           ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
@@ -3715,6 +3756,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
     packKind,
     packUnit,
     barcode,
+    externalRef,
     menuGroup,
     menuOrder,
     gramsPerMillilitre,
@@ -3743,6 +3785,7 @@ class FoodRow extends DataClass implements Insertable<FoodRow> {
           other.packKind == this.packKind &&
           other.packUnit == this.packUnit &&
           other.barcode == this.barcode &&
+          other.externalRef == this.externalRef &&
           other.menuGroup == this.menuGroup &&
           other.menuOrder == this.menuOrder &&
           other.gramsPerMillilitre == this.gramsPerMillilitre &&
@@ -3769,6 +3812,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
   final Value<String?> packKind;
   final Value<String?> packUnit;
   final Value<String?> barcode;
+  final Value<String?> externalRef;
   final Value<String?> menuGroup;
   final Value<int?> menuOrder;
   final Value<double?> gramsPerMillilitre;
@@ -3794,6 +3838,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     this.packKind = const Value.absent(),
     this.packUnit = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.externalRef = const Value.absent(),
     this.menuGroup = const Value.absent(),
     this.menuOrder = const Value.absent(),
     this.gramsPerMillilitre = const Value.absent(),
@@ -3820,6 +3865,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     this.packKind = const Value.absent(),
     this.packUnit = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.externalRef = const Value.absent(),
     this.menuGroup = const Value.absent(),
     this.menuOrder = const Value.absent(),
     this.gramsPerMillilitre = const Value.absent(),
@@ -3848,6 +3894,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     Expression<String>? packKind,
     Expression<String>? packUnit,
     Expression<String>? barcode,
+    Expression<String>? externalRef,
     Expression<String>? menuGroup,
     Expression<int>? menuOrder,
     Expression<double>? gramsPerMillilitre,
@@ -3874,6 +3921,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
       if (packKind != null) 'pack_kind': packKind,
       if (packUnit != null) 'pack_unit': packUnit,
       if (barcode != null) 'barcode': barcode,
+      if (externalRef != null) 'external_ref': externalRef,
       if (menuGroup != null) 'menu_group': menuGroup,
       if (menuOrder != null) 'menu_order': menuOrder,
       if (gramsPerMillilitre != null)
@@ -3904,6 +3952,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     Value<String?>? packKind,
     Value<String?>? packUnit,
     Value<String?>? barcode,
+    Value<String?>? externalRef,
     Value<String?>? menuGroup,
     Value<int?>? menuOrder,
     Value<double?>? gramsPerMillilitre,
@@ -3930,6 +3979,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
       packKind: packKind ?? this.packKind,
       packUnit: packUnit ?? this.packUnit,
       barcode: barcode ?? this.barcode,
+      externalRef: externalRef ?? this.externalRef,
       menuGroup: menuGroup ?? this.menuGroup,
       menuOrder: menuOrder ?? this.menuOrder,
       gramsPerMillilitre: gramsPerMillilitre ?? this.gramsPerMillilitre,
@@ -3979,6 +4029,9 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
     }
     if (barcode.present) {
       map['barcode'] = Variable<String>(barcode.value);
+    }
+    if (externalRef.present) {
+      map['external_ref'] = Variable<String>(externalRef.value);
     }
     if (menuGroup.present) {
       map['menu_group'] = Variable<String>(menuGroup.value);
@@ -4038,6 +4091,7 @@ class FoodsCompanion extends UpdateCompanion<FoodRow> {
           ..write('packKind: $packKind, ')
           ..write('packUnit: $packUnit, ')
           ..write('barcode: $barcode, ')
+          ..write('externalRef: $externalRef, ')
           ..write('menuGroup: $menuGroup, ')
           ..write('menuOrder: $menuOrder, ')
           ..write('gramsPerMillilitre: $gramsPerMillilitre, ')
@@ -18752,6 +18806,7 @@ typedef $$FoodsTableCreateCompanionBuilder = FoodsCompanion Function({
   Value<String?> packKind,
   Value<String?> packUnit,
   Value<String?> barcode,
+  Value<String?> externalRef,
   Value<String?> menuGroup,
   Value<int?> menuOrder,
   Value<double?> gramsPerMillilitre,
@@ -18778,6 +18833,7 @@ typedef $$FoodsTableUpdateCompanionBuilder = FoodsCompanion Function({
   Value<String?> packKind,
   Value<String?> packUnit,
   Value<String?> barcode,
+  Value<String?> externalRef,
   Value<String?> menuGroup,
   Value<int?> menuOrder,
   Value<double?> gramsPerMillilitre,
@@ -18918,6 +18974,11 @@ class $$FoodsTableFilterComposer
 
   ColumnFilters<String> get barcode => $composableBuilder(
     column: $table.barcode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get externalRef => $composableBuilder(
+    column: $table.externalRef,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -19121,6 +19182,11 @@ class $$FoodsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get externalRef => $composableBuilder(
+    column: $table.externalRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get menuGroup => $composableBuilder(
     column: $table.menuGroup,
     builder: (column) => ColumnOrderings(column),
@@ -19231,6 +19297,11 @@ class $$FoodsTableAnnotationComposer
 
   GeneratedColumn<String> get barcode =>
       $composableBuilder(column: $table.barcode, builder: (column) => column);
+
+  GeneratedColumn<String> get externalRef => $composableBuilder(
+    column: $table.externalRef,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get menuGroup =>
       $composableBuilder(column: $table.menuGroup, builder: (column) => column);
@@ -19405,6 +19476,7 @@ class $$FoodsTableTableManager
                 Value<String?> packKind = const Value.absent(),
                 Value<String?> packUnit = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
+                Value<String?> externalRef = const Value.absent(),
                 Value<String?> menuGroup = const Value.absent(),
                 Value<int?> menuOrder = const Value.absent(),
                 Value<double?> gramsPerMillilitre = const Value.absent(),
@@ -19430,6 +19502,7 @@ class $$FoodsTableTableManager
                 packKind: packKind,
                 packUnit: packUnit,
                 barcode: barcode,
+                externalRef: externalRef,
                 menuGroup: menuGroup,
                 menuOrder: menuOrder,
                 gramsPerMillilitre: gramsPerMillilitre,
@@ -19457,6 +19530,7 @@ class $$FoodsTableTableManager
                 Value<String?> packKind = const Value.absent(),
                 Value<String?> packUnit = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
+                Value<String?> externalRef = const Value.absent(),
                 Value<String?> menuGroup = const Value.absent(),
                 Value<int?> menuOrder = const Value.absent(),
                 Value<double?> gramsPerMillilitre = const Value.absent(),
@@ -19482,6 +19556,7 @@ class $$FoodsTableTableManager
                 packKind: packKind,
                 packUnit: packUnit,
                 barcode: barcode,
+                externalRef: externalRef,
                 menuGroup: menuGroup,
                 menuOrder: menuOrder,
                 gramsPerMillilitre: gramsPerMillilitre,

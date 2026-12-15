@@ -136,6 +136,7 @@ class Foods extends Table {
   TextColumn get packKind => text().nullable()();
   TextColumn get packUnit => text().nullable()();
   TextColumn get barcode => text().nullable()();
+  TextColumn get externalRef => text().nullable()();
 
   /// Where this sits on a restaurant's menu, and how far down the sheet
   /// (spec §5.2). Null for anything that is not off a menu.

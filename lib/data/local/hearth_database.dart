@@ -54,11 +54,20 @@ class HearthDatabase extends _$HearthDatabase {
   HearthDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 34;
+  int get schemaVersion => 35;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (Migrator m, int from, int to) async {
+      // v35: a food remembers which outside record it came from. Additive and
+      // nullable, and null is exactly today's reading — no food has a locator
+      // now, so an upgraded device is in the state every device is already
+      // in. Nothing is backfilled: the FDC id of a food saved last year is
+      // not recoverable, and guessing it from the name is how you get
+      // confident weights for the wrong food.
+      if (from < 35) {
+        await _addColumnIfMissing(m, foods, foods.externalRef);
+      }
       // v34: reviewed measurements — what a cup of this food, in this form,
       // weighs. A new table, so nothing existing is read differently: a
       // device that upgrades has no reviewed measurements, which is what

@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 
-import { packSizeOf, toMatch } from './narrow.ts';
+import { packSizeOf, toMatch, toPortionRows } from './narrow.ts';
 
 /// Narrowing one FDC food without asking FDC for one (spec §5.5).
 ///
@@ -102,4 +102,100 @@ Deno.test('an unreadable pack size is passed on, not repaired', () => {
   // straightens out USDA's own slash and nothing else.
   assertEquals(packSizeOf(branded({ packageWeight: '1 lb 4 oz' })), '1 lb 4 oz');
   assertEquals(packSizeOf(branded({ packageWeight: 'family size' })), 'family size');
+});
+
+// ---------------------------------------------------------------------------
+// Portion rows
+// ---------------------------------------------------------------------------
+
+/// Lettuce, iceberg, raw — fdcId 169248, NDB 11252, as FDC states it.
+///
+/// Verbatim, including the `measureUnit` of "undetermined" that the curated
+/// datasets put on almost every row. These are the same records the Dart
+/// parser's suite is built on, so the two ends agree about one reality.
+const icebergPortions = {
+  fdcId: 169248,
+  description: 'Lettuce, iceberg (includes crisphead types), raw',
+  foodPortions: [
+    {
+      amount: 1,
+      gramWeight: 57,
+      modifier: 'cup, chopped (1/2" pieces, loosely packed)',
+      measureUnit: { id: 9999, name: 'undetermined' },
+    },
+    {
+      amount: 1,
+      gramWeight: 72,
+      modifier: 'cup shredded',
+      measureUnit: { id: 9999, name: 'undetermined' },
+    },
+    {
+      amount: 1,
+      gramWeight: 755,
+      modifier: 'head, large',
+      measureUnit: { id: 9999, name: 'undetermined' },
+    },
+  ],
+};
+
+Deno.test('portion rows keep the text the unit is hiding in', () => {
+  const rows = toPortionRows(icebergPortions);
+
+  assertEquals(rows.length, 3);
+  assertEquals(rows[0].modifier, 'cup, chopped (1/2" pieces, loosely packed)');
+  assertEquals(rows[0].gram_weight, 57);
+  assertEquals(rows[0].amount, 1);
+  // Passed through rather than dropped: it is useless here and real on the
+  // rows where FDC states an actual unit.
+  assertEquals(rows[0].measure_unit, 'undetermined');
+});
+
+Deno.test('a head of lettuce travels — judging it is the parser\'s job', () => {
+  // The server narrows; it does not decide. "head, large" at 755 g is a
+  // catastrophic cup and the Dart parser rejects it, in one place, with a
+  // test that says why. Rejecting it here as well would be the same rule in
+  // two languages, which is how two rules happen.
+  const rows = toPortionRows(icebergPortions);
+  assertEquals(rows[2].modifier, 'head, large');
+});
+
+Deno.test('a row with no usable weight states nothing and does not travel', () => {
+  const rows = toPortionRows({
+    foodPortions: [
+      { amount: 1, gramWeight: null, modifier: 'cup' },
+      { amount: 1, gramWeight: 0, modifier: 'cup' },
+      { amount: 1, gramWeight: -5, modifier: 'cup' },
+      { amount: 1, gramWeight: 'nonsense', modifier: 'cup' },
+      { amount: 1, gramWeight: 140, modifier: 'cup' },
+    ],
+  });
+
+  assertEquals(rows.length, 1);
+  assertEquals(rows[0].gram_weight, 140);
+});
+
+Deno.test('a missing amount means one of whatever the text describes', () => {
+  const rows = toPortionRows({
+    foodPortions: [{ gramWeight: 28.35, modifier: 'oz (60 raisins)' }],
+  });
+
+  assertEquals(rows[0].amount, 1);
+});
+
+Deno.test('a food with no portions is an empty list, not a failure', () => {
+  assertEquals(toPortionRows({ fdcId: 1 }), []);
+  assertEquals(toPortionRows({ foodPortions: 'not a list' }), []);
+  assertEquals(toPortionRows(null), []);
+});
+
+Deno.test('blank text becomes null rather than an empty string', () => {
+  const rows = toPortionRows({
+    foodPortions: [
+      { amount: 1, gramWeight: 50, modifier: '   ', portionDescription: '' },
+    ],
+  });
+
+  assertEquals(rows[0].modifier, null);
+  assertEquals(rows[0].portion_description, null);
+  assertEquals(rows[0].measure_unit, null);
 });

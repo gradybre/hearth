@@ -219,3 +219,84 @@ with a null-check error while bundling native assets. It has now hit each of
 them once, on different runs, and both pass warm. It is a toolchain race in
 `dart run`, not a test or a product defect — but it will fail a cold CI run
 at random, so it is written down here rather than rediscovered.
+
+## Phase 1b — USDA portions through the Edge Function
+
+`usda-lookup` gained a third request shape: `{fdcIds: [...]}` returns
+`foodPortions` for a bounded batch, narrowed to a stable row and *not*
+interpreted. Six Deno tests cover the narrowing (30 in that suite now).
+
+**Why the parsing stayed in Dart.** The function's own header argues for
+server-side parsing — a fix is a redeploy rather than an App Store release —
+and for the nutrient shape that is right. For portions it is not: phase 1a
+already built that parser in Dart, with a suite written against verbatim FDC
+rows (the "undetermined" unit, units hiding in free text, the density window,
+shelled against in-shell, packed against loose). A second implementation in
+TypeScript would be a dozen edge cases free to drift, and the drift would
+surface as a wrong weight rather than a red test. So the function narrows the
+envelope and the judgement stays in one place. The cost is stated in the
+code: a parser fix needs a release.
+
+`UsdaPortionLookup` is the client half, and it is mostly about *when* it
+asks: twenty ids per request (FDC's own cap — twenty-one fails the whole
+request), an id already answered is not asked again, an id in flight is
+joined rather than duplicated, and **it never throws**. Twelve tests, several
+of which count calls rather than check values.
+
+Three absences are three states, not one empty list — `unasked`, `loading`,
+`answered` (possibly with none), `unavailable`. A spinner, "no documented
+measure" and "couldn't reach USDA" are different sentences and the packet
+asks for them to be distinguishable.
+
+A test caught a real gap here: a failed id was left `unavailable` and never
+re-fetched, so a "try again" button could never have worked. Failed ids are
+now retried when asked for again — on a caller's ask, never a timer.
+
+### The part that needed a schema change
+
+Enrichment asks USDA a second question about a food, so it has to be able to
+name the food. It could not. A match arrives keyed `usda:169248`; saving
+mints a fresh UUID and the FDC id was dropped on the floor. Without it,
+enrichment works only before a food is saved — which excludes every food in
+the salad this packet is about.
+
+`foods.external_ref` (v35, nullable, additive) holds a locator in the same
+shape the measurement tables use: `fdc:169248`, `off:<barcode>`. Null for
+anything typed by hand and for every food saved before today; nothing is
+backfilled, because a locator guessed from a display name produces confident
+weights for the wrong food, and those are the foods the packet says may be
+relinked by hand.
+
+Two bugs were caught on the way, both by guards that exist because of
+CLAUDE.md:
+
+- **`duplicate column name: external_ref`** — the literal failure rule 8
+  names. The house has `_addColumnIfMissing`; the raw `m.addColumn` is what
+  reddens 38 migration-replay tests.
+- **A positional mismatch in `upsert_food`** — `external_ref` went into the
+  column list after `grams_per_millilitre` and into the values list after
+  `barcode`, so it landed one column off. The schema guards caught it
+  (`column "grams_per_millilitre" is of type numeric but expression is of
+  type text`). Then it was proved properly: call the function with an
+  `external_ref` against the local database and read the column back, which
+  is the check rule 8 says three green ones failed to replace.
+
+**Not pushed anywhere.** Local only — not dev, not prod.
+
+### The `test/tool` flake, now diagnosed rather than named
+
+Earlier this was recorded as a cold-worktree artefact. It is not. Every test
+under `test/tool/` shells out to `dart run`, and concurrent `dart run`
+subprocesses race while bundling native assets into `.dart_tool/`, dying in
+`parseOtoolArchitectureSections`. The evidence is an experiment, not a
+guess:
+
+| run | result |
+|---|---|
+| `flutter test test/tool/` (parallel) | a different single failure each time — three distinct tests so far |
+| `flutter test --concurrency=1 test/tool/` | **63 passed** |
+
+It is pre-existing and has nothing to do with this packet, but it will redden
+a CI run at random, and it is the reason a full-gate run here ends exit 1
+with one failure in `test/tool/` while the other 7309 tests pass. Worth its
+own fix; flagged rather than folded in.

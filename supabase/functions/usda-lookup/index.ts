@@ -13,7 +13,7 @@
 // verify_jwt is on (the default), so only a signed-in Hearth user can spend
 // this project's USDA quota.
 
-import { type Match, toMatch } from './narrow.ts';
+import { type Match, type PortionRow, toMatch, toPortionRows } from './narrow.ts';
 import { combinePasses, CURATED_DATA_TYPES, type Pass } from './rank.ts';
 
 const FDC = 'https://api.nal.usda.gov/fdc/v1';
@@ -30,7 +30,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: 'USDA_FDC_API_KEY is not set on this project' }, 500);
   }
 
-  let body: { barcode?: string; query?: string; limit?: number };
+  let body: {
+    barcode?: string;
+    query?: string;
+    limit?: number;
+    fdcIds?: unknown;
+  };
   try {
     body = await request.json();
   } catch {
@@ -40,12 +45,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const barcode = (body.barcode ?? '').trim();
   const query = (body.query ?? '').trim();
   const limit = Math.min(Math.max(body.limit ?? 20, 1), 50);
+  const ids = idsOf(body.fdcIds);
 
-  if (!barcode && !query) {
-    return json({ error: 'give a barcode or a query' }, 400);
+  if (!barcode && !query && ids.length === 0) {
+    return json({ error: 'give a barcode, a query or fdcIds' }, 400);
   }
 
   try {
+    // Portions are asked for by id, after something has been chosen or a
+    // short list narrowed — never per result per keystroke. The cap is FDC's
+    // own: `POST /v1/foods` takes at most 20 ids, and asking for 21 fails the
+    // whole request rather than the twenty-first.
+    if (ids.length > 0) {
+      return json({ portions: await portionsFor(ids, key) });
+    }
+
     if (barcode) return json({ matches: await byBarcode(barcode, key) });
 
     const merged = await searchText(query, limit, key);
@@ -63,6 +77,54 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: `${error}`, matches: [] }, 502);
   }
 });
+
+/// At most twenty positive integers, deduplicated and in the order given.
+function idsOf(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  for (const value of raw) {
+    const id = Number(value);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    seen.add(Math.trunc(id));
+    if (seen.size >= 20) break;
+  }
+  return [...seen];
+}
+
+/// Documented portions for a bounded batch of foods, by FDC id.
+///
+/// One request for the batch rather than one per food. A food that FDC does
+/// not return, or that states no usable portion, comes back as an empty list
+/// rather than being left out — the caller has to be able to tell "asked and
+/// there are none" from "never asked", and a missing key cannot say which.
+async function portionsFor(
+  ids: number[],
+  key: string,
+): Promise<Record<string, PortionRow[]>> {
+  const url = new URL(`${FDC}/foods`);
+  url.searchParams.set('api_key', key);
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fdcIds: ids, format: 'full' }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`FDC returned ${response.status}`);
+
+  const payload = await response.json();
+  const foods: unknown[] = Array.isArray(payload) ? payload : [];
+
+  const byId: Record<string, PortionRow[]> = {};
+  for (const id of ids) byId[`${id}`] = [];
+  for (const food of foods) {
+    // deno-lint-ignore no-explicit-any
+    const fdcId = Number((food as any)?.fdcId);
+    if (!Number.isFinite(fdcId)) continue;
+    byId[`${fdcId}`] = toPortionRows(food);
+  }
+  return byId;
+}
 
 /// FDC has no barcode endpoint. Searching the branded dataset for the number
 /// and then insisting on an exact GTIN match is the documented way, and the
