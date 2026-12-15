@@ -23,10 +23,16 @@ import '../theme/hearth_theme.dart';
 ///
 /// Two states, because they ask for two different things:
 ///
-///  * **Queued** — offline, or simply not drained yet. Quiet, because there
-///    is nothing to do: the writes are kept and will go when the network
-///    comes back. §7.1 is explicit that offline logging is never blocked,
-///    so this never stands in anybody's way.
+///  * **Queued** — the last pass found the server unreachable. Quiet,
+///    because there is nothing to do: the writes are kept and will go when
+///    the network comes back. §7.1 is explicit that offline logging is never
+///    blocked, so this never stands in anybody's way. Only offline: a write
+///    the server turned down and is waiting out its backoff is not a
+///    network problem, and saying so sent the user hunting for one.
+///
+/// Both read the last pass that *ended*, never the one in flight. Passes run
+/// on every write, resume and retry timer, and a notice that vanished for
+/// each one shifted the screen up and down under the user's thumb.
 ///  * **Stopped** — refused enough times that nothing is asking any more,
 ///    or a pull that failed outright. Persistent, and it offers the route
 ///    to the screen that can retry it. Nothing will resolve this on its
@@ -43,11 +49,13 @@ class SyncTroubleNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final SyncStatus status = ref.watch(syncControllerProvider);
+    final SyncStatus status = ref.watch(syncControllerProvider).settled;
     final SyncResult? result = status.result;
     final int stopped = (result?.stranded ?? 0) + (result?.failed ?? 0);
     final bool pullFailed = status.error != null;
-    final int queued = result?.stillQueued ?? 0;
+    final int queued = (result?.stoppedBecauseOffline ?? false)
+        ? result!.stillQueued
+        : 0;
 
     if (stopped > 0 || pullFailed) {
       return _Notice(
