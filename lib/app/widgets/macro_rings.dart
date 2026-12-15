@@ -156,13 +156,36 @@ class _MacroRing extends StatelessWidget {
           children: <Widget>[
             Text(MacroRings.labelFor(macro.kind), style: _labelStyle(context)),
             const SizedBox(height: HearthSpacing.sm),
-            Text(eaten, style: text.macroReadout, textAlign: TextAlign.center),
-            Text(
-              !macro.hasKnownIntake
-                  ? 'Unavailable'
-                  : '${MacroRings.unitFor(macro.kind)}${macro.availability == SavedNutritionAvailability.partial ? ' known' : ''}',
-              style: text.metadata.copyWith(color: colors.textMuted),
-            ),
+            // The unit on the figure's own line, on its baseline: a "g" on a
+            // line of its own under "62" read as two unrelated things. One
+            // piece of text rather than a row of two, so at a large size it
+            // wraps instead of overflowing.
+            if (macro.hasKnownIntake)
+              Text.rich(
+                TextSpan(
+                  text: eaten,
+                  style: text.macroReadout,
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: ' ${MacroRings.unitFor(macro.kind)}',
+                      style: text.metadata.copyWith(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              )
+            else
+              Text(
+                eaten,
+                style: text.macroReadout,
+                textAlign: TextAlign.center,
+              ),
+            if (!macro.hasKnownIntake ||
+                macro.availability == SavedNutritionAvailability.partial)
+              Text(
+                macro.hasKnownIntake ? 'known' : 'Unavailable',
+                style: text.metadata.copyWith(color: colors.textMuted),
+              ),
           ],
         ),
       );

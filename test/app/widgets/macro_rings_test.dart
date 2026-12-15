@@ -123,4 +123,57 @@ void main() {
       );
     });
   });
+
+  testWidgets('with no target, the unit sits beside the figure', (
+    WidgetTester tester,
+  ) async {
+    // The regression. A macro with no target has no ring, and its "g" was a
+    // line of its own under the number — read from across the screen, "62"
+    // over "g" looked like two unrelated things.
+    tester.view.physicalSize = const Size(440, 956);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: HearthTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MacroRings(
+              progress: DayProgress.from(
+                consumed: const Macros(
+                  kcal: 1445,
+                  proteinG: 62,
+                  carbG: 186,
+                  fatG: 45,
+                ),
+                targets: const MacroTargets(
+                  kcal: 2200,
+                  proteinG: 0,
+                  carbG: 0,
+                  fatG: 0,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // No unit on a line of its own, and the figure with its unit is one
+    // line at the readout's own size.
+    expect(find.text('g'), findsNothing);
+    final TextPainter oneLine = TextPainter(
+      text: TextSpan(
+        text: '62',
+        style: HearthTextStyles.of(isDark: false).macroReadout,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    addTearDown(oneLine.dispose);
+    expect(
+      tester.getRect(find.text('62 g')).height,
+      moreOrLessEquals(oneLine.height, epsilon: 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
