@@ -164,6 +164,26 @@ void main() {
       expect(outage('409'), isFalse);
     });
 
+    test('a SQLSTATE that means the database is overloaded still waits', () {
+      // PostgREST puts the SQLSTATE in `code` even on a 5xx, so these never
+      // arrive as "500". The old digit-parsing caught them by accident; read
+      // as refusals, a long overload would spend every queued write's
+      // attempts and strand the lot. Class 08 (connection), 53 (insufficient
+      // resources), 57 (operator intervention, which holds the statement
+      // timeout) and 40001 (serialization failure) all pass on their own.
+      for (final String code in <String>[
+        '57014', // canceling statement due to statement timeout
+        '53300', // sorry, too many clients already
+        '53400',
+        '53200',
+        '57P01',
+        '08006',
+        '40001',
+      ]) {
+        expect(outage(code), isTrue, reason: code);
+      }
+    });
+
     test('the conditions that pass on their own still wait', () {
       expect(outage(null), isTrue, reason: 'no code at all');
       expect(outage('PGRST301'), isTrue, reason: 'session aged out');

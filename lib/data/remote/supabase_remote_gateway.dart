@@ -443,6 +443,17 @@ class SupabaseRemoteGateway implements RemoteGateway {
     return error.code == null ||
         // Anything the server says is its own fault, not the request's.
         (status != null && status >= 500) ||
+        // The same, said in SQLSTATE: PostgREST answers a 5xx with the
+        // SQLSTATE in `code`, not the status. Connection trouble (08),
+        // insufficient resources (53 — "too many clients"), operator
+        // intervention (57 — which holds the statement timeout) and a
+        // serialization failure all pass on their own, and an overload
+        // charging every queued write an attempt per pass would strand them.
+        (code.length == 5 &&
+            (code.startsWith('08') ||
+                code.startsWith('53') ||
+                code.startsWith('57') ||
+                code == '40001')) ||
         // A session that has aged out. The client refreshes it and the very
         // next pass succeeds; charging the write for that would stop it being
         // sent over something that fixed itself.
