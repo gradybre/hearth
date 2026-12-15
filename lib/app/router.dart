@@ -19,6 +19,7 @@ import '../features/recipes/add_recipe_screen.dart';
 import '../features/recipes/default_sweep_screen.dart';
 import '../features/recipes/eat_out_args.dart';
 import '../features/recipes/eat_out_screen.dart';
+import '../features/recipes/measurement_review_route.dart';
 import '../features/recipes/recipe_chat_screen.dart';
 import '../features/recipes/recipe_detail_screen.dart';
 import '../features/recipes/recipe_draft.dart';
@@ -273,6 +274,14 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           path: 'edit',
           builder: (BuildContext context, GoRouterState state) =>
               RecipeEditorScreen(recipeId: state.pathParameters['id']),
+        ),
+        // A child of the recipe rather than a screen of its own, because
+        // that is what it is: everything this one dish does not know the
+        // weight of, settled in one pass (spec §5.2).
+        GoRoute(
+          path: 'measurements',
+          builder: (BuildContext context, GoRouterState state) =>
+              MeasurementReviewRoute(recipeId: state.pathParameters['id']!),
         ),
       ],
     ),

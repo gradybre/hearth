@@ -23,6 +23,7 @@ import '../features/recipes/restaurant_usual_fixtures.dart';
 import 'app_harness.dart';
 import 'fake_kitchen.dart';
 import 'fixtures.dart';
+import 'salad.dart';
 
 /// Everything the app can put in front of you that a sweep has to visit.
 ///
@@ -756,6 +757,21 @@ final List<SweptSurface> sweptSurfaces = <SweptSurface>[
     },
     arrived: find.text('What you picked'),
     farEnd: find.byTooltip('Drop Harvest Bowl'),
+  ),
+  SweptSurface(
+    name: 'choosing which preparation a line meant',
+    opensFrom: 'lib/features/recipes/measurement_review_route.dart',
+    recipes: <Recipe>[salad()],
+    foods: saladFoods().values.toList(),
+    open: (WidgetTester tester, SweepTools tools) async {
+      await tools.tab('Recipes');
+      await tools.reach(find.text('Chicken salad'));
+      await tools.reach(find.byKey(const Key('recipe-measurement-prompt')));
+      await tools.reach(find.byKey(const Key('measurement-row-line-lettuce')));
+    },
+    arrived: find.text('How was the lettuce?'),
+    waypoints: <Finder>[find.text('Remember this for my household')],
+    farEnd: find.text('Cancel'),
   ),
   SweptSurface(
     name: 'choosing when a library usual was eaten',

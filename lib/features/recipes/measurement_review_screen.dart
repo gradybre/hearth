@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../app/a11y/accessibility.dart';
 import '../../app/theme/hearth_colors.dart';
 import '../../app/theme/hearth_spacing.dart';
 import '../../app/theme/hearth_theme.dart';
 import '../../app/widgets/reading_column.dart';
+import '../../app/widgets/reflowing_row.dart';
 import '../../app/widgets/screen_title.dart';
 import '../../domain/format/quantity_format.dart';
 import '../../domain/measurement/measurement_resolution.dart';
@@ -172,7 +172,7 @@ class _OutstandingRow extends StatelessWidget {
         onTap: onChoose,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
-          child: _Stackable(
+          child: ReflowingRow(
             leading: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -234,7 +234,7 @@ class _ReadyRow extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: HearthSpacing.md),
-          child: _Stackable(
+          child: ReflowingRow(
             leading: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -254,42 +254,6 @@ class _ReadyRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// A row that becomes a column when the text gets big.
-///
-/// Side by side, a line's name and its answer are two columns, and at double
-/// text size on a narrow phone they are 297 pixels wider than the screen —
-/// which is not a cosmetic overflow but an answer the cook cannot read. Past
-/// the house reflow threshold the two stack instead, which costs a little
-/// height and keeps every word.
-class _Stackable extends StatelessWidget {
-  const _Stackable({required this.leading, required this.trailing});
-
-  final Widget leading;
-  final Widget trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    if (A11y.scaleOf(context) >= A11y.reflowThreshold) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          leading,
-          const SizedBox(height: HearthSpacing.sm),
-          Align(alignment: Alignment.centerLeft, child: trailing),
-        ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Expanded(child: leading),
-        const SizedBox(width: HearthSpacing.md),
-        Flexible(child: trailing),
-      ],
     );
   }
 }
