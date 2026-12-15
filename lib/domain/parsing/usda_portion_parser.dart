@@ -207,8 +207,9 @@ abstract final class UsdaPortionParser {
     'cups': Units.cup,
     'quart': Units.quart,
     'pint': Units.pint,
+    // "liter", not "litre": FoodData Central is an American source and
+    // spells it that way, so the other spelling would match nothing.
     'liter': Units.litre,
-    'litre': Units.litre,
     'ml': Units.millilitre,
   };
 
