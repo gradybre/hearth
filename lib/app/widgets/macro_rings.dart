@@ -99,6 +99,22 @@ class _MacroRing extends StatelessWidget {
   static const double _paddingFraction = 0.11;
   static const double _insideFraction = 1 - 2 * _paddingFraction;
 
+  /// Room added to a measured line so that rounding cannot wrap it.
+  static const double _slack = 2;
+
+  /// How wide [string] is in [style] on one line at this text size.
+  static double _widthOf(BuildContext context, String string, TextStyle style) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: string, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   /// How tall [string] is in [style] at this reader's text size, wrapped to
   /// [maxWidth]. Wrapping is the point: "1,840" at 36pt in a narrow circle
   /// becomes two lines, and two lines is what overflows.
@@ -140,13 +156,36 @@ class _MacroRing extends StatelessWidget {
           children: <Widget>[
             Text(MacroRings.labelFor(macro.kind), style: _labelStyle(context)),
             const SizedBox(height: HearthSpacing.sm),
-            Text(eaten, style: text.macroReadout, textAlign: TextAlign.center),
-            Text(
-              !macro.hasKnownIntake
-                  ? 'Unavailable'
-                  : '${MacroRings.unitFor(macro.kind)}${macro.availability == SavedNutritionAvailability.partial ? ' known' : ''}',
-              style: text.metadata.copyWith(color: colors.textMuted),
-            ),
+            // The unit on the figure's own line, on its baseline: a "g" on a
+            // line of its own under "62" read as two unrelated things. One
+            // piece of text rather than a row of two, so at a large size it
+            // wraps instead of overflowing.
+            if (macro.hasKnownIntake)
+              Text.rich(
+                TextSpan(
+                  text: eaten,
+                  style: text.macroReadout,
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: ' ${MacroRings.unitFor(macro.kind)}',
+                      style: text.metadata.copyWith(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              )
+            else
+              Text(
+                eaten,
+                style: text.macroReadout,
+                textAlign: TextAlign.center,
+              ),
+            if (!macro.hasKnownIntake ||
+                macro.availability == SavedNutritionAvailability.partial)
+              Text(
+                macro.hasKnownIntake ? 'known' : 'Unavailable',
+                style: text.metadata.copyWith(color: colors.textMuted),
+              ),
           ],
         ),
       );
@@ -161,8 +200,26 @@ class _MacroRing extends StatelessWidget {
     // Grows with the type rather than staying put and clipping it. The columns
     // have already given way by the time the scale is large (see
     // A11y.macroColumns), so there is room for the ring to take.
+    //
+    // And with the figure: a four-digit day ("1445") is wider than the space
+    // inside a 104pt ring, and a ring that stayed at 104 while its column had
+    // room to spare broke the number in two. So it grows to hold the widest
+    // line unwrapped, as far as the column lets it — with a point of slack,
+    // because text sized to exactly its own width wraps on the rounding.
+    final TextStyle targetStyle = text.metadata.copyWith(
+      color: colors.textMuted,
+    );
+    final double widestLine =
+        math.max(
+          _widthOf(context, eaten, text.macroReadout),
+          _widthOf(context, target, targetStyle),
+        ) +
+        _slack;
     final double diameter = math.min(
-      _baseDiameter * A11y.scaleOf(context),
+      math.max(
+        _baseDiameter * A11y.scaleOf(context),
+        widestLine / _insideFraction,
+      ),
       maxWidth,
     );
 
@@ -177,14 +234,15 @@ class _MacroRing extends StatelessWidget {
     // give way: the arc is drawn on its own and the numbers go underneath
     // it, in the shape the no-target branch above already uses. The figures
     // are never shrunk to fit a circle.
+    //
+    // Both lines must fit unwrapped as well as stacked: measured wrapped, a
+    // figure broken over two lines inside the circle passed for fitting.
     final double inside = diameter * _insideFraction;
-    final TextStyle targetStyle = text.metadata.copyWith(
-      color: colors.textMuted,
-    );
     final bool readoutFitsInside =
+        widestLine <= inside &&
         _heightOf(context, eaten, text.macroReadout, inside) +
-            _heightOf(context, target, targetStyle, inside) <=
-        inside;
+                _heightOf(context, target, targetStyle, inside) <=
+            inside;
     final List<Widget> readout = <Widget>[
       Text(eaten, style: text.macroReadout, textAlign: TextAlign.center),
       Text(target, style: targetStyle, textAlign: TextAlign.center),

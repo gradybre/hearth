@@ -39,14 +39,7 @@ void showUndoSnackBar(
       // for its action. Put the native action below the full-width message
       // here when requested, so large type does not become a narrow column.
       content: stackedAction
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(message),
-                Align(alignment: Alignment.centerRight, child: undo),
-              ],
-            )
+          ? _MessageWithUndo(message: message, undo: undo)
           : Text(message),
       duration: undoWindow,
       // Material's own default: a SnackBar with an action sets `persist` to
@@ -58,4 +51,72 @@ void showUndoSnackBar(
       action: stackedAction ? null : undo,
     ),
   );
+}
+
+/// The message and its Undo on one line when they fit, stacked when not.
+///
+/// Stacking exists for large type, where SnackBar's own action layout would
+/// squeeze the message into a narrow column. Applied at every size, it put a
+/// lone Undo on a row of its own under a one-line message, which read as two
+/// unrelated things. So it is measured: one line if the message fits beside
+/// the button unwrapped, the stacked layout otherwise.
+class _MessageWithUndo extends StatelessWidget {
+  const _MessageWithUndo({required this.message, required this.undo});
+
+  final String message;
+  final SnackBarAction undo;
+
+  /// Space between the message and the button, and the button's own padding
+  /// either side of its label.
+  static const double _gap = 8;
+  static const double _buttonPadding = 2 * 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextDirection direction = Directionality.of(context);
+    final TextStyle messageStyle = DefaultTextStyle.of(context).style;
+    final TextStyle labelStyle =
+        Theme.of(context).textTheme.labelLarge ?? messageStyle;
+
+    double widthOf(String text, TextStyle style) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: scaler,
+        textDirection: direction,
+        maxLines: 1,
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final double needed =
+        widthOf(message, messageStyle) +
+        _gap +
+        widthOf(undo.label, labelStyle) +
+        _buttonPadding;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (needed <= constraints.maxWidth) {
+          return Row(
+            children: <Widget>[
+              Expanded(child: Text(message)),
+              const SizedBox(width: _gap),
+              undo,
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(message),
+            Align(alignment: Alignment.centerRight, child: undo),
+          ],
+        );
+      },
+    );
+  }
 }
