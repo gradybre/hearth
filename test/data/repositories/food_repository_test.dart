@@ -114,4 +114,64 @@ void main() {
     );
     expect(duplicates.single.id, 'food-yogurt');
   });
+
+  group('what the household stamp must not drop', () {
+    // Found the hard way: the copier that stamps the household rebuilds the
+    // whole food, so a column it does not name is dropped on every save. The
+    // locator was added to the model, the tables, the mappers and both sync
+    // payloads, and still vanished here — which looks like nothing at all
+    // upstream, because every one of those halves worked.
+    test('a locator survives being saved', () async {
+      final Food fromUsda = aFood(
+        'Lettuce, iceberg, raw',
+        id: 'food-iceberg',
+        servingOptions: <ServingOption>[
+          aServing(
+            amount: 100,
+            unit: Units.gram,
+            macros: const Macros(kcal: 14),
+          ),
+        ],
+      ).withExternalRef('fdc:169248');
+
+      await repository.save(fromUsda);
+
+      final FoodRow saved = (await db.select(db.foods).get()).single;
+      expect(saved.externalRef, 'fdc:169248');
+      expect(saved.householdId, 'household-1');
+    });
+
+    test('and a density survives alongside it', () async {
+      final Food withBoth = aFood(
+        'Half and half',
+        id: 'food-hh',
+        servingOptions: <ServingOption>[
+          aServing(
+            amount: 100,
+            unit: Units.gram,
+            macros: const Macros(kcal: 130),
+          ),
+        ],
+      ).withExternalRef('fdc:171255', density: 1.0229);
+
+      await repository.save(withBoth);
+
+      final FoodRow saved = (await db.select(db.foods).get()).single;
+      expect(saved.externalRef, 'fdc:171255');
+      expect(saved.gramsPerMillilitre, closeTo(1.0229, 0.0001));
+    });
+  });
+}
+
+/// `Food` has no `copyWith`, and this needs two fields changed on a fixture.
+extension on Food {
+  Food withExternalRef(String ref, {double? density}) => Food(
+    id: id,
+    householdId: householdId,
+    name: name,
+    source: source,
+    servingOptions: servingOptions,
+    externalRef: ref,
+    gramsPerMillilitre: density ?? gramsPerMillilitre,
+  );
 }
