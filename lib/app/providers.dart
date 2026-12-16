@@ -31,6 +31,7 @@ import '../data/adapters/pdfx_pages.dart';
 import '../data/adapters/photo_picker.dart';
 import '../data/adapters/platform_kitchen_devices.dart';
 import '../data/adapters/platform_shared_content.dart';
+import '../data/adapters/published_measure_lookup.dart';
 import '../data/adapters/recipe_ai.dart';
 import '../data/adapters/recipe_icon.dart';
 import '../data/adapters/share_plus_file_share.dart';
@@ -38,6 +39,7 @@ import '../data/adapters/shared_content.dart';
 import '../data/adapters/shopping_assistant.dart';
 import '../data/adapters/thermostat.dart';
 import '../data/adapters/usda_nutrition_source.dart';
+import '../data/adapters/usda_portion_lookup.dart';
 import '../data/auth/account_cache.dart';
 import '../data/auth/auth_gateway.dart';
 import '../data/auth/local_auth_gateway.dart';
@@ -1647,6 +1649,25 @@ final Provider<NutritionLookup> nutritionLookupProvider =
         if (connected) UsdaNutritionSource(Supabase.instance.client),
       ]);
     });
+
+/// Documented portions for a chosen USDA record, fetched once (packet §1b).
+final Provider<UsdaPortionLookup> usdaPortionLookupProvider =
+    Provider<UsdaPortionLookup>(
+      (Ref ref) => UsdaPortionLookup(Supabase.instance.client),
+    );
+
+/// A published weight for a line nothing in the kitchen can answer.
+///
+/// Composed here rather than inside the screen because it needs both halves
+/// of the catalogue — search to find the record, portions to ask what it
+/// weighs — and neither is useful alone for this question.
+final Provider<PublishedMeasureSource> publishedMeasureLookupProvider =
+    Provider<PublishedMeasureSource>(
+      (Ref ref) => PublishedMeasureLookup(
+        catalogue: UsdaNutritionSource(Supabase.instance.client),
+        portions: ref.watch(usdaPortionLookupProvider),
+      ),
+    );
 
 /// The local half of recorded measurement decisions.
 final Provider<MeasurementStore> measurementStoreProvider =
