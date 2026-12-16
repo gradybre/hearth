@@ -1,9 +1,14 @@
 import 'package:meta/meta.dart';
 
+import '../measurement/measure_library.dart';
+import '../measurement/measurement_macros.dart';
+import '../measurement/measurement_resolution.dart';
+import '../measurement/measurement_resolver.dart';
 import '../models/food.dart';
 import '../models/macros.dart';
 import '../models/recipe.dart';
 import '../planning/nutrient_coverage.dart';
+import '../units/portion_measure.dart';
 import '../units/quantity.dart';
 import '../units/unit.dart';
 import '../units/unit_converter.dart';
@@ -37,6 +42,16 @@ enum IngredientMacroStatus {
   /// sizes — a volume ingredient against a weight-only food with no known
   /// density.
   unconvertible,
+
+  /// Matched, and there *is* evidence — but it does not say which form the
+  /// cook meant.
+  ///
+  /// Kept apart from [unconvertible] because the two want opposite fixes. An
+  /// unconvertible line needs somebody to find a weight; this one already has
+  /// two of them and needs somebody to pick. "2 cups lettuce, chopped or
+  /// torn" against a record stating 57 g chopped and 72 g shredded is this: a
+  /// quarter apart, and nothing in the recipe says which.
+  needsPreparationChoice,
 }
 
 /// One ingredient's contribution to a recipe.
@@ -47,8 +62,10 @@ class IngredientMacros {
     required this.macros,
     required this.status,
     this.usesApproximatePackage = false,
+    this.usesGenericDensity = false,
     this.serving,
     this.servingCount,
+    this.measure,
   });
 
   final RecipeIngredient ingredient;
@@ -61,6 +78,26 @@ class IngredientMacros {
   /// happen together in the calculator. Null on excluded or unresolved lines.
   final ServingOption? serving;
   final double? servingCount;
+
+  /// The documented portion that supplied the weight, when one did.
+  ///
+  /// Receipt metadata, like [serving]: it is what lets a screen say *"57 g
+  /// per cup, USDA SR Legacy"* under a number instead of leaving the cook to
+  /// take 19 kcal on trust. A reader with no provenance was the state this
+  /// replaced.
+  final PortionMeasure? measure;
+
+  /// Whether this contribution should be shown hedged.
+  /// True when the weight came from the generic density table rather than
+  /// from the food, a published portion row or a person.
+  ///
+  /// `DensityTable` holds one number per food, chosen from "standard baking
+  /// references" with no locator on any row — so unlike every row in
+  /// [MeasureLibrary] it cannot be rechecked, and the packet is explicit
+  /// that such entries must not be presented as newly verified.
+  final bool usesGenericDensity;
+
+  bool get isEstimate => (measure?.isEstimate ?? false) || usesGenericDensity;
 
   /// True when this ingredient's macros were bridged through a package's
   /// "about N servings" count rather than an exact one (spec R10, R12).
@@ -81,6 +118,7 @@ class IngredientMacros {
     IngredientMacroStatus.noQuantity => true,
     IngredientMacroStatus.noFoodMatch => true,
     IngredientMacroStatus.unconvertible => true,
+    IngredientMacroStatus.needsPreparationChoice => true,
   };
 }
 
@@ -137,6 +175,11 @@ class RecipeMacros {
   /// unit, not by matching anything.
   List<RecipeIngredient> get ingredientsUnconvertible =>
       _withStatus(IngredientMacroStatus.unconvertible);
+
+  /// Matched, with evidence that does not say which form was meant. Fixed by
+  /// choosing one, not by finding anything new.
+  List<RecipeIngredient> get ingredientsNeedingPreparation =>
+      _withStatus(IngredientMacroStatus.needsPreparationChoice);
 
   /// Quantified nowhere on the line, and not marked optional either. Fixed by
   /// writing an amount.
@@ -231,6 +274,9 @@ class RecipeMacros {
       if (ingredientsUnconvertible.isNotEmpty)
         '${_count(ingredientsUnconvertible)} matched to a food that has no '
             'serving in that unit',
+      if (ingredientsNeedingPreparation.isNotEmpty)
+        '${_count(ingredientsNeedingPreparation)} waiting on which '
+            'preparation was meant',
       if (ingredientsWithoutQuantity.isNotEmpty)
         '${_count(ingredientsWithoutQuantity)} with no amount',
     ];
@@ -398,6 +444,16 @@ abstract final class MacroCalculator {
       }
     }
 
+    // A documented portion measure: what a cup of this food, in this form,
+    // actually weighs. Ahead of the generic table below because it names a
+    // form and a source, and the table below names neither.
+    final IngredientMacros? viaMeasure = _tryDocumentedMeasure(
+      ingredient,
+      quantity,
+      food,
+    );
+    if (viaMeasure != null) return viaMeasure;
+
     // Last resort: the generic density-by-name table.
     final IngredientMacros? viaGenericTable = _tryCrossKind(
       ingredient,
@@ -405,6 +461,7 @@ abstract final class MacroCalculator {
       food,
       null,
       namesPackage: namesPackage,
+      viaGenericTable: true,
     );
     if (viaGenericTable != null) return viaGenericTable;
 
@@ -412,6 +469,53 @@ abstract final class MacroCalculator {
       ingredient: ingredient,
       macros: Macros.zero,
       status: IngredientMacroStatus.unconvertible,
+    );
+  }
+
+  /// The offline reference library, through the shared resolver.
+  ///
+  /// Returns null when nothing is known, so the caller falls through to the
+  /// generic density table exactly as before. Returns a *gap* when the
+  /// evidence is real but ambiguous, because answering anyway would mean
+  /// choosing a cut on the cook's behalf.
+  static IngredientMacros? _tryDocumentedMeasure(
+    RecipeIngredient ingredient,
+    Quantity quantity,
+    Food food,
+  ) {
+    final List<PortionMeasure> measures = MeasureLibrary.lookup(
+      ingredient.name,
+    );
+    if (measures.isEmpty) return null;
+
+    final MeasurementResolution resolution = MeasurementResolver.resolve(
+      MeasurementRequest(
+        amount: quantity,
+        food: food,
+        preparation: ingredient.prepNote,
+        measures: measures,
+      ),
+    );
+
+    if (resolution.outcome == MeasurementOutcome.needsPreparationChoice) {
+      return IngredientMacros(
+        ingredient: ingredient,
+        macros: Macros.zero,
+        status: IngredientMacroStatus.needsPreparationChoice,
+      );
+    }
+    if (!resolution.isResolved) return null;
+
+    final Macros? macros = MeasurementMacros.of(food, resolution);
+    if (macros == null) return null;
+
+    return IngredientMacros(
+      ingredient: ingredient,
+      macros: macros,
+      status: IngredientMacroStatus.resolved,
+      serving: resolution.serving,
+      servingCount: resolution.servingCount,
+      measure: resolution.measure,
     );
   }
 
@@ -497,6 +601,7 @@ abstract final class MacroCalculator {
     Food food,
     double? density, {
     bool namesPackage = false,
+    bool viaGenericTable = false,
   }) {
     for (final ServingOption option in food.servingOptions) {
       if (option.amount.canonicalAmount == 0) continue;
@@ -512,6 +617,12 @@ abstract final class MacroCalculator {
           !(option.amount.preferredUnit?.namesAPackage ?? false)) {
         continue;
       }
+      // Only a genuine cross-kind conversion consults a density at all; a
+      // same-kind request comes back as an identity and borrows nothing.
+      // So the generic table is credited for this row only where it was
+      // actually asked, which keeps the hedge off numbers it never touched.
+      final bool borrowed =
+          viaGenericTable && quantity.kind != option.amount.kind;
       final ConversionResult converted = UnitConverter.crossKind(
         quantity,
         option.amount.kind,
@@ -527,6 +638,7 @@ abstract final class MacroCalculator {
         status: IngredientMacroStatus.resolved,
         serving: option,
         servingCount: ratio,
+        usesGenericDensity: borrowed,
       );
     }
     return null;

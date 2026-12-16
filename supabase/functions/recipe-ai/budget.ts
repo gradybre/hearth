@@ -79,7 +79,8 @@ export type Mode =
   | 'shopping'
   | 'menu'
   | 'icon'
-  | 'walmart';
+  | 'walmart'
+  | 'measure';
 
 /// The most a mode may write, and so the most its output can cost.
 ///
@@ -100,7 +101,10 @@ export function maxOutputTokens(mode: Mode): number {
     ? 16_000
     : mode === 'icon'
     ? 1500
-    : mode === 'pack' || mode === 'walmart'
+    : mode === 'pack' || mode === 'walmart' || mode === 'measure'
+    // One weight, a copied locator and three short notes. A measure is the
+    // smallest answer any mode here gives, and it is asked one line at a
+    // time, so a generous ceiling would be paid over and over.
     ? 1000
     : 4096;
 }
@@ -162,6 +166,11 @@ function maxInputTokens(mode: Mode): number {
     case 'icon':
       // A title sliced to 200 characters, and the prompt around it.
       return 1000;
+    case 'measure':
+      // One line, one quantity, one food name and at most twelve candidate
+      // rows, every one of them clipped — plus the prompt around them. Text
+      // only: this mode never sends a photograph.
+      return 2000;
   }
 }
 

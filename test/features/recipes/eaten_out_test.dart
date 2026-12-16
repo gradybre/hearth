@@ -263,12 +263,15 @@ void main() {
     expect(find.text('tap to match a food'), findsOneWidget);
   });
 
-  testWidgets('its components are picked from the library by hand', (
+  testWidgets('its components are not offered to a recipe you cook', (
     WidgetTester tester,
   ) async {
-    // The other half of excluding restaurant foods from automatic matching:
-    // they are still perfectly pickable, and the picker searches brand as
-    // well as name, so "chipotle" finds the whole menu in one query.
+    // This used to assert the other half of the exclusion: not matched for
+    // you, but still perfectly pickable by hand. Brendan's call on
+    // 2026-12-15 removed that half — a bowl's component is not a thing you
+    // cook with, and keeping it one search away mostly kept it one mistaken
+    // tap away. Picking one for a meal you logged goes through the eaten-out
+    // path, which "a bowl builds itself once you say you ate out" covers.
     await pumpHearthApp(
       tester,
       foods: <Food>[
@@ -307,6 +310,21 @@ void main() {
     await tester.tap(find.text('tap to match a food'));
     await pumpFrames(tester, frames: 12);
 
-    expect(find.text('Chicken  ·  Chipotle'), findsOneWidget);
+    expect(find.text('Chicken  ·  Chipotle'), findsNothing);
+
+    // The picker searches brand as well as name, so asking for the
+    // restaurant by name is the strongest form of the old trigger. It is
+    // still not there.
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (Widget w) =>
+            w is TextField && w.decoration?.hintText == 'Search your foods',
+      ),
+      'chipotle',
+    );
+    await pumpFrames(tester, frames: 8);
+
+    expect(find.text('Chicken  ·  Chipotle'), findsNothing);
+    expect(find.text('From a restaurant menu'), findsNothing);
   });
 }

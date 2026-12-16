@@ -14,6 +14,7 @@ import '../../data/repositories/plan_repository.dart';
 import '../../data/repositories/shopping_repository.dart';
 import '../../domain/format/food_quantity_format.dart';
 import '../../domain/format/quantity_format.dart';
+import '../../domain/measurement/measurement_review.dart';
 import '../../domain/models/food.dart';
 import '../../domain/models/recipe.dart';
 import '../../domain/planning/meal_plan.dart';
@@ -976,6 +977,10 @@ class _RecipeBodyState extends State<_RecipeBody> {
           // is opened.
           if (recipe.allIngredients.isNotEmpty) ...<Widget>[
             const SizedBox(height: HearthSpacing.lg),
+            // Above the figures rather than below them, because it is the
+            // reason the figures are short. A total that quietly omits four
+            // lines is worse than one that says it is missing them.
+            _MeasurementPrompt(recipeId: recipe.id),
             _NutritionDisclosure(
               // Keyed, so scaling the recipe does not shut it.
               //
@@ -1372,6 +1377,59 @@ class _StepRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "N measurements need a decision" — the way into the review (spec §5.2).
+///
+/// Drawn only when something is outstanding. A recipe the app already
+/// understands should not make anybody tap through a page confirming it.
+class _MeasurementPrompt extends ConsumerWidget {
+  const _MeasurementPrompt({required this.recipeId});
+
+  final String recipeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final MeasurementReview? review = ref
+        .watch(measurementReviewProvider(recipeId))
+        .value;
+    if (review == null || !review.isWorthShowing) {
+      return const SizedBox.shrink();
+    }
+
+    final int count = review.outstanding;
+    final String label = count == 1
+        ? '1 measurement needs a decision'
+        : '$count measurements need a decision';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HearthSpacing.lg),
+      child: InkWell(
+        key: const Key('recipe-measurement-prompt'),
+        onTap: () => context.push('/recipe/$recipeId/measurements'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: HearthSpacing.sm),
+          child: Row(
+            children: <Widget>[
+              // An icon beside the words, not colour doing the work alone.
+              Icon(
+                Icons.help_outline,
+                size: 18,
+                color: context.colors.textSecondary,
+              ),
+              const SizedBox(width: HearthSpacing.sm),
+              Expanded(child: Text(label, style: context.text.label)),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: context.colors.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

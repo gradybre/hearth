@@ -19,6 +19,7 @@ class RecipeRepair {
     required this.unmatched,
     required this.unconvertible,
     required this.withoutQuantity,
+    this.needsPreparation = const <RecipeIngredient>[],
   });
 
   final Recipe recipe;
@@ -32,14 +33,28 @@ class RecipeRepair {
   /// Lines with no amount, so nothing can be computed from them.
   final List<RecipeIngredient> withoutQuantity;
 
+  /// Lines where the evidence exists and does not say which form was meant.
+  ///
+  /// A fourth kind, and the only one where the app already holds the answer.
+  /// "2 cups lettuce, chopped or torn" against a record stating 57 g chopped
+  /// and 72 g shredded needs one tap, not a search.
+  final List<RecipeIngredient> needsPreparation;
+
   int get total =>
-      unmatched.length + unconvertible.length + withoutQuantity.length;
+      unmatched.length +
+      unconvertible.length +
+      withoutQuantity.length +
+      needsPreparation.length;
 
   /// The gaps in the order a fix would take them, worst first.
   ///
   /// Unmatched leads because it is the most common and the most mechanical;
   /// an amount is last because it usually means re-reading the source.
+  /// A preparation choice leads the whole list, ahead even of an unmatched
+  /// line: it is the only kind where nothing has to be found, because both
+  /// answers are already on screen and one tap settles it.
   List<RecipeIngredient> get all => <RecipeIngredient>[
+    ...needsPreparation,
     ...unmatched,
     ...unconvertible,
     ...withoutQuantity,
@@ -136,6 +151,7 @@ class RepairQueue {
           unmatched: macros.ingredientsMissingFood,
           unconvertible: macros.ingredientsUnconvertible,
           withoutQuantity: macros.ingredientsWithoutQuantity,
+          needsPreparation: macros.ingredientsNeedingPreparation,
         ),
       );
     }

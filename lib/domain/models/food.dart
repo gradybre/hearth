@@ -152,6 +152,7 @@ class Food {
     this.walmartItemId,
     this.packSize,
     this.barcode,
+    this.externalRef,
     this.menuGroup,
     this.menuOrder,
     this.gramsPerMillilitre,
@@ -193,6 +194,24 @@ class Food {
   final Quantity? packSize;
 
   final String? barcode;
+
+  /// Which record in an outside catalogue this food came from — `fdc:169248`,
+  /// `off:<barcode>` — or null.
+  ///
+  /// Kept apart from [id] deliberately, and that is the whole point of the
+  /// field. A food saved from a USDA search arrives keyed `usda:169248` and
+  /// is stored under a fresh UUID, because the household's own id has to be
+  /// the household's own; the provenance used to be dropped on the floor in
+  /// that swap. It matters the moment something needs to ask the source a
+  /// second question — what a cup of this weighs — and has to be able to name
+  /// the food it is asking about. A display name cannot do that job: two
+  /// records can read identically and mean different foods.
+  ///
+  /// Null for anything entered by hand, and for every food saved before this
+  /// existed. Those can be relinked against a verified reference; a guess
+  /// would be worse than the absence, because a wrong locator produces
+  /// confident weights for the wrong food.
+  final String? externalRef;
 
   /// The section of a restaurant's menu this sits in — "Proteins", "Salsas"
   /// (spec §5.2). Null for anything that is not off a menu.

@@ -136,6 +136,7 @@ class Foods extends Table {
   TextColumn get packKind => text().nullable()();
   TextColumn get packUnit => text().nullable()();
   TextColumn get barcode => text().nullable()();
+  TextColumn get externalRef => text().nullable()();
 
   /// Where this sits on a restaurant's menu, and how far down the sheet
   /// (spec §5.2). Null for anything that is not off a menu.
@@ -882,4 +883,105 @@ class RecipePhotos extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{recipeId};
+}
+
+/// A reviewed answer to "what does this amount of this food weigh?"
+/// (spec §5.2).
+///
+/// Deliberately **not** a column on the food and not a column on the recipe
+/// line. It is its own record because it is its own question: an ingredient
+/// can have exactly the right food behind it and still not know what two cups
+/// of it weigh, and the repair for that must not require inventing a second
+/// food or retyping a nutrition panel.
+///
+/// One table carries both scopes, because they are the same fact told at
+/// different ranges:
+///
+///   - **This recipe.** `recipe_id` and `ingredient_id` are set. The default,
+///     and deliberately so: most measurements are a fact about tonight's
+///     dinner rather than a household rule.
+///   - **The household.** Both are null, and the row answers for this food in
+///     this preparation wherever it appears next. Only ever reached through a
+///     separate, unchecked opt-in.
+///
+/// Two tables would let the two scopes disagree about the same food and form,
+/// and nothing would say which won.
+///
+/// Soft-deleted, like the other five record tables a user can delete from: a
+/// forgotten measurement has to be able to travel to the other phone, and an
+/// absence cannot (§7.2).
+class IngredientMeasurements extends Table {
+  TextColumn get id => text()();
+  TextColumn get householdId => text()();
+
+  /// Null for a household-wide rule.
+  ///
+  /// No foreign key to recipes on purpose. A measurement outlives the editing
+  /// session that produced it and may arrive from the other phone before the
+  /// recipe does; a cascade here would make sync order load-bearing.
+  TextColumn get recipeId => text().nullable()();
+
+  /// The line, by `RecipeIngredient.id` — never its position.
+  ///
+  /// Sections get reordered and quantities get edited. A measurement
+  /// travelling by index lands on its neighbour, and a recipe with two
+  /// lettuce lines in different sections, one chopped and one torn, is the
+  /// case that breaks anything weaker than an id.
+  TextColumn get ingredientId => text().nullable()();
+
+  /// The food the decision was made against, so it can be *invalidated*.
+  ///
+  /// Swapping the matched food changes what the question means, and a weight
+  /// reviewed for iceberg must not go on quietly applying to romaine.
+  TextColumn get foodId => text()();
+
+  /// The line's own preparation wording when the decision was made.
+  TextColumn get againstPreparation => text().nullable()();
+
+  /// The documented portion, stored the way every other quantity here is.
+  RealColumn get portionCanonical => real()();
+  TextColumn get portionKind => text()();
+  TextColumn get portionUnit => text().nullable()();
+
+  /// What that portion weighs. Never pre-divided to a per-unit rate: a
+  /// half-cup row stays a half-cup row, because dividing early rounds once on
+  /// the way in and multiplies that rounding back up on the way out.
+  RealColumn get grams => real()();
+
+  /// The form this was measured in: "chopped", "seedless, not packed".
+  TextColumn get preparation => text().nullable()();
+
+  /// Shelled, drained, packed — the states that change the answer.
+  TextColumn get basis => text()();
+
+  /// Where it came from, precisely enough to go back and check.
+  TextColumn get sourceKind => text()();
+  TextColumn get sourceLocator => text().nullable()();
+  TextColumn get sourceVersion => text().nullable()();
+  TextColumn get sourceDisplayName => text().nullable()();
+
+  /// Whether this reads as an estimate wherever it is shown.
+  BoolColumn get isApproximate =>
+      boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get reviewedAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{id};
+
+  @override
+  List<String> get customConstraints => <String>[
+    // A row answers for one line or for the household, never half of each.
+    // A recipe id with no ingredient id would be a measurement attached to a
+    // whole recipe, which is not a thing anybody can act on.
+    'CHECK ((recipe_id IS NULL) = (ingredient_id IS NULL))',
+    // A zero or negative weight is a broken row, not a light one, and a zero
+    // portion cannot be scaled from. Both would divide by zero downstream or
+    // report a confident zero — the single failure this whole area exists to
+    // stop — so the database refuses them outright.
+    'CHECK (grams > 0)',
+    'CHECK (portion_canonical > 0)',
+  ];
 }

@@ -48,6 +48,7 @@ abstract final class FoodPayload {
         'pack_kind': food.packSize?.kind.name,
         'pack_unit': food.packSize?.preferredUnit?.id,
         'barcode': food.barcode,
+        'external_ref': food.externalRef,
         'menu_group': food.menuGroup,
         'menu_order': food.menuOrder,
         'grams_per_millilitre': food.gramsPerMillilitre,

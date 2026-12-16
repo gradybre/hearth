@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/adapters/ai_measure_source.dart';
 import '../data/adapters/archive_file_share.dart';
 import '../data/adapters/archive_photo_reader.dart';
 import '../data/adapters/data_export.dart';
+import '../data/adapters/edge_function_ai_measure.dart';
 import '../data/adapters/edge_function_label_reader.dart';
 import '../data/adapters/edge_function_menu_reader.dart';
 import '../data/adapters/edge_function_recipe_ai.dart';
@@ -51,6 +53,7 @@ import '../data/local/food_profile_store.dart';
 import '../data/local/food_store.dart';
 import '../data/local/hearth_database.dart';
 import '../data/local/ingredient_match_store.dart';
+import '../data/local/measurement_store.dart';
 import '../data/local/pending_write_store.dart';
 import '../data/local/pinned_food_store.dart';
 import '../data/local/plan_store.dart';
@@ -84,6 +87,8 @@ import '../domain/foods/food_merge.dart';
 import '../domain/foods/food_query.dart';
 import '../domain/foods/menu_provenance.dart';
 import '../domain/foods/no_match_rule.dart';
+import '../domain/measurement/measurement_choice.dart';
+import '../domain/measurement/measurement_review.dart';
 import '../domain/models/food.dart';
 import '../domain/models/food_profile.dart';
 import '../domain/models/macros.dart';
@@ -99,6 +104,7 @@ import '../domain/recipes/macro_calculator.dart';
 import '../domain/recipes/recipe_query.dart';
 import '../domain/recipes/repair_queue.dart';
 import '../domain/text/text_normaliser.dart';
+import '../domain/units/portion_measure.dart';
 import '../features/plan/week_view_preference.dart';
 import 'cook_timers.dart';
 import 'shell/launch_target.dart';
@@ -1544,6 +1550,18 @@ final Provider<RecipeAiSource?> recipeAiProvider = Provider<RecipeAiSource?>(
       : null,
 );
 
+/// A model's opinion about one ingredient's weight (spec §5.3, packet §5).
+///
+/// Nullable like every other AI source here, and the button that uses it
+/// hides itself when there is nothing to reach. This is the only AI path in
+/// Hearth that a person has to ask for by name on each use — nothing calls it
+/// from a search, a keystroke, opening a recipe, or a recalculation.
+final Provider<AiMeasureSource?> aiMeasureProvider = Provider<AiMeasureSource?>(
+  (Ref ref) => ref.watch(supabaseReadyProvider)
+      ? EdgeFunctionAiMeasure(Supabase.instance.client)
+      : null,
+);
+
 /// The household's thermostat (spec §11).
 ///
 /// Null when there is no backend to reach: the Google client secret and the
@@ -1628,4 +1646,63 @@ final Provider<NutritionLookup> nutritionLookupProvider =
         OpenFoodFactsSource(),
         if (connected) UsdaNutritionSource(Supabase.instance.client),
       ]);
+    });
+
+/// The local half of recorded measurement decisions.
+final Provider<MeasurementStore> measurementStoreProvider =
+    Provider<MeasurementStore>(
+      (Ref ref) => MeasurementStore(ref.watch(databaseProvider)),
+    );
+
+/// What one recipe still does not know the weight of (spec §5.2).
+///
+/// Keyed by recipe rather than built for the whole library, because this is
+/// read when somebody opens a recipe and the household's rules have to be
+/// fetched per matched food. The repair queue stays the library-wide view.
+final measurementReviewProvider =
+    FutureProvider.family<MeasurementReview, String>((
+      Ref ref,
+      String recipeId,
+    ) async {
+      final List<Recipe> recipes = await ref.watch(
+        recipeLibraryProvider.future,
+      );
+      final Recipe? recipe = recipes
+          .where((Recipe r) => r.id == recipeId)
+          .firstOrNull;
+      if (recipe == null) {
+        return const MeasurementReview(rows: <MeasurementReviewRow>[]);
+      }
+
+      final List<Food> foods = await ref.watch(foodLibraryProvider.future);
+      final String householdId = ref.watch(currentHouseholdIdProvider);
+      final MeasurementStore store = ref.watch(measurementStoreProvider);
+
+      final Map<String, MeasurementChoice> reviewed = await store.forRecipe(
+        householdId: householdId,
+        recipeId: recipeId,
+      );
+
+      // One lookup per distinct matched food, not per line: a recipe using
+      // the same food twice asks the same question twice otherwise.
+      final Set<String> matched = <String>{
+        for (final RecipeIngredient line in recipe.allIngredients)
+          if (line.foodId != null) line.foodId!,
+      };
+      final Map<String, List<PortionMeasure>> rules =
+          <String, List<PortionMeasure>>{};
+      for (final String foodId in matched) {
+        final List<PortionMeasure> found = await store.householdRulesFor(
+          householdId: householdId,
+          foodId: foodId,
+        );
+        if (found.isNotEmpty) rules[foodId] = found;
+      }
+
+      return MeasurementReview.forRecipe(
+        recipe: recipe,
+        foods: <String, Food>{for (final Food f in foods) f.id: f},
+        reviewed: reviewed,
+        householdRules: rules,
+      );
     });

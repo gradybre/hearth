@@ -176,3 +176,67 @@ export function confidenceOf(
   }
   return Math.min(Math.max(score, 0), 1);
 }
+
+/// One row of FDC's `foodPortions`, narrowed but not interpreted.
+///
+/// Deliberately not parsed into a measure here. Hearth already has that
+/// parser, in Dart, with a suite built against verbatim rows from these very
+/// records — the "undetermined" unit, units hiding in the modifier text, the
+/// density sanity window, shelled against in-shell, packed against not
+/// packed. Writing a second one in TypeScript would be two implementations of
+/// a dozen edge cases, free to drift, and the drift would show up as a weight
+/// that is wrong rather than as a test that is red.
+///
+/// So this narrows the envelope — which is what the function is for — and the
+/// judgement stays in one place. The cost is honest: a parser fix is an app
+/// release rather than a redeploy. That is the right way round while the
+/// parser is pure and well covered and the envelope is what keeps changing.
+export interface PortionRow {
+  amount: number;
+  modifier: string | null;
+  gram_weight: number;
+  measure_unit: string | null;
+  portion_description: string | null;
+}
+
+/// Every usable portion row on one FDC food.
+// deno-lint-ignore no-explicit-any
+export function toPortionRows(food: any): PortionRow[] {
+  const raw: unknown[] = Array.isArray(food?.foodPortions)
+    ? food.foodPortions
+    : [];
+
+  const rows: PortionRow[] = [];
+  for (const entry of raw) {
+    // deno-lint-ignore no-explicit-any
+    const p = entry as any;
+
+    const grams = Number(p?.gramWeight);
+    // A row with no weight states nothing, and a non-positive one states
+    // something impossible. Neither travels.
+    if (!Number.isFinite(grams) || grams <= 0) continue;
+
+    const amount = Number(p?.amount);
+    // FDC omits `amount` on some rows, where the portion is the whole of
+    // whatever the text describes. One is what that means.
+    const stated = Number.isFinite(amount) && amount > 0 ? amount : 1;
+
+    rows.push({
+      amount: stated,
+      modifier: text(p?.modifier),
+      gram_weight: grams,
+      // Almost always the literal string "undetermined" on the curated
+      // datasets, which is exactly why the real unit has to be read out of
+      // the modifier text. Passed through rather than dropped so the parser
+      // can use it on the rows where it is real.
+      measure_unit: text(p?.measureUnit?.name),
+      portion_description: text(p?.portionDescription),
+    });
+  }
+  return rows;
+}
+
+function text(value: unknown): string | null {
+  const s = `${value ?? ''}`.trim();
+  return s.length === 0 ? null : s;
+}

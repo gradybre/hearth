@@ -15,7 +15,7 @@
 /// suite rather than a wrong answer.
 abstract final class BuildInfo {
   /// Exactly as `pubspec.yaml` spells it, `major.minor.patch+build`.
-  static const String appVersion = '1.0.10+11';
+  static const String appVersion = '1.0.11+12';
 
   /// The commit this build was made from, stamped in at build time.
   ///
@@ -50,7 +50,7 @@ abstract final class BuildInfo {
   /// Worth showing beside the app version rather than instead of it: the two
   /// come apart. A build that failed to migrate is the same app on an older
   /// schema, and that is precisely the state somebody would be reporting.
-  static const int schemaVersion = 33;
+  static const int schemaVersion = 35;
 
   /// The version an export would be written as (spec §7.4).
   ///

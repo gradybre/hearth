@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../support/dart_run_lock.dart';
+
 /// The one fact that must never be wrong: which Supabase project a config
 /// points at.
 ///
@@ -34,11 +36,13 @@ void main() {
     return f.path;
   }
 
-  ProcessResult resolve(String configPath) => Process.runSync('dart', <String>[
-    'run',
-    'tool/resolve_target.dart',
-    configPath,
-  ]);
+  ProcessResult resolve(String configPath) => withDartRunLock(
+    () => Process.runSync('dart', <String>[
+      'run',
+      'tool/resolve_target.dart',
+      configPath,
+    ]),
+  );
 
   /// What the install script would set `RESOLVED` to, by running the script's
   /// own `sed` over this run's stdout.

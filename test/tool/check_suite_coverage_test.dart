@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../support/dart_run_lock.dart';
+
 /// The guard that notices a suite the runner quietly skipped.
 ///
 /// It exists because `flutter test` reported `All tests passed` while running
@@ -47,11 +49,13 @@ void main() {
     return f;
   }
 
-  ProcessResult runAll(List<String> args) => Process.runSync('dart', <String>[
-    'run',
-    'tool/check_suite_coverage.dart',
-    ...args,
-  ]);
+  ProcessResult runAll(List<String> args) => withDartRunLock(
+    () => Process.runSync('dart', <String>[
+      'run',
+      'tool/check_suite_coverage.dart',
+      ...args,
+    ]),
+  );
 
   ProcessResult run(String reportPath) => runAll(<String>[reportPath]);
 
