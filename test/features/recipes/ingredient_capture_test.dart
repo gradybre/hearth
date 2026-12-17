@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hearth/data/adapters/label_reader.dart';
 import 'package:hearth/data/adapters/nutrition_source.dart';
+import 'package:hearth/data/local/hearth_database.dart';
 import 'package:hearth/domain/models/food.dart';
 import 'package:hearth/domain/models/macros.dart';
 import 'package:hearth/domain/models/package_nutrition.dart';
@@ -50,20 +51,28 @@ Food oliveOil({String id = 'food-oil'}) => aFood(
   ],
 );
 
-Future<void> openIngredientPicker(
+Future<HearthDatabase> openIngredientPicker(
   WidgetTester tester, {
   List<Food> foods = const <Food>[],
   Map<String, NutritionMatch> answers = const <String, NutritionMatch>{},
   String ingredientLine = '2 tbsp olive oil',
   String ingredientName = 'olive oil',
   LabelReader? labelReader,
+  List<Object> extraOverrides = const <Object>[],
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+  double textScale = 1.0,
 }) async {
-  await pumpHearthApp(
+  final HearthDatabase db = await pumpHearthApp(
     tester,
     foods: foods,
     nutritionSources: <NutritionSource>[_StubSource(answers)],
     labelReader: labelReader,
     photoPicker: FakeCamera(),
+    extraOverrides: extraOverrides,
+    size: size,
+    brightness: brightness,
+    textScale: textScale,
   );
 
   await addRecipeVia(tester, 'Write or paste a recipe');
@@ -82,6 +91,7 @@ Future<void> openIngredientPicker(
 
   await tester.tap(find.text(ingredientName));
   await pumpFrames(tester);
+  return db;
 }
 
 void main() {

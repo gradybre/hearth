@@ -14,6 +14,7 @@ import '../../app/widgets/form_section.dart';
 import '../../app/widgets/undo_snackbar.dart';
 import '../../app/widgets/unsaved_work_guard.dart';
 import '../../data/adapters/label_reader.dart';
+import '../../data/adapters/published_measure_lookup.dart';
 import '../../data/adapters/recipe_ai.dart';
 import '../../data/local/editor_draft_store.dart';
 import '../../data/repositories/ingredient_match_repository.dart';
@@ -27,7 +28,10 @@ import '../../domain/planning/meal_plan.dart';
 import '../../domain/recipes/ingredient_matcher.dart';
 import '../../domain/recipes/macro_calculator.dart';
 import '../../domain/text/text_normaliser.dart';
+import '../../domain/units/portion_measure.dart';
+import '../../domain/units/unit.dart';
 import '../foods/food_capture_guard.dart';
+import '../foods/food_draft.dart';
 import '../foods/food_picker.dart';
 import '../foods/ingredient_food_capture.dart';
 import '../foods/read_label_sheet.dart';
@@ -44,7 +48,15 @@ import 'recipe_photo.dart';
 import 'recipe_revise_controller.dart';
 
 /// The ways out of a line whose food cannot answer in its unit.
-enum _FixChoice { addServing, readLabel, pickAnother, scan, unmatch, noMatch }
+enum _FixChoice {
+  lookUpWeight,
+  addServing,
+  readLabel,
+  pickAnother,
+  scan,
+  unmatch,
+  noMatch,
+}
 
 /// Create or edit a recipe (spec §5.2).
 ///
@@ -438,6 +450,103 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     }
   }
 
+  /// The unit a published portion table could actually state, or null.
+  ///
+  /// Volume only, for now. USDA's `foodPortions` documents cups and spoons
+  /// for most foods; a count ("2 cloves", "1 can") is not a measurement it
+  /// holds, and a mass line is not the gap this fixes — a food sold by weight
+  /// already answers a line written in grams.
+  static Unit? _lookupUnitFor(ParsedIngredient ingredient) {
+    final Unit? unit = ingredient.quantity?.preferredUnit;
+    if (unit == null) return null;
+    return unit.kind == UnitKind.volume ? unit : null;
+  }
+
+  /// Asks a published catalogue what this line's unit weighs.
+  ///
+  /// The gap: a food whose label states only "100 g" carries no volume, so
+  /// nothing can be derived from it and the curated library only answers for
+  /// ingredients somebody has written a row for. Everything else on this
+  /// sheet then ends in the cook supplying the number — typed, read off a
+  /// packet, or paid for from a model. A published figure with a locator is
+  /// the one answer that is neither invented nor bought.
+  ///
+  /// What it writes is a **density**, not a serving: "1 cup = 242 g" is
+  /// 1.023 g/ml, and a density answers tablespoons and teaspoons too, where a
+  /// cup serving would have left the next line asking again. That is the
+  /// whole point — the food stops being the problem rather than this line.
+  Future<void> _lookUpWeightFor(
+    ParsedIngredient ingredient,
+    Food food,
+    Unit unit,
+  ) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final List<PublishedMeasureCandidate> candidates = await ref
+        .read(publishedMeasureLookupProvider)
+        .forIngredient(ingredient.name, unit: unit);
+    if (!mounted) return;
+
+    if (candidates.isEmpty) {
+      // Three different situations behind one empty list — nothing published,
+      // nothing in this unit, or the source could not be reached — and the
+      // cook's next move is the same for all three, so they get one sentence
+      // rather than a diagnosis they cannot act on.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nothing published states what a ${unit.label} of '
+            '${ingredient.name} weighs.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final _PublishedPick? picked = await showModalBottomSheet<_PublishedPick>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.colors.surface,
+      builder: (BuildContext context) =>
+          _PublishedMeasureSheet(candidates: candidates, unit: unit),
+    );
+    if (picked == null || !mounted) return;
+
+    await _applyPublishedDensity(food, picked, unit: unit);
+  }
+
+  /// Stores the chosen figure on the food, as a density and a locator.
+  ///
+  /// The locator matters as much as the number: it is what lets this food be
+  /// asked again later without a second search, and what makes the figure
+  /// recheckable by somebody who was not here when it was chosen.
+  Future<void> _applyPublishedDensity(
+    Food food,
+    _PublishedPick picked, {
+    required Unit unit,
+  }) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final double millilitres = unit.toCanonical;
+    final double density = picked.measure.grams / millilitres;
+    if (!density.isFinite || density <= 0) return;
+
+    final Food updated = FoodDraft.fromFood(food)
+        .copyWith(preservedDensity: density, externalRef: picked.locator)
+        .toFood();
+    await ref.read(foodRepositoryProvider).save(updated);
+    if (!mounted) return;
+
+    ref.invalidate(foodLibraryProvider);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${food.name}: 1 ${unit.label} is '
+          '${_gramsText(picked.measure.grams)}, from '
+          '${picked.measure.source.displayName ?? 'a published table'}.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _matchIngredient(ParsedIngredient ingredient) async {
     final String key = normaliseKey(ingredient.name);
     final String? current = _matches[key];
@@ -629,6 +738,10 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     final IngredientFoodCapture capture = _captureFor(ingredient);
     final String unit =
         ingredient.quantity?.preferredUnit?.label ?? 'that unit';
+    // Only a unit a published table actually states. USDA documents cups and
+    // spoons; it does not document "2 cloves" or "1 can", and offering to
+    // look those up would promise an answer that cannot arrive.
+    final Unit? lookupUnit = _lookupUnitFor(ingredient);
 
     final _FixChoice? choice = await showModalBottomSheet<_FixChoice>(
       context: context,
@@ -638,57 +751,133 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.all(HearthSpacing.lg),
+                padding: const EdgeInsets.fromLTRB(
+                  HearthSpacing.lg,
+                  HearthSpacing.lg,
+                  HearthSpacing.lg,
+                  HearthSpacing.xs,
+                ),
+                // The question itself, in the words a cook would use. This
+                // read "<food> has no serving in cup", which states the
+                // app's internal problem rather than the kitchen's, and left
+                // six options underneath that all looked equally plausible.
                 child: Text(
-                  '${food.name} has no serving in $unit',
+                  'What does a $unit of ${food.name} weigh?',
                   style: context.text.sectionHeader,
                 ),
               ),
-              for (final (_FixChoice value, IconData icon, String label)
-                  in <(_FixChoice, IconData, String)>[
-                    (
-                      _FixChoice.addServing,
-                      Icons.straighten,
-                      'Add a serving in $unit',
-                    ),
-                    // Above picking a different food, because the usual reason
-                    // a line is flagged is not that the match is wrong — it is
-                    // that the food only knows one unit, and the packet's own
-                    // panel is the thing that states both.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HearthSpacing.lg,
+                  0,
+                  HearthSpacing.lg,
+                  HearthSpacing.sm,
+                ),
+                child: Text(
+                  'Nothing on this food answers that yet, so the line is not '
+                  'counted. Any of these fixes it.',
+                  style: context.text.metadata,
+                ),
+              ),
+              for (final _FixGroup group in <_FixGroup>[
+                _FixGroup(
+                  // Ordered by what it costs the cook, cheapest first: the
+                  // lookup asks nothing of them, the label wants a photo, and
+                  // adding a serving wants a number they must get themselves.
+                  heading: 'Find the weight',
+                  entries: <_FixEntry>[
+                    if (lookupUnit != null)
+                      _FixEntry(
+                        _FixChoice.lookUpWeight,
+                        Icons.auto_stories_outlined,
+                        'Look up what a $unit weighs',
+                        'Checks published tables. Nothing to type, and it '
+                            'answers every recipe that uses this food.',
+                      ),
                     if (canReadLabels(ref))
-                      (
+                      _FixEntry(
                         _FixChoice.readLabel,
                         Icons.document_scanner_outlined,
                         "Read the packet's label",
+                        'Photograph the nutrition panel. A US panel usually '
+                            'states a $unit and a weight together, which is '
+                            'exactly what is missing.',
                       ),
-                    (
+                    _FixEntry(
+                      _FixChoice.addServing,
+                      Icons.straighten,
+                      'Add a serving in $unit',
+                      'Weigh a $unit on a scale and add it as a serving.',
+                    ),
+                  ],
+                ),
+                const _FixGroup(
+                  heading: 'Or fix the match',
+                  entries: <_FixEntry>[
+                    _FixEntry(
                       _FixChoice.pickAnother,
                       Icons.search,
                       'Match a different food',
+                      'If the wrong food ended up on this line.',
                     ),
-                    (
+                    _FixEntry(
                       _FixChoice.scan,
                       Icons.qr_code_scanner,
                       'Scan the packet instead',
+                      'Finds the exact product by its barcode.',
                     ),
-                    (
-                      _FixChoice.unmatch,
-                      Icons.link_off,
-                      'Remove from this recipe',
-                    ),
-                    (
+                  ],
+                ),
+                const _FixGroup(
+                  heading: 'Or leave it uncounted',
+                  entries: <_FixEntry>[
+                    _FixEntry(
                       _FixChoice.noMatch,
                       Icons.grass_outlined,
                       "Nothing to match — it's a seasoning",
+                      'Salt, pepper, herbs — too little to count, and the '
+                          'line stops being flagged.',
                     ),
-                  ])
-                ListTile(
-                  leading: Icon(icon, color: context.colors.textSecondary),
-                  title: Text(label, style: context.text.body),
-                  onTap: () => Navigator.of(context).pop(value),
+                    _FixEntry(
+                      _FixChoice.unmatch,
+                      Icons.link_off,
+                      'Remove from this recipe',
+                      'The line stays in the recipe but counts toward '
+                          'nothing.',
+                    ),
+                  ],
                 ),
+              ])
+                if (group.entries.isNotEmpty) ...<Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HearthSpacing.lg,
+                      HearthSpacing.sm,
+                      HearthSpacing.lg,
+                      HearthSpacing.xs,
+                    ),
+                    child: Text(group.heading, style: context.text.metadata),
+                  ),
+                  for (final _FixEntry entry in group.entries)
+                    ListTile(
+                      leading: Icon(
+                        entry.icon,
+                        color: context.colors.textSecondary,
+                      ),
+                      title: Text(entry.label, style: context.text.body),
+                      // What it actually does, so the six are told apart by
+                      // what they mean rather than by their verbs.
+                      subtitle: Text(
+                        entry.explanation,
+                        style: context.text.metadata,
+                      ),
+                      isThreeLine: false,
+                      onTap: () => Navigator.of(context).pop(entry.value),
+                    ),
+                ],
               const SizedBox(height: HearthSpacing.sm),
             ],
           ),
@@ -698,6 +887,8 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     if (choice == null || !mounted) return;
 
     switch (choice) {
+      case _FixChoice.lookUpWeight:
+        await _lookUpWeightFor(ingredient, food, lookupUnit!);
       case _FixChoice.addServing:
         await _fixFood(food.id, capture: capture);
       case _FixChoice.readLabel:
@@ -2276,4 +2467,122 @@ class _UncertainNotes extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One published figure the cook chose, with the record it came from.
+class _PublishedPick {
+  const _PublishedPick({required this.measure, required this.locator});
+
+  final PortionMeasure measure;
+
+  /// The record's locator, stored on the food so it is asked once.
+  final String locator;
+}
+
+/// What published tables say a household measure of this ingredient weighs.
+///
+/// Every row carries its record's name and its source's edition, because the
+/// choice being made is between *records* — "Cream, fluid, half and half" and
+/// "Cream, half and half, fat free" state different weights for the same cup,
+/// and the number alone cannot tell them apart. A figure with no visible
+/// provenance is the thing §5.5 exists to keep off this screen.
+class _PublishedMeasureSheet extends StatelessWidget {
+  const _PublishedMeasureSheet({required this.candidates, required this.unit});
+
+  final List<PublishedMeasureCandidate> candidates;
+  final Unit unit;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.all(HearthSpacing.lg),
+            child: Text(
+              'What a ${unit.label} weighs',
+              style: context.text.sectionHeader,
+            ),
+          ),
+          for (final PublishedMeasureCandidate candidate
+              in candidates) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HearthSpacing.lg,
+                HearthSpacing.sm,
+                HearthSpacing.lg,
+                0,
+              ),
+              child: Text(candidate.recordName, style: context.text.metadata),
+            ),
+            for (final PortionMeasure measure in candidate.measures)
+              ListTile(
+                key: Key('published-${candidate.fdcId}-${measure.grams}'),
+                leading: Icon(
+                  Icons.straighten,
+                  color: context.colors.textSecondary,
+                ),
+                title: Text(
+                  '1 ${unit.label} · ${_gramsText(measure.grams)}',
+                  style: context.text.body,
+                ),
+                subtitle: Text(
+                  <String?>[
+                        measure.preparation,
+                        measure.source.displayName,
+                        measure.source.version,
+                      ]
+                      .whereType<String>()
+                      .where((String s) => s.isNotEmpty)
+                      .join(' · '),
+                  style: context.text.metadata,
+                ),
+                onTap: () => Navigator.of(context).pop(
+                  _PublishedPick(measure: measure, locator: candidate.locator),
+                ),
+              ),
+          ],
+          const SizedBox(height: HearthSpacing.sm),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A gram figure as a cook reads it: one decimal at most, no trailing zero.
+String _gramsText(double grams) {
+  final double rounded = (grams * 10).roundToDouble() / 10;
+  final String text = rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(1);
+  return '$text g';
+}
+
+/// One way out of a flagged line, with what it actually does.
+///
+/// The explanation is not decoration. Six options reading "Add a serving in
+/// cup", "Match a different food", "Scan the packet instead" tell a cook what
+/// each one *is* and nothing about which one answers their question — and the
+/// one that answers it most often was the one nobody picked.
+class _FixEntry {
+  const _FixEntry(this.value, this.icon, this.label, this.explanation);
+
+  final _FixChoice value;
+  final IconData icon;
+  final String label;
+  final String explanation;
+}
+
+/// Ways out that answer the same question, under a heading that says so.
+///
+/// Three questions hide in that list: what does it weigh, is this even the
+/// right food, and does this line need to count at all. Grouping them is what
+/// lets somebody skip two thirds of the sheet.
+class _FixGroup {
+  const _FixGroup({required this.heading, required this.entries});
+
+  final String heading;
+  final List<_FixEntry> entries;
 }

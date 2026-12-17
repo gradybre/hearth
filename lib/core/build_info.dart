@@ -15,7 +15,7 @@
 /// suite rather than a wrong answer.
 abstract final class BuildInfo {
   /// Exactly as `pubspec.yaml` spells it, `major.minor.patch+build`.
-  static const String appVersion = '1.0.11+12';
+  static const String appVersion = '1.0.12+13';
 
   /// The commit this build was made from, stamped in at build time.
   ///

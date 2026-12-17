@@ -116,6 +116,12 @@ class FoodRepository {
     walmartItemId: food.walmartItemId,
     packSize: food.packSize,
     barcode: food.barcode,
+    // Carried for the same reason as the two below, and missed when the
+    // column was added: this copier rebuilds the whole food to stamp the
+    // household, so anything it does not name is dropped on every save. A
+    // locator that vanishes the moment the food is saved is worse than no
+    // locator, because everything upstream looks like it worked.
+    externalRef: food.externalRef,
     menuGroup: food.menuGroup,
     menuOrder: food.menuOrder,
     gramsPerMillilitre: food.gramsPerMillilitre,
