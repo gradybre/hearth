@@ -230,7 +230,12 @@ worst possible moment.
 ### Taking one
 
 ```bash
-export HEARTH_PROD_DB_URL='postgresql://postgres:…@db.….supabase.co:5432/postgres'
+# Once. The prompt is hidden and takes the whole URI, not just the password.
+security add-generic-password -U -a "$USER" -s hearth-prod-db-url -w
+
+# Then, in any shell that needs to reach prod.
+export HEARTH_PROD_DB_URL="$(security find-generic-password -a "$USER" -s hearth-prod-db-url -w)"
+export HEARTH_PG_DUMP=/opt/homebrew/opt/libpq/bin/pg_dump
 tool/backup_prod.sh ~/Hearth\ Backups
 ```
 
@@ -248,11 +253,23 @@ Function reads it; a reset drops open psql connections and nothing else. The
 role has to be `postgres`: a pooler or application role cannot read
 `auth.users`, and the script stops with that sentence if it cannot.
 
-It is a password, so it lives in the shell and nowhere else. Not in
-`config/`, not in this repo, not in a commit. The script has no default
-target on purpose — a backup script with a fallback eventually dumps the
-wrong database — and refuses with exit 3 when the variable is absent rather
-than connecting to anything.
+It is a password, so it lives in the Keychain and nowhere else. Not in
+`config/`, not in this repo, not in a commit — and not typed inline either,
+which is the one that looks careful and is not. A literal
+`export HEARTH_PROD_DB_URL='postgresql://…'` writes the prod password into
+`~/.zsh_history`, where it outlives the shell, the terminal, and whatever
+intention produced it; an argument on a command line is also visible in the
+process table while it runs. `security add-generic-password -w` prompts for
+the value rather than taking it as an argument, so it reaches neither.
+
+One wrinkle that produces a confusing failure rather than an obvious one: the
+password is going inside a URI, so `@ / : # ?` in it must be percent-encoded
+(`@` → `%40`, `/` → `%2F`) or the string parses as a different host. Supabase
+generates alphanumeric passwords, so this only bites a hand-chosen one.
+
+The script has no default target on purpose — a backup script with a fallback
+eventually dumps the wrong database — and refuses with exit 3 when the
+variable is absent rather than connecting to anything.
 
 `pg_dump` is not on this Mac by default. `brew install libpq` provides it;
 it is keg-only, so either put `/opt/homebrew/opt/libpq/bin` on PATH or set
